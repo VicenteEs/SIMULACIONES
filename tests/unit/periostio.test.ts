@@ -6,8 +6,11 @@ import {
   areaExpuestaMm2,
   espaciadoEntreHuellasMm,
   estaExpuesto,
+  TEJIDO_PEGADO_AL_HUESO_MM,
   juicioDeLaExposicion,
+  queHaceLaHoja,
   textoDeLaExposicion,
+  textoDeLoQueTapa,
   type Huella,
 } from '@/lib/periostio'
 
@@ -104,5 +107,40 @@ describe('qué se le dice a quien despega', () => {
     expect(textoDeLaExposicion(0, 0)).toMatch(/cubierto por su periostio/)
     expect(textoDeLaExposicion(417, 30)).toBe('Expuesto: unos 420 mm².')
     expect(textoDeLaExposicion(AREA_QUE_DEVITALIZA_MM2 + 200, 900)).toMatch(/se pierde irrigación/)
+  })
+})
+
+// D-433: el traumatólogo raspó el retináculo con el periostótomo «y no sacó nada y solo dejó esa marca». La hoja despega del
+// hueso lo que está pegado a él; lo que hay encima, o lo aparta o lo dice.
+describe('lo que hace la hoja del periostótomo', () => {
+  it('con el hueso a la vista despega el periostio', () => {
+    expect(queHaceLaHoja({ distanciaAlHuesoMm: 40, distanciaALaSuperficieMm: 40, rolDeLaSuperficie: 'hueso' })).toEqual({ accion: 'periostio' })
+    // Lo primero que se ve es el hueso mismo, o algo pegado a menos de medio milímetro: el mismo punto.
+    expect(queHaceLaHoja({ distanciaAlHuesoMm: 40, distanciaALaSuperficieMm: 39.8, rolDeLaSuperficie: 'fascia' })).toEqual({ accion: 'periostio' })
+    expect(queHaceLaHoja({ distanciaAlHuesoMm: 40, distanciaALaSuperficieMm: null, rolDeLaSuperficie: null })).toEqual({ accion: 'periostio' })
+  })
+
+  it('una fascia o un músculo pegados al hueso se despegan y se apartan', () => {
+    expect(queHaceLaHoja({ distanciaAlHuesoMm: 40, distanciaALaSuperficieMm: 38, rolDeLaSuperficie: 'fascia' })).toEqual({ accion: 'despegar', espesorMm: 2 })
+    const musculo = queHaceLaHoja({ distanciaAlHuesoMm: 40, distanciaALaSuperficieMm: 40 - TEJIDO_PEGADO_AL_HUESO_MM, rolDeLaSuperficie: 'musculo' })
+    expect(musculo.accion).toBe('despegar')
+  })
+
+  it('más tejido encima, o la piel, tapan el hueso: no pinta nada', () => {
+    const grueso = queHaceLaHoja({ distanciaAlHuesoMm: 40, distanciaALaSuperficieMm: 30, rolDeLaSuperficie: 'musculo' })
+    expect(grueso).toEqual({ accion: 'tapado', espesorMm: 10 })
+    // La piel no se despega con el periostótomo por fina que sea.
+    expect(queHaceLaHoja({ distanciaAlHuesoMm: 40, distanciaALaSuperficieMm: 38, rolDeLaSuperficie: 'piel' }).accion).toBe('tapado')
+  })
+
+  it('sin hueso delante no hay nada que despegar', () => {
+    expect(queHaceLaHoja({ distanciaAlHuesoMm: null, distanciaALaSuperficieMm: 20, rolDeLaSuperficie: 'musculo' })).toEqual({ accion: 'sin-hueso' })
+  })
+
+  it('lo que se dice nombra lo que tapa y cuánto', () => {
+    expect(textoDeLoQueTapa('Retináculo extensor', 6.4, 'fascia')).toBe(
+      'Retináculo extensor tapa el hueso aquí (6 mm por encima): ábralo o sepárelo antes; el periostótomo solo despega lo que está pegado al hueso.',
+    )
+    expect(textoDeLoQueTapa('Piel', 3, 'piel')).toMatch(/^La piel tapa el hueso aquí/)
   })
 })

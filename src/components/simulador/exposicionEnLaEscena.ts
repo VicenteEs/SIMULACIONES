@@ -282,6 +282,18 @@ export function posicionBajoLaHerida(h: HeridaEnCapa, punto: THREE.Vector3, unid
   return bajoLaHerida(h, punto, unidadesPorMm)?.t ?? null
 }
 
+/**
+ * Lo que un punto hondo queda de lado del trazo de una herida, en milímetros, y a qué altura de él cae; sin el límite de
+ * hondura de `posicionBajoLaHerida`, que es lo que baja un separador al cambiar de plano (80 mm). Es para el Hohmann
+ * (D-432): el hueso donde se apoya puede quedar más hondo que eso —el fémur de un muslo grueso—, y lo que dice si está bajo
+ * el abordaje es cuánto se aparta de lado, no lo hondo que está.
+ */
+export function deLadoDeLaHerida(h: HeridaEnCapa, punto: THREE.Vector3, unidadesPorMm: number): { t: number; deLadoMm: number } | null {
+  const local = punto.clone().applyMatrix4(h.malla.matrixWorld.clone().invert())
+  const bajo = bajoElTrazo(h.corte.curva, [local.x, local.y, local.z])
+  return bajo ? { t: bajo.t, deLadoMm: (bajo.deLado * h.escala) / unidadesPorMm } : null
+}
+
 /** Lo de `posicionBajoLaHerida`, con lo que se aparta de lado en milímetros y la normal de la herida ahí, en el mundo. */
 function bajoLaHerida(h: HeridaEnCapa, punto: THREE.Vector3, unidadesPorMm: number): { t: number; deLadoMm: number; normal: THREE.Vector3 } | null {
   const local = punto.clone().applyMatrix4(h.malla.matrixWorld.clone().invert())
@@ -667,8 +679,13 @@ export function posarSeparador(
     const giro = s.datos.maximoMm > 0 ? Math.min(1, Math.max(0, s.datos.aperturaMm) / s.datos.maximoMm) : 0
     // Gira en el plano de la normal y del lado que aparta: alrededor de n × d, la normal va hacia d.
     const eje = new THREE.Vector3().crossVectors(n, d)
-    const mango = eje.lengthSq() > 1e-12 ? base.applyAxisAngle(eje.normalize(), (BASCULA_DE_LA_PALANCA_GRADOS * giro * Math.PI) / 180) : base
-    posarEn(s.instrumento.grupo, encima, mango)
+    const bascula = eje.lengthSq() > 1e-12 ? new THREE.Quaternion().setFromAxisAngle(eje.normalize(), (BASCULA_DE_LA_PALANCA_GRADOS * giro * Math.PI) / 180) : new THREE.Quaternion()
+    const mango = base.applyQuaternion(bascula)
+    // La pala, en ángulo recto con el vástago, va del vástago a la punta (−Z del modelo, con el origen en la punta): hacia el
+    // labio que aparta y hacia abajo, rodeando el borde del hueso. Con `posarEn` solo se fijaba el mango y el giro alrededor
+    // de él quedaba al azar: la pala salía hacia cualquier lado, a menudo cruzada sobre la herida, y la punta no abrazaba nada
+    // (D-432).
+    posarConLosDosEjes(s.instrumento.grupo, encima, mango, d.clone().applyQuaternion(bascula))
     return
   }
 
@@ -760,7 +777,7 @@ export function aplicarSeparadoresALasHeridas(
    * Dónde cae un separador de otra incisión a lo largo de esta herida, o `null` si no está sobre ella ni debajo.
    * Sin esta función, cada herida se abre solo con lo suyo, como antes.
    */
-  posicionEn?: (s: SeparadorColocado, h: HeridaEnCapa) => number | null,
+  posicionEn?: (s: SeparadorColocado, h: HeridaEnCapa) => PosicionPrestada,
 ) {
   for (const [capa, heridas] of heridasPorCapa) {
     if (heridas.length === 0) continue
@@ -820,21 +837,28 @@ function prestados(
   incision: number,
   heridas: readonly HeridaEnCapa[],
   lista: readonly SeparadorColocado[],
-  posicionEn: ((s: SeparadorColocado, h: HeridaEnCapa) => number | null) | undefined,
+  posicionEn: ((s: SeparadorColocado, h: HeridaEnCapa) => PosicionPrestada) | undefined,
 ): SeparadorColocado[] {
   if (!posicionEn) return []
   const salida: SeparadorColocado[] = []
   for (const s of lista) {
     if (s.incision === undefined || s.incision === incision || s.plano === capa || !abreLaCapa(s, capa)) continue
     for (const h of heridas) {
-      const posicion = posicionEn(s, h)
-      if (posicion === null) continue
-      salida.push({ ...s, posicion })
+      const medido = posicionEn(s, h)
+      if (medido === null) continue
+      salida.push(typeof medido === 'number' ? { ...s, posicion: medido } : { ...s, posicion: medido.posicion, lado: medido.lado })
       break
     }
   }
   return salida
 }
+
+/**
+ * Dónde cae un separador prestado en la herida de encima: su sitio a lo largo, o `null` si no está bajo ella. Con el lado
+ * cuando el de su incisión no vale en esta (D-431): cada trazo cuenta su labio «+» desde quien lo trazó, y una piel y un
+ * músculo trazados en sentidos contrarios abrían en la piel el labio de enfrente del que la hoja sostenía abajo.
+ */
+export type PosicionPrestada = number | { posicion: number; lado: 1 | -1 } | null
 
 // ------------------------------------------------------------------ pellizcos
 

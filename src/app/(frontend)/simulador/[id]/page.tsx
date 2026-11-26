@@ -15,7 +15,8 @@ import {
   conCompanerosDeLaPlaca,
   conTodaLaMesa,
 } from '@/lib/casoQuirurgico'
-import { traerCompanerosDeLaPlaca } from '@/lib/companerosDeLaPlaca'
+import { traerCompanerosDeLaPlaca, traerInstrumentosPorSlug } from '@/lib/companerosDeLaPlaca'
+import { conLosModelosDeLaBase, equivalentesQueFaltan } from '@/lib/equivalenteEnLaBase'
 import { traerTodaLaMesa } from '@/lib/mesaCompleta'
 import { lecturasDelResidente } from '@/lib/lecturas'
 import { recorridoGuardado } from '@/lib/progresoDelSimulador'
@@ -67,7 +68,12 @@ export default async function CirugiaSimulada({ params }: { params: Promise<{ id
   // Y la mesa completa (P-004 E3): un caso que no armó su bandeja la tiene con todo el instrumental, sin que el editor haya
   // tenido que ir metiéndolo. Uno con «Solo lo que elijo» conserva la suya y no consulta el catálogo.
   const mesa = bandejaDelDocumento(documentoDelCaso) === 'completa' ? await traerTodaLaMesa(payload, usuarioEfectivo) : []
-  const caso = casoParaLaConsola(conTodaLaMesa(conCompanerosDeLaPlaca(documentoDelCaso, companeros), mesa))
+  const conLaMesa = conTodaLaMesa(conCompanerosDeLaPlaca(documentoDelCaso, companeros), mesa)
+  // Los instrumentos viejos, sin `slug` ni modelo, toman los de su equivalente de la base (D-428): la «Pinza de
+  // reducción» del primer catálogo se veía «no disponible» al lado de la de puntas. Con la mesa completa el equivalente
+  // ya viene en ella; si no, se pide aquí, que es una consulta y solo cuando hace falta.
+  const equivalentes = await traerInstrumentosPorSlug(payload, usuarioEfectivo, equivalentesQueFaltan(conLaMesa, mesa))
+  const caso = casoParaLaConsola(conLosModelosDeLaBase(conLaMesa, [...mesa, ...companeros, ...equivalentes]))
 
   // La casilla de «leída» tiene que nacer sabiendo si ya lo está, y
   // `RastreadorActividad` es de cliente: no puede consultarlo él. Sin esto la

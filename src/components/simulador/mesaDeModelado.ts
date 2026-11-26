@@ -60,6 +60,11 @@ export interface EstadoDeLaMesa {
   dobleces: number
   /** Hay algo que deshacer. */
   conManiobras: boolean
+  /**
+   * La placa contra la plantilla de aluminio moldeada en el hueso (P-017 E14): si calza y, si no, lo que falta en cada puente. `null` o ausente
+   * si no hay plantilla moldeada. Lo pone el lienzo, que es quien sabe de la plantilla.
+   */
+  conLaPlantilla?: { calza: boolean; diferencias: string[] } | null
 }
 
 /**

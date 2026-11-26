@@ -5,7 +5,7 @@ import type { RangosDelAjuste } from '@/lib/ejesAnatomicos'
 import { textoDelContorno, type ContornoDeLaPlaca } from '@/lib/contornoDeLaPlaca'
 import { huesoDelNodo, salidaPorLaCorticalOpuesta } from '@/lib/profundidadDeLaBroca'
 import type { FormaDelAgujero } from '@/lib/compresion'
-import type { MetaDeRaiz } from '@/instrumental/modelo'
+import type { GanchoDeclarado, MetaDeRaiz } from '@/instrumental/modelo'
 import { deformarLasMallas, guardarOriginales, mapaEnElMarcoDelGrupo } from './deformacionDeLaPlaca'
 import {
   buscarAsiento,
@@ -70,8 +70,18 @@ export interface PlacaColocada {
   formasDelModelo?: FormaDelAgujero[]
   /** Lo que mide a lo largo el óvalo de sus agujeros, si el modelo lo dice (D-426); si no, sale de su nombre. */
   largoDelOvalMm?: number
+  /**
+   * El gancho de la placa de clavícula, como lo declara su modelo (P-017 E17): no se asienta en el hueso —va bajo el
+   * acromion— y se juzga contra él (`ganchoEnLaEscena.ts`). Solo en la placa en gancho.
+   */
+  ganchoDelModelo?: GanchoDeclarado
   /** Cuánto queda la placa separada del hueso en su punto de apoyo, en mm. */
   separadaDelHuesoMm: number
+  /**
+   * Si ya se corrió al perforar sin sujetarla (P-017 E13, `corrimientoDeLaPlacaAlPerforar`): se corre la primera vez que la broca
+   * muerde sin nada que la tenga, y después ya está donde quedó.
+   */
+  seCorrioAlPerforar?: boolean
   /** Cuántos milímetros mide una unidad del mundo. */
   milimetrosPorUnidad: number
   /** Las caras de abajo y de arriba, en la coordenada Y local del modelo (metros). */
@@ -101,6 +111,11 @@ export interface PlacaColocada {
   cara?: CaraDeAbajo
   /** Lo que toca la placa después del último asiento: qué trozos la sostienen y cuántos agujeros caen en cada uno (P-009). */
   asiento?: ResumenDelAsiento
+  /**
+   * Lo que quedó entre su cara de abajo y el hueso en cada celda de `cara`, en el último asiento (unidades del mundo, `NaN` sin hueso). El
+   * resumen solo guarda la media y el contacto; la plantilla de aluminio (P-017 E14) copia el hueso de aquí, celda a celda.
+   */
+  holgurasDelAsiento?: Float32Array
 }
 
 export interface TornilloEnEscena {
@@ -216,7 +231,7 @@ export function colocarPlaca(p: {
    * Lo que el modelo dice de la placa además de sus agujeros (D-426): el grosor de la chapa, la altura y la forma de cada agujero
    * y lo que mide su óvalo.
    */
-  meta?: Pick<MetaDeRaiz, 'grosor' | 'alturas' | 'formas' | 'largoDelOval'> | null
+  meta?: Pick<MetaDeRaiz, 'grosor' | 'alturas' | 'formas' | 'largoDelOval' | 'gancho'> | null
 }): PlacaColocada | null {
   const orificios = orificiosValidos(p.orificios)
   // Sin agujeros en el modelo y sin una cantidad escrita no hay dónde atornillar: es mejor decirlo que dejar una placa
@@ -295,6 +310,7 @@ export function colocarPlaca(p: {
     alturasDelModeloMm,
     formasDelModelo,
     largoDelOvalMm: p.meta?.largoDelOval,
+    ganchoDelModelo: delModelo ? p.meta?.gancho : undefined,
     separadaDelHuesoMm: 0,
     milimetrosPorUnidad: p.milimetrosPorUnidad,
     yMinimoLocal: caja.min.y / escalaLocal,
@@ -372,6 +388,7 @@ export function ajustarPlaca(
   placa.normal.copy(asiento.normal)
   placa.ajuste = { ...ajuste }
   placa.asiento = resumirAsiento(placa, asiento, puntos)
+  placa.holgurasDelAsiento = asiento.holguras
   const medida = medirBajoElAgujero(placa, indiceDelAgujeroMasCercano(placa, apoyo), huesos)
   placa.separadaDelHuesoMm = medida ? Math.max(0, medida.distanciaAlHuesoMm) : 0
   return true
@@ -394,7 +411,8 @@ function caraDeLaPlaca(placa: PlacaColocada): CaraDeAbajo {
   const escala = placa.grupo.scale.x || 1
   const d = placa.desdeElOrigen
   if (!placa.contorno) {
-    return (placa.alturasDelModeloMm && caraDeLasMallas(placa.grupo, d, escala, cara, placa.milimetrosPorUnidad)) || cara
+    const deVerdad = placa.alturasDelModeloMm && caraDeLasMallas(placa.grupo, d, escala, cara, placa.milimetrosPorUnidad)
+    return deVerdad ? sinElGancho(deVerdad, placa, escala) : cara
   }
   for (let j = 0; j < cara.filas; j++) {
     for (let i = 0; i < cara.columnas; i++) {
@@ -405,6 +423,32 @@ function caraDeLaPlaca(placa: PlacaColocada): CaraDeAbajo {
     }
   }
   return cara
+}
+
+/**
+ * La cara sin el gancho de la placa de clavícula (P-017 E17): lo que pasa de `desde` hacia la punta no es cara que apoya.
+ *
+ * El asiento sube la placa hasta que ningún hueso quede por encima del metal que tiene encima, y la punta del gancho va
+ * bajo el acromion, con el acromion por encima de ella. Con el gancho en la cara, el asiento subía la placa hasta dejar el
+ * gancho sobre el acromion y el cuerpo en el aire, a la profundidad del gancho sobre la clavícula. El gancho no se
+ * asienta: se juzga contra el acromion. Se vacían las celdas y las muestras, porque el asiento mide con las dos.
+ */
+function sinElGancho(cara: CaraDeAbajo, placa: PlacaColocada, escala: number): CaraDeAbajo {
+  const g = placa.ganchoDelModelo
+  if (!g) return cara
+  // El largo de la placa va por −Z del modelo (el Y de Blender), y la cara está desde `desdeElOrigen`: el Y de Blender
+  // mayor que `desde` es una Z de la cara menor que este límite.
+  const limite = (-g.desde / 1000) * escala - placa.desdeElOrigen.z
+  const vaciar = (c: CaraDeAbajo): CaraDeAbajo => {
+    const alturas = Float32Array.from(c.alturas)
+    for (let j = 0; j < c.filas; j++) {
+      const z = -c.medioLargo + ((j + 0.5) * 2 * c.medioLargo) / c.filas
+      if (z >= limite) continue
+      for (let i = 0; i < c.columnas; i++) alturas[j * c.columnas + i] = Infinity
+    }
+    return { ...c, alturas }
+  }
+  return { ...vaciar(cara), muestras: cara.muestras ? vaciar(cara.muestras) : undefined }
 }
 
 /** Lo que queda del asiento para decírselo a quien opera: cuánto toca, sobre qué trozos y con cuántos agujeros en cada uno. */
@@ -581,7 +625,7 @@ export function medirAlLoLargoDeUnaLinea(
   haciaElHueso: THREE.Vector3,
   milimetrosPorUnidad: number,
   huesos: THREE.Object3D[],
-): { distanciaAlHuesoMm: number; espesorMm: number } | null {
+): MedidaAlLoLargoDeUnaLinea | null {
   const unidadesPorMm = 1 / milimetrosPorUnidad
   const alcance = 120 * unidadesPorMm
   const abajo = haciaElHueso.clone().normalize()
@@ -612,16 +656,157 @@ export function medirAlLoLargoDeUnaLinea(
     .map((c) => ({ distanciaMm: c.distanciaMm - distanciaCercanaMm, pieza: c.pieza }))
   // Entre trozos de un mismo hueso y nunca a otro (P-013, pedido 9): el peroné distal, con la tibia y el astrágalo a menos
   // de 3 mm, medía 60 mm donde el tornillo lleva 12.
-  const espesorMm = salidaPorLaCorticalOpuesta(cruces, undefined, (a, b) => huesoDelNodo(nombreDelNodo(a)) === huesoDelNodo(nombreDelNodo(b)))
+  const mismoHueso = (a: THREE.Object3D, b: THREE.Object3D) => huesoDelNodo(nombreDelNodo(a)) === huesoDelNodo(nombreDelNodo(b))
+  // Y por el canal medular de una diáfisis partida (D-436): el hueco entre los dos trozos es del hueso si su punto medio
+  // queda rodeado por ese hueso.
+  const porDentro = (desdeMm: number, hastaMm: number, de: THREE.Object3D) => {
+    const medio = origen.clone().addScaledVector(abajo, ((desdeMm + hastaMm) / 2 + distanciaCercanaMm) * unidadesPorMm)
+    const delMismo = huesos.filter((h) => h.visible && mismoHueso(h, de))
+    return rodeadoPorElHueso(medio, de as THREE.Mesh, delMismo, ALCANCE_DEL_CANAL_MM * unidadesPorMm)
+  }
+  const espesorMm = salidaPorLaCorticalOpuesta(cruces, undefined, mismoHueso, porDentro)
   if (espesorMm === null) return null
-  return { distanciaAlHuesoMm: distanciaCercanaMm, espesorMm }
+  // Dónde pasa la línea del trozo de la cortical cercana a otro trozo del mismo hueso, antes de la cortical opuesta: el trazo.
+  // A medio camino entre la última cara del primero y la primera del otro, que con el foco reducido coinciden y por el canal
+  // son las dos paredes de dentro.
+  let trazoMm: number | undefined
+  let anterior = distanciaCercanaMm
+  for (const c of cruces) {
+    if (c.distanciaMm > espesorMm + 0.01) break
+    if (c.pieza !== cercana.object && mismoHueso(c.pieza, cercana.object)) {
+      trazoMm = (anterior + c.distanciaMm + distanciaCercanaMm) / 2
+      break
+    }
+    anterior = c.distanciaMm + distanciaCercanaMm
+  }
+  const nombreCercano = nombreDelNodo(cercana.object)
+  return {
+    distanciaAlHuesoMm: distanciaCercanaMm,
+    espesorMm,
+    ...(trazoMm !== undefined ? { trazoMm } : {}),
+    ...(huesoDelNodo(nombreCercano) !== nombreCercano ? { entraPorUnTrozo: true } : {}),
+  }
+}
+
+/** Lo que se mide a lo largo de una línea: hasta el hueso, de hueso, y si cruza el trazo de una fractura y dónde. */
+export interface MedidaAlLoLargoDeUnaLinea {
+  /** De `origen` a la cortical cercana, en mm. */
+  distanciaAlHuesoMm: number
+  /** De la cortical cercana a la opuesta, en mm. */
+  espesorMm: number
+  /**
+   * A qué distancia de `origen` cruza la línea el trazo de una fractura, en mm (D-436): dónde pasa del trozo en que entró a
+   * otro trozo del mismo hueso. Sin él, no lo cruza antes de la cortical opuesta. Sale de la geometría y no de un plano
+   * supuesto, así que vale igual para un trazo oblicuo, que es donde va un tornillo de compresión, que para uno transversal.
+   */
+  trazoMm?: number
+  /**
+   * La línea entra por un trozo de un hueso partido, nombrado como lo nombra el exportador («…_fragmento_distal»). Solo con
+   * eso la falta de `trazoMm` dice que la línea no cruza el trazo; si no, no se sabe qué piezas son del mismo hueso.
+   */
+  entraPorUnTrozo?: boolean
+}
+
+/**
+ * Hasta dónde se busca la cortical alrededor de un punto del canal, en mm. Holgado para una diáfisis de adulto —el canal de
+ * un fémur en la metáfisis pasa de 20 mm— y corto para no encontrar el otro extremo de un hueso desplazado.
+ */
+const ALCANCE_DEL_CANAL_MM = 40
+
+/** Cuántas direcciones alrededor del eje tienen que dar en el hueso para que un punto esté en su canal. */
+const DIRECCIONES_ALREDEDOR = 8
+
+/**
+ * Si `punto` está dentro de un hueso, en su canal medular (D-436): las ocho direcciones perpendiculares a su eje dan
+ * todas en él antes de `alcance`. Todas, y no la mayoría, por el trazo sin reducir: en el hueco entre dos fragmentos
+ * separados, las direcciones que van por el plano del trazo salen sin tocar hueso, y las que lo cruzan dan en las caras
+ * del trazo, que en un trazo oblicuo son casi todas. Una sola que escape basta para que el hueco sea de partes blandas.
+ *
+ * Perpendiculares al eje, y no a la línea de la broca: dentro del canal, lo que va a lo largo del hueso no encuentra la
+ * cortical hasta la metáfisis, y la broca suele ir de través.
+ */
+function rodeadoPorElHueso(punto: THREE.Vector3, pieza: THREE.Mesh, delMismo: THREE.Object3D[], alcance: number): boolean {
+  const eje = ejeLargoDeLaPieza(pieza)
+  if (!eje || !delMismo.length) return false
+  const base = new THREE.Vector3(1, 0, 0)
+  if (Math.abs(base.dot(eje)) > 0.9) base.set(0, 1, 0)
+  base.addScaledVector(eje, -base.dot(eje)).normalize()
+  const rayo = new THREE.Raycaster()
+  rayo.far = alcance
+  const direccion = new THREE.Vector3()
+  for (let k = 0; k < DIRECCIONES_ALREDEDOR; k++) {
+    direccion.copy(base).applyAxisAngle(eje, (k * 2 * Math.PI) / DIRECCIONES_ALREDEDOR)
+    rayo.set(punto, direccion)
+    if (!rayo.intersectObjects(delMismo, false).some((g) => g.object.visible)) return false
+  }
+  return true
+}
+
+/** El eje largo de cada geometría, en sus coordenadas: un trozo de hueso no cambia de forma, solo de sitio. */
+const ejesDeLasGeometrias = new WeakMap<THREE.BufferGeometry, THREE.Vector3 | null>()
+
+/**
+ * El eje largo de una pieza en el mundo, por componentes principales de sus vértices: lo que un traumatólogo llama el eje
+ * del hueso (D-436). Se calcula una vez por geometría y en sus coordenadas, porque la vista previa de la broca mide a cada
+ * movimiento del ratón; mover o girar el fragmento solo cambia la matriz por la que se pasa al mundo.
+ */
+function ejeLargoDeLaPieza(pieza: THREE.Mesh): THREE.Vector3 | null {
+  const geometria = pieza.geometry
+  if (!geometria) return null
+  let local = ejesDeLasGeometrias.get(geometria)
+  if (local === undefined) {
+    local = ejePrincipal(geometria.getAttribute('position') as THREE.BufferAttribute | undefined)
+    ejesDeLasGeometrias.set(geometria, local)
+  }
+  if (!local) return null
+  pieza.updateMatrixWorld(true)
+  return local.clone().transformDirection(pieza.matrixWorld)
+}
+
+/** El autovector dominante de la covarianza de unos puntos (con signo arbitrario), a partir de unos 6000 de ellos. */
+function ejePrincipal(posiciones: THREE.BufferAttribute | undefined): THREE.Vector3 | null {
+  if (!posiciones || posiciones.count < 3) return null
+  const paso = Math.max(1, Math.floor(posiciones.count / 6000))
+  const media = new THREE.Vector3()
+  const punto = new THREE.Vector3()
+  let n = 0
+  for (let i = 0; i < posiciones.count; i += paso) {
+    media.add(punto.fromBufferAttribute(posiciones, i))
+    n++
+  }
+  media.divideScalar(n)
+  let xx = 0
+  let xy = 0
+  let xz = 0
+  let yy = 0
+  let yz = 0
+  let zz = 0
+  for (let i = 0; i < posiciones.count; i += paso) {
+    const x = posiciones.getX(i) - media.x
+    const y = posiciones.getY(i) - media.y
+    const z = posiciones.getZ(i) - media.z
+    xx += x * x
+    xy += x * y
+    xz += x * z
+    yy += y * y
+    yz += y * z
+    zz += z * z
+  }
+  // Iteración de potencias, como el eje de la sonda: en un hueso largo, el autovector dominante es el eje.
+  let v = new THREE.Vector3(0.3, 1, 0.2).normalize()
+  for (let k = 0; k < 60; k++) {
+    v = new THREE.Vector3(xx * v.x + xy * v.y + xz * v.z, xy * v.x + yy * v.y + yz * v.z, xz * v.x + yz * v.y + zz * v.z)
+    if (v.lengthSq() < 1e-30) return null
+    v.normalize()
+  }
+  return v
 }
 
 /**
  * El nombre de nodo de una malla: el suyo o, si three la dejó sin nombre (una primitiva de un nodo con varias), el del
  * primer padre que lo tenga.
  */
-function nombreDelNodo(objeto: THREE.Object3D): string {
+export function nombreDelNodo(objeto: THREE.Object3D): string {
   for (let o: THREE.Object3D | null = objeto; o; o = o.parent) if (o.name) return o.name
   return ''
 }
@@ -711,15 +896,22 @@ export function colocarTornilloEnLinea(p: {
   implantes: ImplantesEnEscena
   /** La dirección del modelo 3D del tornillo, para guardarla con la sesión. */
   url?: string
+  /**
+   * Cuánto baja la cabeza en el asiento del avellanador, en mm (D-435). La cabeza no apoya en la superficie sino en el fondo del
+   * asiento, y la punta llega eso más lejos. Se mide desde la entrada de siempre: medir desde dentro del hueso confunde la
+   * cortical cercana con la opuesta.
+   */
+  asientoMm?: number
 }): TornilloPuesto | null {
   const medida = medirAlLoLargoDeUnaLinea(p.entrada, p.haciaDentro, p.milimetrosPorUnidad, p.huesos)
   if (!medida) return null
   const unidadesPorMm = 1 / p.milimetrosPorUnidad
+  const asiento = p.asientoMm ?? 0
   const juicio = juzgarTornillo({
     largoMm: p.largoMm,
     grosorDeLaPlacaMm: 0,
     distanciaAlHuesoMm: medida.distanciaAlHuesoMm,
-    espesorMm: medida.espesorMm,
+    espesorMm: medida.espesorMm - asiento,
   })
   const anterior = p.implantes.tornillos.get(p.id)
   if (anterior) soltarGrupo(anterior.grupo)
@@ -730,8 +922,8 @@ export function colocarTornilloEnLinea(p: {
   const ancho = escalaBase * (p.diametroDelModeloMm && p.diametroDelModeloMm > 0 ? p.diametroMm / p.diametroDelModeloMm : 1)
   grupo.scale.set(ancho, escalaBase * (p.largoMm / p.largoDelModeloMm), ancho)
   grupo.quaternion.copy(orientar(haciaFuera, new THREE.Vector3().crossVectors(haciaFuera, new THREE.Vector3(1, 0, 0))))
-  // La punta en el origen del modelo: la cabeza queda en la entrada y la punta `largo` hacia dentro.
-  grupo.position.copy(p.entrada).addScaledVector(p.haciaDentro, p.largoMm * unidadesPorMm)
+  // La punta en el origen del modelo: la cabeza queda en la entrada (o en el fondo del asiento) y la punta `largo` hacia dentro.
+  grupo.position.copy(p.entrada).addScaledVector(p.haciaDentro, (p.largoMm + asiento) * unidadesPorMm)
   p.escena.add(grupo)
   grupo.updateMatrixWorld(true)
 

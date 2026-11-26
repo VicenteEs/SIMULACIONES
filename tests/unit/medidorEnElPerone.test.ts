@@ -7,6 +7,7 @@ import type { CatalogoDelAtlas, PiezaDelAtlas } from '@/atlas/formato'
 import { ejeDelHueso } from '@/lib/planoDeCorte'
 import { medirAlLoLargoDeUnaLinea } from '@/components/simulador/implantesEnLaEscena'
 import { HUECO_DE_UN_TRAZO_MM, huesoDelNodo, salidaPorLaCorticalOpuesta } from '@/lib/profundidadDeLaBroca'
+import { partirMalla, type MallaIndexada } from '@/lib/osteotomia'
 
 /**
  * El medidor sobre el peroné del atlas (P-013, pedido 9 de Cristóbal): «usé el medidor para brocar la fíbula y me daba
@@ -109,6 +110,17 @@ describe('qué hueso es cada pieza', () => {
     expect(huesoDelNodo('Perone_derecho')).not.toBe(huesoDelNodo('Tibia_derecha'))
   })
 
+  it('los trozos de un modelo hecho en el taller llevan su camino de cortes y siguen siendo el mismo hueso (D-436)', () => {
+    // Así salen de una preparación con la tibia partida (D-141): `_1` el lado `a`, `_2` el `b`.
+    expect(huesoDelNodo('Tibia_derecha_1_fragmento_distal')).toBe('Tibia_derecha')
+    expect(huesoDelNodo('Tibia_derecha_2_fragmento_proximal')).toBe('Tibia_derecha')
+    // Recortada primero y partida después: dos cortes en el camino.
+    expect(huesoDelNodo('Tibia_derecha_1_2_fragmento_proximal')).toBe(huesoDelNodo('Tibia_derecha_1_1_fragmento_distal'))
+    // Un trozo que no es de fractura conserva su nombre: no se confunde con la pieza entera.
+    expect(huesoDelNodo('Piel_2_1')).toBe('Piel_2_1')
+    expect(huesoDelNodo('Perone_derecho')).not.toBe(huesoDelNodo('Tibia_derecha_1_fragmento_distal'))
+  })
+
   it('la línea pasa entre trozos del mismo hueso dentro del trazo, y nunca a otro hueso', () => {
     const proximal = { hueso: 'Tibia_derecha' }
     const distal = { hueso: 'Tibia_derecha' }
@@ -120,5 +132,86 @@ describe('qué hueso es cada pieza', () => {
     expect(salidaPorLaCorticalOpuesta([{ distanciaMm: 12, pieza: proximal }, { distanciaMm: 13, pieza: otro }, { distanciaMm: 40, pieza: otro }], HUECO_DE_UN_TRAZO_MM, mismo)).toBe(12)
     // Sin la regla del hueso, la de antes: a otra pieza dentro de 3 mm.
     expect(salidaPorLaCorticalOpuesta([{ distanciaMm: 12, pieza: proximal }, { distanciaMm: 13, pieza: otro }, { distanciaMm: 40, pieza: otro }])).toBe(40)
+  })
+})
+
+/**
+ * La broca de un tornillo de compresión por el canal de una diáfisis partida (D-436), en la tibia del atlas partida como la
+ * parte el taller: un trazo oblicuo de 45° a media diáfisis que sube hacia medial (el 42-A2 de la pierna de pruebas de
+ * P-017). La tibia del atlas es hueca, y la línea de medial a lateral sale de la cortical medial de un trozo al canal y entra
+ * desde el canal en la cortical lateral del otro: con la regla de los 3 mm, la broca se paraba en el canal.
+ */
+describe('la broca por el canal de una diáfisis partida (D-436)', () => {
+  const entera = leer(pieza('FJ3387'))
+  const ejeDeLaTibia = ejeDelHueso(entera.posiciones, entera.indices)!
+  const centroDeLaTibia = new THREE.Vector3(...ejeDeLaTibia.centro)
+  const haciaArriba = new THREE.Vector3(...ejeDeLaTibia.direccion).normalize()
+  if (haciaArriba.y < 0) haciaArriba.negate()
+  const medioDelHueso = centroDeLaTibia.clone().addScaledVector(haciaArriba, 0)
+  // Sube hacia medial: la normal, entre arriba y medial, deja arriba (hacia la normal) el trozo proximal.
+  const normal = haciaArriba.clone().add(HACIA_MEDIAL).normalize()
+  const { haciaLaNormal, contraLaNormal } = partirMalla(entera, { punto: medioDelHueso.toArray(), normal: normal.toArray() })
+
+  function trozo(m: MallaIndexada, nombre: string): THREE.Mesh {
+    const g = new THREE.BufferGeometry()
+    g.setAttribute('position', new THREE.BufferAttribute(m.posiciones, 3))
+    g.setIndex(new THREE.BufferAttribute(m.indices, 1))
+    g.computeVertexNormals()
+    const objeto = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ side: THREE.FrontSide }))
+    objeto.name = nombre
+    objeto.updateMatrixWorld(true)
+    return objeto
+  }
+  // Los nombres que da una preparación del taller (D-141): `_1` el lado `a`, `_2` el `b`.
+  const proximal = trozo(haciaLaNormal, 'Tibia_derecha_2_fragmento_proximal')
+  const distal = trozo(contraLaNormal, 'Tibia_derecha_1_fragmento_distal')
+  const tibiaEntera = malla('FJ3387', 'Tibia_derecha')
+
+  /** De medial a lateral, a la altura del centro del trazo: cruza el trazo dentro del canal. */
+  const medirDeMedialALateral = (huesosDeLaLinea: THREE.Object3D[]) =>
+    medirAlLoLargoDeUnaLinea(medioDelHueso.clone().addScaledVector(HACIA_MEDIAL, 0.03), HACIA_MEDIAL.clone().negate(), 1000, huesosDeLaLinea)
+
+  it('la tibia del atlas es hueca: de medial a lateral, la línea cruza cuatro caras', () => {
+    const origen = medioDelHueso.clone().addScaledVector(HACIA_MEDIAL, 0.03)
+    const caras = new THREE.Raycaster(origen, HACIA_MEDIAL.clone().negate(), 0, 0.06).intersectObject(tibiaEntera, false)
+    const vueltas = new THREE.Raycaster(origen.clone().addScaledVector(HACIA_MEDIAL, -0.06), HACIA_MEDIAL, 0, 0.06).intersectObject(tibiaEntera, false)
+    expect(caras.length + vueltas.length).toBeGreaterThanOrEqual(4)
+  })
+
+  it('con el foco reducido, mide la tibia entera, como si no estuviera partida', () => {
+    const entero = medirDeMedialALateral([tibiaEntera, perone])
+    const partido = medirDeMedialALateral([proximal, distal, perone])
+    expect(entero).not.toBeNull()
+    expect(partido).not.toBeNull()
+    expect(partido!.espesorMm).toBeGreaterThan(15)
+    expect(Math.abs(partido!.espesorMm - entero!.espesorMm)).toBeLessThan(0.5)
+  })
+
+  it('dice dónde cruza el trazo, aunque sea oblicuo y la línea vaya casi de través', () => {
+    const partido = medirDeMedialALateral([proximal, distal, perone])!
+    // Entre la cortical cercana y la lejana, dentro del canal; contado desde el origen, 3 cm por fuera.
+    expect(partido.trazoMm).toBeGreaterThan(partido.distanciaAlHuesoMm + 2)
+    expect(partido.trazoMm).toBeLessThan(partido.distanciaAlHuesoMm + partido.espesorMm - 2)
+    expect(partido.entraPorUnTrozo).toBe(true)
+    // Cuatro centímetros más abajo, todo es del fragmento distal: no cruza el trazo, y se sabe.
+    const abajo = medirAlLoLargoDeUnaLinea(
+      medioDelHueso.clone().addScaledVector(haciaArriba, -0.04).addScaledVector(HACIA_MEDIAL, 0.03),
+      HACIA_MEDIAL.clone().negate(),
+      1000,
+      [proximal, distal, perone],
+    )!
+    expect(abajo.trazoMm).toBeUndefined()
+    expect(abajo.entraPorUnTrozo).toBe(true)
+    // En la tibia sin partir no hay trozos, y nada dice que no cruce un trazo.
+    expect(medirDeMedialALateral([tibiaEntera, perone])!.entraPorUnTrozo).toBeUndefined()
+  })
+
+  it('con el foco separado 10 mm, se para en el trazo: ese hueco es de partes blandas', () => {
+    const separado = distal.clone()
+    separado.position.addScaledVector(haciaArriba, -0.01)
+    separado.updateMatrixWorld(true)
+    const medida = medirDeMedialALateral([proximal, separado, perone])
+    expect(medida).not.toBeNull()
+    expect(medida!.espesorMm).toBeLessThan(10)
   })
 })

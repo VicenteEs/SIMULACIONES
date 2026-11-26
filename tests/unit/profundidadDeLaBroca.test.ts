@@ -74,6 +74,18 @@ describe('salidaPorLaCorticalOpuesta (P-009)', () => {
     expect(salidaPorLaCorticalOpuesta(cruces([10, 'proximal'], [sinReducir, 'distal'], [40, 'distal']))).toBe(10)
   })
 
+  it('entre trozos del mismo hueso sigue por el canal, y nunca hacia otro hueso (D-436)', () => {
+    const tibia = (c: string) => c.startsWith('tibia')
+    const mismo = (a: string, b: string) => tibia(a) === tibia(b)
+    // Lo que cruza un tornillo de compresión en la tibia partida de P-017: cortical medial del distal, canal, cortical lateral del proximal.
+    const porElCanal = cruces([5, 'tibia distal'], [17.1, 'tibia proximal'], [20.9, 'tibia proximal'])
+    expect(salidaPorLaCorticalOpuesta(porElCanal, HUECO_DE_UN_TRAZO_MM, mismo, () => true)).toBe(20.9)
+    // Sin saber que el hueco es del hueso, la regla de antes: se para en el canal.
+    expect(salidaPorLaCorticalOpuesta(porElCanal, HUECO_DE_UN_TRAZO_MM, mismo)).toBe(5)
+    // Que el hueco quede rodeado de hueso no abre el paso a otro hueso.
+    expect(salidaPorLaCorticalOpuesta(cruces([5, 'tibia'], [17, 'peroné'], [30, 'peroné']), HUECO_DE_UN_TRAZO_MM, mismo, () => true)).toBe(5)
+  })
+
   it('dentro de una misma pieza sigue, haya el hueco que haya', () => {
     expect(salidaPorLaCorticalOpuesta(cruces([5, 'fémur'], [25, 'fémur'], [30, 'fémur']))).toBe(30)
   })

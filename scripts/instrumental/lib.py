@@ -465,7 +465,7 @@ def triangulos():
 
 
 def meta_raiz(raiz, slug, nombre, medidas, partes=None, notas='', agujeros=None, grosor=None, alturas=None,
-              formas=None, largo_del_oval=None):
+              formas=None, largo_del_oval=None, gancho=None):
     meta = {
         'instrumento': slug,
         'nombre': nombre,
@@ -488,6 +488,14 @@ def meta_raiz(raiz, slug, nombre, medidas, partes=None, notas='', agujeros=None,
         meta['formas'] = list(formas)
     if largo_del_oval is not None:
         meta['largo_del_oval'] = round(largo_del_oval, 3)
+    # El gancho de la placa de clavícula (P-017 E17), en mm y en el marco de Blender: su profundidad, desde qué Y deja de
+    # ser cuerpo y unos puntos de la cara de arriba de su punta. Sin esto no se sabe dónde queda la punta bajo el acromion.
+    if gancho is not None:
+        meta['gancho'] = {
+            'profundidad': round(gancho['profundidad'], 3),
+            'desde': round(gancho['desde'], 3),
+            'apoyo': [[round(x, 3), round(y, 3), round(z, 3)] for x, y, z in gancho['apoyo']],
+        }
     meta['generado_por'] = 'scripts/instrumental/' + slug.replace('-', '_') + '.py'
     raiz['th'] = json.dumps(meta, ensure_ascii=False)
 

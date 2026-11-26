@@ -37,12 +37,18 @@ function repartir(zona: ZonaDelOrificio, cantidad: number, dinamicoEnElSegundo =
   }))
 }
 
+/** Del agujero distal del PFNA corto a su punta, en mm: el que tiene el modelo (`scripts/instrumental/pfna.py`). */
+export const DISTAL_DEL_PFNA_DESDE_LA_PUNTA_MM = 35
+
 /**
  * Los orificios de un clavo, por lo que dice su nombre: el tibial trae tres proximales (el del medio dinámico) y tres distales; el femoral, dos proximales
  * y tres distales; el cefalomedular se bloquea con su tornillo cefálico y no con estos, así que no trae ninguno. Otro, dos y dos.
  */
 export function orificiosDelClavo(nombre: string): OrificioDelClavo[] {
   const n = nombre.toLowerCase()
+  // El PFNA corto (P-017 E11) trae un agujero distal oblongo a 35 mm de su punta: estático en un extremo, dinámico en el otro. El
+  // brazo de puntería lo guía. El PFN de dos tornillos cefálicos sigue sin orificios aquí: lo suyo va al cuello.
+  if (/pfna/.test(n)) return [{ id: 'D1', zona: 'distal', desdeElExtremoMm: DISTAL_DEL_PFNA_DESDE_LA_PUNTA_MM, dinamico: true }]
   if (/cefalomedular|pfn/.test(n)) return []
   if (/tibi/.test(n)) return [...repartir('proximal', 3, true), ...repartir('distal', 3)]
   if (/f[eé]mur|femor/.test(n)) return [...repartir('proximal', 2), ...repartir('distal', 3)]
@@ -108,14 +114,19 @@ export function juzgarElBloqueo(p: { proximales: number; distales: number }): { 
 
 export type TipoDeDestornillador = 'hexagonal' | 'stardrive'
 
-/** Un destornillador por su nombre: el hexagonal («Destornillador hexagonal 2,5…») o el Stardrive («Stardrive T15», «Atornillador de bloqueo»). */
+/**
+ * Un destornillador por su nombre: el hexagonal («Destornillador hexagonal 2,5…», con la medida entre caras de su hexágono) o el Stardrive («Stardrive T15»,
+ * «Atornillador de bloqueo»). La talla del hexagonal se lee desde D-439: hasta entonces el de 2,5 y el de 3,5 eran el mismo para la regla, y el de 2,5
+ * «apretaba» el cortical de 4,5, cuya cabeza es de 3,5.
+ */
 export function destornilladorDelNombre(nombre: string): { tipo: TipoDeDestornillador; talla: number | null } {
   const n = nombre.toLowerCase()
   if (/stardrive|bloqueo|\bt\s?\d{1,2}\b/.test(n)) {
     const t = /\bt\s?(\d{1,2})\b/.exec(n)
     return { tipo: 'stardrive', talla: t ? Number(t[1]) : null }
   }
-  return { tipo: 'hexagonal', talla: null }
+  const h = /hexagonal\s+(\d+(?:[.,]\d+)?)/.exec(n)
+  return { tipo: 'hexagonal', talla: h ? Number(h[1].replace(',', '.')) : null }
 }
 
 /** Cuántos N·m admite una cabeza bloqueada, por su diámetro: es lo que marca el limitador que le corresponde. */
@@ -140,6 +151,61 @@ export function torqueEnElNombre(nombre: string): number | null {
   return v > 0 && v < 20 ? v : null
 }
 
+/** Qué destornillador lleva una cabeza y de qué talla. Sin tipo, el catálogo no tiene el suyo y se acepta cualquiera. */
+export interface CabezaDelTornillo {
+  tipo: TipoDeDestornillador | null
+  talla: number | null
+}
+
+/**
+ * La cabeza de un tornillo (D-439):
+ * - la bloqueada, Stardrive de su talla (`tallaDeLaCabeza`);
+ * - la normal de 2,4 y de 2,7, Stardrive T8: así vienen los corticales de la bandeja de la placa volar de radio distal, que se aprietan con el mismo
+ *   destornillador que sus bloqueados. Hasta D-439 se pedía el hexagonal, que esa bandeja no trae, y el cortical de 2,4 no se podía apretar en ella;
+ * - la normal de 3,5 y de 4,0, hexágono de 2,5; la de 4,5 y la de 6,5, hexágono de 3,5;
+ * - la de 1,5 y la de 2,0 (minifragmentos) va en cruz, con hexágono de 1,5 o con Stardrive T4 o T6, según la serie. El catálogo no tiene ninguno de esos
+ *   destornilladores: no se juzga, como antes.
+ */
+export function cabezaDelTornillo(t: { bloqueado: boolean; diametroMm: number }): CabezaDelTornillo {
+  if (t.bloqueado) return { tipo: 'stardrive', talla: tallaDeLaCabeza(t.diametroMm) }
+  if (t.diametroMm < 2.4 - 1e-9) return { tipo: null, talla: null }
+  if (t.diametroMm <= 2.7 + 1e-9) return { tipo: 'stardrive', talla: 8 }
+  if (t.diametroMm <= 4 + 1e-9) return { tipo: 'hexagonal', talla: 2.5 }
+  return { tipo: 'hexagonal', talla: 3.5 }
+}
+
+const coma = (n: number) => String(Math.round(n * 10) / 10).replace('.', ',')
+
+/**
+ * Por qué un destornillador no calza en la cabeza de un tornillo, o `null` si calza. Estaba dentro de `juzgarElApriete` y sale
+ * de ahí en D-440: desde entonces el tornillo entra en la punta del destornillador de la mesa que le calza, y para elegirlo hace
+ * falta la misma respuesta sin el limitador. Dos copias de la tabla acabarían diciendo cosas distintas del mismo tornillo.
+ * Un Stardrive sin talla —el «Atornillador de bloqueo» de la base vieja— calza en cualquier cabeza Stardrive (D-212).
+ */
+export function avisoDeQueNoCalza(
+  tornillo: { bloqueado: boolean; diametroMm: number },
+  destornillador: { tipo: TipoDeDestornillador; talla: number | null },
+): string | null {
+  const cabeza = cabezaDelTornillo(tornillo)
+  const d = coma(tornillo.diametroMm)
+  if (cabeza.tipo !== null && destornillador.tipo !== cabeza.tipo) {
+    if (tornillo.bloqueado) return `La cabeza bloqueada de ${d} mm lleva Stardrive T${cabeza.talla}: el hexagonal no calza y la barre.`
+    return cabeza.tipo === 'stardrive'
+      ? `La cabeza del tornillo de ${d} mm es Stardrive T${cabeza.talla}: el hexagonal no calza.`
+      : `Esta cabeza lleva destornillador hexagonal de ${coma(cabeza.talla ?? 0)}: el Stardrive no calza.`
+  }
+  if (cabeza.tipo === 'stardrive' && destornillador.talla !== null && destornillador.talla !== cabeza.talla) {
+    return `El Stardrive T${destornillador.talla} no calza en una cabeza T${cabeza.talla} (tornillo de ${d} mm): se barre la cabeza.`
+  }
+  // Un hexágono más chico gira en falso dentro de la cabeza y la redondea; uno más grande no entra (D-439).
+  if (cabeza.tipo === 'hexagonal' && cabeza.talla !== null && destornillador.talla !== null && Math.abs(destornillador.talla - cabeza.talla) > 0.05) {
+    return destornillador.talla < cabeza.talla
+      ? `El hexagonal de ${coma(destornillador.talla)} gira en falso en la cabeza del tornillo de ${d} mm, que es de ${coma(cabeza.talla)}: la barre.`
+      : `El hexagonal de ${coma(destornillador.talla)} no entra en la cabeza del tornillo de ${d} mm, que es de ${coma(cabeza.talla)}.`
+  }
+  return null
+}
+
 export interface JuicioDelApriete {
   /** Quedó apretado. `false`: el destornillador no calza o el limitador salta antes de apretar. */
   apretado: boolean
@@ -149,7 +215,7 @@ export interface JuicioDelApriete {
 }
 
 /**
- * Juzga apretar un tornillo. La cabeza decide el destornillador: la bloqueada lleva Stardrive de su talla y la normal, hexágono. Una cabeza bloqueada de
+ * Juzga apretar un tornillo. La cabeza decide el destornillador y su talla (`cabezaDelTornillo`). Una cabeza bloqueada de
  * una **placa** se aprieta con el limitador que le corresponde (0,8 / 1,5 / 4,0 N·m): sin él, o con otro, se la sobre-aprieta —y se traba en la placa— o
  * queda floja. Los tornillos de bloqueo del clavo no llevan limitador.
  */
@@ -158,27 +224,14 @@ export function juzgarElApriete(p: {
   destornillador: { tipo: TipoDeDestornillador; talla: number | null }
   limitadorNm: number | null
 }): JuicioDelApriete {
-  const f = (n: number) => String(Math.round(n * 10) / 10).replace('.', ',')
   const { tornillo, destornillador, limitadorNm } = p
-  const necesita: TipoDeDestornillador = tornillo.bloqueado ? 'stardrive' : 'hexagonal'
-  const tallaNecesaria = tallaDeLaCabeza(tornillo.diametroMm)
-  const nombreDelDestornillador = destornillador.tipo === 'stardrive' ? `Stardrive${destornillador.talla ? ` T${destornillador.talla}` : ''}` : 'hexagonal'
-  if (destornillador.tipo !== necesita) {
-    return {
-      apretado: false,
-      texto: '',
-      aviso: tornillo.bloqueado
-        ? `La cabeza bloqueada de ${f(tornillo.diametroMm)} mm lleva Stardrive T${tallaNecesaria}: el hexagonal no calza y la barre.`
-        : `Esta cabeza lleva destornillador hexagonal: el Stardrive no calza.`,
-    }
-  }
-  if (necesita === 'stardrive' && destornillador.talla !== null && destornillador.talla !== tallaNecesaria) {
-    return {
-      apretado: false,
-      texto: '',
-      aviso: `El Stardrive T${destornillador.talla} no calza en una cabeza T${tallaNecesaria} (tornillo de ${f(tornillo.diametroMm)} mm): se barre la cabeza.`,
-    }
-  }
+  const nombreDelDestornillador =
+    destornillador.tipo === 'stardrive'
+      ? `Stardrive${destornillador.talla ? ` T${destornillador.talla}` : ''}`
+      : `hexagonal${destornillador.talla ? ` ${coma(destornillador.talla)}` : ''}`
+  const noCalza = avisoDeQueNoCalza(tornillo, destornillador)
+  if (noCalza) return { apretado: false, texto: '', aviso: noCalza }
+  const f = coma
   const base = `con ${nombreDelDestornillador}`
   if (!tornillo.bloqueado || tornillo.deClavo) {
     return { apretado: true, aviso: null, texto: base }

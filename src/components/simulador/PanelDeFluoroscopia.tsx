@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useRef, type CSSProperties, type KeyboardEvent, type PointerEvent, type RefObject } from 'react'
-import { Crosshair, Maximize2, Minimize2, RotateCcw, ScanLine, X, Zap } from 'lucide-react'
+import { Crosshair, Maximize2, Minimize2, PanelRightClose, RotateCcw, ScanLine, X, Zap } from 'lucide-react'
 import {
   AJUSTES_DE_LA_IMAGEN_POR_OMISION,
   ANCHO_MAXIMO_DEL_RECUADRO,
@@ -12,7 +12,7 @@ import {
   FILTROS_DE_FLUOROSCOPIA,
   KV_MAXIMO,
   KV_MINIMO,
-  PROYECCIONES_DE_FLUOROSCOPIA,
+  proyeccionesDisponibles,
   SEGUNDOS_DE_ESCOPIA_ALTOS,
   SIN_DESPLAZAMIENTO,
   ZOOM_MAXIMO_DE_LA_IMAGEN,
@@ -96,8 +96,13 @@ export function PanelDeFluoroscopia({
   enGrande = false,
   alAgrandar,
   exposicion = null,
+  plegado = false,
+  alPlegar,
+  conAxial = false,
 }: {
   proyeccion: ProyeccionDeFluoroscopia
+  /** Hay una cadera medida (P-017 E11): se ofrece también la axial. */
+  conAxial?: boolean
   /** «disparo» (por omisión): una toma por pulsación; «video»: la imagen en vivo, que cuenta exposición. */
   modo: ModoDeEscopia
   /** Segundos de exposición: solo cuentan en vídeo. */
@@ -154,8 +159,15 @@ export function PanelDeFluoroscopia({
   alAgrandar?: (enGrande: boolean) => void
   /** Los disparos y los segundos de vídeo del caso entero (P-012 E5), siempre a la vista. */
   exposicion?: ExposicionDelCaso | null
+  /**
+   * Plegado al borde derecho (D-429). Se esconde y no se desmonta: el lienzo de la imagen es el que rellena
+   * `mando.dibujarFluoroscopia`, y desmontarlo perdería la última toma, que tiene que estar ahí al desplegarlo.
+   */
+  plegado?: boolean
+  /** Lo pliega: el botón de la cabecera. Sin él (el editor) no se pliega. */
+  alPlegar?: () => void
 }) {
-  const etiqueta = PROYECCIONES_DE_FLUOROSCOPIA.find((q) => q.valor === proyeccion)?.etiqueta
+  const etiqueta = proyeccionesDisponibles(true).find((q) => q.valor === proyeccion)?.etiqueta
   // El arrastre sigue al puntero y no al estado: entre dos movimientos seguidos React puede no haber repintado
   // todavía, y partir del valor de la última pantalla perdería un trozo del gesto.
   const actual = useRef(desplazamiento)
@@ -275,7 +287,7 @@ export function PanelDeFluoroscopia({
   return (
     <div
       ref={recuadro}
-      className={`consola-escopia${enGrande ? ' en-grande' : ''}`}
+      className={`consola-escopia${enGrande ? ' en-grande' : ''}${plegado && !enGrande ? ' plegada' : ''}`}
       role="group"
       aria-label={enGrande ? 'Monitor del arco en C, en grande' : 'Fluoroscopia'}
       style={estilo}
@@ -326,6 +338,17 @@ export function PanelDeFluoroscopia({
             onClick={() => alAgrandar(!enGrande)}
           >
             {enGrande ? <Minimize2 size={14} aria-hidden /> : <Maximize2 size={14} aria-hidden />}
+          </button>
+        ) : null}
+        {alPlegar && !enGrande ? (
+          <button
+            type="button"
+            className="consola-escopia-agrandar"
+            aria-label="Plegar el monitor al borde"
+            title="Plegar el monitor al borde: el arco sigue encendido, y vuelve con «Monitor» o con la M"
+            onClick={alPlegar}
+          >
+            <PanelRightClose size={14} aria-hidden />
           </button>
         ) : null}
       </p>
@@ -434,7 +457,7 @@ export function PanelDeFluoroscopia({
           ) : null}
         </p>
         <div className="consola-escopia-vistas" role="group" aria-label="Proyección">
-          {PROYECCIONES_DE_FLUOROSCOPIA.map((q) => (
+          {proyeccionesDisponibles(conAxial).map((q) => (
             <button
               key={q.valor}
               type="button"

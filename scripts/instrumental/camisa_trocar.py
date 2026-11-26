@@ -14,5 +14,5 @@ import fijacion2 as f2
 
 SLUG = 'camisa-proteccion-trocar'
 carpeta = iniciar(SLUG)
-raiz = f2.camisa_trocar(SLUG, 'Camisa de protección con guía y trocar', 'Camisa Ø 8 mm · guía interna Ø 6 mm (dorada) · trocar de tres facetas · largo 96 mm')
+raiz = f2.camisa_trocar(SLUG, 'Camisa de protección con guía y trocar', 'Camisa Ø 8 mm con mango lateral · camisa de broca interna Ø 6 mm (dorada) · trocar de tres facetas · largo 96 mm')
 exportar(raiz, SLUG, carpeta)

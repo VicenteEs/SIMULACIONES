@@ -82,6 +82,18 @@ describe('comportamiento del instrumental', () => {
       enclava: 'martillo',
       atornilla: null,
       injerta: null,
+      // Ni es la guía doble de la DCP (D-442), ni la roscada de la LCP (P-017 E7), ni la camisa ni el motor (E8).
+      guiaDeBroca: null,
+      guiaRoscada: null,
+      camisa: false,
+      motor: false,
+      // Ni pinza hemostática, ni tijera, ni portaagujas (P-017 E15).
+      hemostatica: null,
+      cortaHilo: null,
+      montaLaAguja: false,
+      // Ni extractor de corchetes ni drenaje (P-017 E16).
+      quitaCorchetes: false,
+      drena: false,
     })
     expect(comportamientoDelInstrumento(base('pinza-diseccion-con-dientes')).pellizca).toEqual({ conDientes: true })
     // La Metzenbaum corta como una tijera y además separa los planos por tensión (disección roma). Es la única.
@@ -134,7 +146,8 @@ describe('las suturas cosen (D-169)', () => {
       expect(hilo!.grosorMm).toBeGreaterThan(0)
     }
     const quienesCosen = INSTRUMENTAL_BASE.filter((i) => comportamientoDelInstrumento(i).sutura).map((i) => i.slug)
-    expect(quienesCosen.sort()).toEqual(['sutura-monocryl-5-0', 'sutura-nylon-3-0', 'sutura-vicryl-2-0', 'sutura-vicryl-3-0'])
+    // La corchetera también (P-017 E16): cose con corchetes.
+    expect(quienesCosen.sort()).toEqual(['corchetera-piel', 'sutura-monocryl-5-0', 'sutura-nylon-3-0', 'sutura-vicryl-2-0', 'sutura-vicryl-3-0'])
   })
 
   it('un instrumento que ya corta, separa o perfora no cose aunque su nombre suene a hilo', () => {

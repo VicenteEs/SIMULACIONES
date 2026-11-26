@@ -76,20 +76,20 @@ describe('el tipo de un tornillo', () => {
 
 describe('los diámetros de la lista', () => {
   it('cada tipo ofrece los suyos, de menor a mayor', () => {
-    expect(diametrosDelTipo('cortical')).toEqual([2.4, 2.7, 3.5, 4.5])
+    expect(diametrosDelTipo('cortical')).toEqual([1.5, 2, 2.4, 2.7, 3.5, 4.5])
     expect(diametrosDelTipo('bloqueado')).toEqual([2.4, 3.5, 5])
     expect(diametrosDelTipo('otro')).toEqual([2.7, 3.5, 4, 4.5, 5, 6.5])
   })
 
   it('el diámetro del propio modelo siempre está en la lista', () => {
-    expect(diametrosDelTipo('cortical', 5.5)).toEqual([2.4, 2.7, 3.5, 4.5, 5.5])
-    expect(diametrosDelTipo('cortical', 3.5)).toEqual([2.4, 2.7, 3.5, 4.5])
+    expect(diametrosDelTipo('cortical', 5.5)).toEqual([1.5, 2, 2.4, 2.7, 3.5, 4.5, 5.5])
+    expect(diametrosDelTipo('cortical', 3.5)).toEqual([1.5, 2, 2.4, 2.7, 3.5, 4.5])
   })
 
   it('un diámetro de modelo inválido no estropea la lista', () => {
-    expect(diametrosDelTipo('cortical', NaN)).toEqual([2.4, 2.7, 3.5, 4.5])
-    expect(diametrosDelTipo('cortical', -1)).toEqual([2.4, 2.7, 3.5, 4.5])
-    expect(diametrosDelTipo('cortical', null)).toEqual([2.4, 2.7, 3.5, 4.5])
+    expect(diametrosDelTipo('cortical', NaN)).toEqual([1.5, 2, 2.4, 2.7, 3.5, 4.5])
+    expect(diametrosDelTipo('cortical', -1)).toEqual([1.5, 2, 2.4, 2.7, 3.5, 4.5])
+    expect(diametrosDelTipo('cortical', null)).toEqual([1.5, 2, 2.4, 2.7, 3.5, 4.5])
   })
 
   it('la broca que se espera cambia con el diámetro elegido', () => {
@@ -248,7 +248,9 @@ describe('el tornillo que entra en lo perforado (P-013)', () => {
     const avanzar = consola.slice(consola.indexOf('const avanzarLaSecuencia = '), consola.indexOf('/** La trayectoria de un tornillo con dos clics'))
     expect(avanzar).toContain('const sobreLaPlaca = !suceso.libre && !!estado?.placa?.fijada')
     expect(avanzar).toContain('brocaDelOrificioMm: delObjetivo?.perforado?.diametroMm ?? null')
-    expect(avanzar).toContain("clase: c.coloca?.tipo === 'tornillo' ? claseDelTornillo(c.coloca, tipoDelTornillo(i)) : undefined")
+    expect(avanzar).toContain('clase: tornillo ? claseDelTornillo(tornillo, tipoDelTornillo(i)) : undefined')
+    // Y los diámetros que ofrece, no solo el de su modelo (D-438).
+    expect(avanzar).toContain('diametrosMm: tornillo ? diametrosDelTornillo(tipoDelTornillo(i), tornillo) : undefined')
   })
 })
 
@@ -260,7 +262,7 @@ describe('la frase de la secuencia (P-013)', () => {
 
   it('la consola lo decide por los tornillos puestos y no por lo que ofrece la bandeja, que desde el pedido 3 incluye la broca al fijar', () => {
     const consola = readFileSync(join(process.cwd(), 'src/components/simulador/ConsolaQuirurgica.tsx'), 'utf8')
-    expect(consola).toContain('textoDeLaSecuencia(etapaDeFijacion, (fijacion?.tornillos.length ?? 0) > 0)')
+    expect(consola).toContain('textoDeLaSecuencia(etapaDeFijacion, (fijacion?.tornillos.length ?? 0) > 0, perforadoDeLaSecuencia)')
     expect(consola).not.toContain('textoDeLaSecuencia(etapaDeFijacion, siguienteEnLaBandeja !== null)')
   })
 })
@@ -509,7 +511,8 @@ describe('los campos y el cableado', () => {
     expect(avanzar).toContain('siguienteDeLaSecuencia(delObjetivo, suceso.tipo === \'tornillo\')')
     // La familia de la mesa, no la categoría (D-262): el siguiente tornillo abre «Tornillos», no «Perforación y fijación».
     expect(avanzar).toContain('setCategoriaAbierta(familiaDeLaMesa(siguiente))')
-    expect(avanzar).toContain('if (siguienteAutomatico) elegirInstrumento(siguiente.id)')
+    expect(avanzar).toContain('if (!siguienteAutomatico) return')
+    expect(avanzar).toMatch(/if \(!siguienteAutomatico\) return\s+elegirInstrumento\(siguiente\.id\)/)
     expect(consola).toContain('avanzarLaSecuencia(estado, suceso)')
   })
 

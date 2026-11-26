@@ -16,7 +16,7 @@ import {
   MARGEN_DISTAL_DE_LA_GUIA_MM,
   avanceMaximoDeLaGuia,
   avancePorGolpeMm,
-  golpear,
+  golpearConElMartillo,
   guiaPasada,
   juzgarElAsiento,
   juzgarElCalibreDelClavo,
@@ -28,6 +28,7 @@ import {
   loQueFaltaParaElClavo,
   clavoPrevisto,
   medidasDelClavoEnElNombre,
+  ponerElImpactador,
   siguienteCabeza,
   type EstadoDelEnclavado,
 } from '@/lib/enclavado'
@@ -205,6 +206,7 @@ describe('lo que falta para el clavo', () => {
     fresado: { listo: true, mayorMm: 10, aviso: null, cabezasMm: [8.5, 9, 9.5, 10] },
     guiaCambiada: true,
     arcoMontado: false,
+    impactadorMontado: false,
     clavo: null,
   }
 
@@ -349,21 +351,60 @@ describe('el asiento del clavo', () => {
   })
 })
 
+/**
+ * El martillo solo golpea la cabeza del impactador, enroscado arriba del arco (P-017 E9). Hasta E9 el impactador golpeaba solo y el
+ * martillo directo sobre el clavo lo avanzaba con un aviso: el clavo entraba igual por los dos caminos.
+ */
 describe('golpear el clavo', () => {
-  it('el impactador sin el arco montado no golpea', () => {
-    const g = golpear('impactador', false)
+  it('con el arco y el impactador montados, el martillo golpea sin avisos', () => {
+    expect(golpearConElMartillo({ arcoMontado: true, impactadorMontado: true })).toEqual({ golpea: true, aviso: null })
+  })
+
+  it('sobre el arco solo no golpea: se descalibra para los tornillos de bloqueo', () => {
+    const g = golpearConElMartillo({ arcoMontado: true, impactadorMontado: false })
     expect(g.golpea).toBe(false)
-    expect(g.aviso).toMatch(/monte primero el arco/)
+    expect(g.aviso).toMatch(/no golpea el arco/)
+    expect(g.aviso).toMatch(/descalibra/)
+    expect(g.aviso).toMatch(/impactador/)
   })
 
-  it('el impactador con el arco golpea sin avisos', () => {
-    expect(golpear('impactador', true)).toEqual({ golpea: true, aviso: null })
+  it('sobre el clavo desnudo no golpea: se deforma la rosca donde va el arco', () => {
+    const g = golpearConElMartillo({ arcoMontado: false, impactadorMontado: false })
+    expect(g.golpea).toBe(false)
+    expect(g.aviso).toMatch(/no golpea el clavo/)
+    expect(g.aviso).toMatch(/rosca donde va el arco/)
   })
 
-  it('el martillo directo avanza el clavo pero avisa de que lo deforma', () => {
-    const g = golpear('martillo', false)
-    expect(g.golpea).toBe(true)
-    expect(g.aviso).toMatch(/deforma la rosca/)
+  it('un impactador sin arco, que no debería existir, no cuenta: golpea el clavo', () => {
+    expect(golpearConElMartillo({ arcoMontado: false, impactadorMontado: true }).golpea).toBe(false)
+  })
+})
+
+describe('el impactador', () => {
+  it('se enrosca en el arco montado', () => {
+    const p = ponerElImpactador({ arcoMontado: true, impactadorMontado: false })
+    expect(p).toEqual({ montado: true, aviso: false, texto: expect.stringMatching(/arriba del arco/) })
+  })
+
+  it('sin arco no hay dónde ponerlo, y lo dice', () => {
+    const p = ponerElImpactador({ arcoMontado: false, impactadorMontado: false })
+    expect(p.montado).toBe(false)
+    expect(p.aviso).toBe(true)
+    expect(p.texto).toMatch(/monte primero el arco/)
+  })
+
+  it('un segundo clic lo desenrosca', () => {
+    expect(ponerElImpactador({ arcoMontado: true, impactadorMontado: true })).toEqual({
+      montado: false,
+      aviso: false,
+      texto: 'Impactador desenroscado del arco.',
+    })
+  })
+
+  it('la lista del enclavado dice si están montados antes del clavo', () => {
+    const paso = (e: EstadoDelEnclavado) => listaDelEnclavado(e).find((p) => p.paso === 'Clavo')?.texto
+    expect(paso({ ...ENCLAVADO_VACIO, arcoMontado: true })).toBe('arco montado, sin clavo')
+    expect(paso({ ...ENCLAVADO_VACIO, arcoMontado: true, impactadorMontado: true })).toBe('arco e impactador montados, sin clavo')
   })
 })
 

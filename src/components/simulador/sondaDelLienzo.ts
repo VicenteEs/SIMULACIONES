@@ -16,6 +16,17 @@ import {
 } from './abultamientoEnLaEscena'
 import type { EncuadreDelPaso } from '@/lib/encuadreDelPaso'
 import type { PuntoDeSutura } from '@/lib/sutura'
+import { tramosDeLaPlantilla } from '@/lib/plantillaDeAluminio'
+import { huesoBajo, type PlantillaEnElHueso } from './plantillaEnLaEscena'
+import type { MesaDeModelado } from './mesaDeModelado'
+import { deMarcoDelContorno } from './deformacionDeLaPlaca'
+import { crearMapaDelContorno } from '@/lib/contornoDeLaPlaca'
+import type { EstadoDelOrificio } from '@/lib/pernoDelClavo'
+import type { PuntoQueSangra } from '@/lib/sangrado'
+import { corchetesDeLaSutura } from '@/lib/corchetes'
+import { puntadasQuePescan } from '@/lib/drenaje'
+import type { DrenajeEnEscena } from './drenajeEnLaEscena'
+import { medirElGancho } from './ganchoEnLaEscena'
 
 /**
  * Una sonda del lienzo para las pruebas de extremo a extremo y las grabaciones del instrumental. **Solo en
@@ -46,7 +57,60 @@ export interface LoQueVeLaSonda {
   /** Las mallas de piel: para medir cuánto se abultaron sobre lo que las empuja (P-013, pedidos 1 y 8). */
   pieles?: THREE.Mesh[]
   /** Lo cosido: para medir cómo reparte las puntadas un cierre de un clic (P-013, pedido 16). */
-  sutura?: { puntos: readonly PuntoDeSutura[] }
+  sutura?: { puntos: readonly PuntoDeSutura[]; hilo?: { tipo?: 'hilo' | 'corchete' } }
+  /** El destornillador en que va cargado el tornillo de la mano (P-017 E4, D-440). */
+  destornillador?: THREE.Object3D
+  /** La guía doble puesta en un óvalo y el punto que eligió para la broca (P-017 E6, D-442). */
+  guia?: { indice: number; extremo: 'neutro' | 'carga' | 'roscada'; modelo: THREE.Object3D | null }
+  /** La camisa de protección puesta sobre el hueso (P-017 E8). */
+  camisa?: { entrada: THREE.Vector3; dirEntra: THREE.Vector3; agujero?: number; tejidoMm: number | null; modelo: THREE.Object3D | null }
+  /** El motor montado en la cola de la broca, y la broca de la mano (P-017 E8). */
+  motor?: THREE.Object3D
+  /** Lo que está en la mano, sea broca o no: con el martillo en la mano, el martillo (P-017 E9). */
+  broca?: THREE.Object3D
+  /** El arco de inserción y el impactador montados en el clavo, y el extremo del clavo donde van (P-017 E9). */
+  arco?: THREE.Object3D
+  impactador?: THREE.Object3D
+  extremoDelClavo?: { punto: THREE.Vector3; fuera: THREE.Vector3 }
+  /** Los orificios del clavo puesto, con lo brocado y medido en cada uno y si ya tienen perno (P-017 E10). */
+  orificiosDelClavo?: { id: string; zona: string; centro: THREE.Vector3; estado: EstadoDelOrificio | null; bloqueado: boolean }[]
+  desviaciones?: ReadonlyMap<number, number>
+  /** La plantilla de aluminio moldeada en el hueso (P-017 E14). */
+  plantilla?: PlantillaEnElHueso
+  /** La placa suelta en la mesa de modelado, con la plantilla a su lado si la hay (P-017 E14). */
+  mesa?: MesaDeModelado
+  /** Los puntos que sangran, dónde está cada uno y las pinzas puestas en ellos (P-017 E15). */
+  sangrado?: {
+    puntos: readonly PuntoQueSangra[]
+    sitios: ReadonlyMap<number, { punto: THREE.Vector3 }>
+    pinzas: ReadonlyMap<number, { grupo: THREE.Object3D }>
+  }
+  /** Los nudos de la sutura, por la clave de su puntada: el nudo y la punta de uno de sus cabos (P-017 E15). */
+  nudos?: ReadonlyMap<number, { donde: THREE.Vector3; fin: THREE.Vector3 }>
+  /** Las pinzas de reparo, por la clave del nudo cuyos cabos sostienen (P-017 E15). */
+  reparos?: ReadonlyMap<number, { grupo: THREE.Object3D }>
+  /** El portaagujas montado en la aguja de la sutura de la mano (P-017 E15). */
+  portaagujas?: THREE.Object3D
+  /** El drenaje de Redon puesto, y la punta ya marcada a la espera de la salida (P-017 E16). */
+  drenaje?: DrenajeEnEscena
+  puntaDelDrenaje?: THREE.Vector3
+  /**
+   * La cadera (P-017 E11), medida al pedirla: es cara —recorre los vértices del fémur— y la sonda arma lo que ve en cada llamada.
+   * `null` sin fémur.
+   */
+  cadera?: () => {
+    puntaDelTrocanter: THREE.Vector3
+    cabeza: THREE.Vector3
+    apice: THREE.Vector3
+    radioMm: number
+    cervicodiafisarioGrados: number
+    anteversionGrados: number
+    estado: unknown
+    guia: THREE.Vector3 | null
+    hoja: THREE.Vector3 | null
+    versionGrados: number
+    apertura: boolean
+  } | null
   milimetrosPorUnidad: number
 }
 
@@ -57,6 +121,19 @@ export interface TornilloMedido {
   bicortical: boolean
   /** El origen del modelo del tornillo es la punta (`colocarTornillo`). */
   punta: PuntoEnPantalla | null
+  /** Cómo quedó apretado: «con hexagonal 3,5», o el aviso si no (D-440). Sin apretar, `null`. */
+  apriete: string | null
+  /** Si el bloqueado se trabó en la rosca (D-441); `null` en los que no son bloqueados de placa o se pusieron antes. */
+  trabado: boolean | null
+  /** Si comprimió al asentar en un óvalo: un tornillo de carga (D-442). */
+  carga: boolean
+  /** El bloqueado que no se trabó porque su agujero se perforó torcido: los grados del túnel (P-017 E7). */
+  cruzadoGrados: number | null
+  /**
+   * Entre el eje del tornillo y la normal de la placa, en grados (P-017 E7): 0 es perpendicular. Sale del modelo puesto, no de lo
+   * anotado: así se ve si de verdad entró torcido.
+   */
+  anguloConLaPlaca: number | null
 }
 
 /** Un punto en la pantalla, en píxeles de la ventana: lo que espera `page.mouse` de Playwright. */
@@ -757,6 +834,15 @@ export function crearLaSonda(leer: () => LoQueVeLaSonda) {
      * 1 arriba), adelantado `adelanteMm` hacia la cámara. Un clic ahí da en lo primero que se ve delante de ese
      * punto: la piel que cubre la tibia, si se pide la tibia.
      */
+    /**
+     * Dónde cae en pantalla un punto del mundo dado en mm (P-017 E17): para pinchar donde se midió, cuando lo que importa
+     * es un sitio de un hueso y no el centro de su caja.
+     */
+    pantallaDe(xMm: number, yMm: number, zMm: number): PuntoEnPantalla | null {
+      const v = leer()
+      const mm = v.milimetrosPorUnidad || 1000
+      return aPantalla(v, new THREE.Vector3(xMm / mm, yMm / mm, zMm / mm))
+    },
     aPantalla(nodo: string, alto = 0.5, adelanteMm = 0): PuntoEnPantalla | null {
       const v = leer()
       const punto = puntoDe(v, nodo, alto)
@@ -1040,6 +1126,69 @@ export function crearLaSonda(leer: () => LoQueVeLaSonda) {
       return placa.agujerosMm.map((_, i) => aPantalla(v, posicionDelAgujero(placa, i, 'arriba'))).filter((p): p is PuntoEnPantalla => !!p)
     },
     /**
+     * La plantilla de aluminio moldeada (P-017 E14): lo que copió, cómo toca y lo que se midió bajo ella recta, tramo a tramo. Con esto se
+     * comprueba en el navegador que copia el hueso y no el ruido de su malla. `null` sin plantilla.
+     */
+    plantilla(): Record<string, unknown> | null {
+      const p = leer().plantilla
+      if (!p) return null
+      return {
+        contorno: p.contorno.dobleces,
+        puentesMm: p.puentesMm,
+        contactoPct: p.placa.asiento?.contactoPct ?? null,
+        holguraMediaMm: p.placa.asiento?.holguraMediaMm ?? null,
+        tramosDeLaRecta: p.huesoDeLaRecta ? tramosDeLaPlantilla(p.huesoDeLaRecta, p.puentesMm) : null,
+        huesoDeLaDoblada: (() => {
+          const h = huesoBajo(p.placa)
+          return h ? { sMm: h.sMm, uMm: h.uMm, holgurasMm: Array.from(h.holgurasMm, (x) => Math.round(x * 100) / 100) } : null
+        })(),
+        huesoDeLaRecta: p.huesoDeLaRecta
+          ? { sMm: p.huesoDeLaRecta.sMm, uMm: p.huesoDeLaRecta.uMm, holgurasMm: Array.from(p.huesoDeLaRecta.holgurasMm, (h) => Math.round(h * 100) / 100) }
+          : null,
+      }
+    },
+    /**
+     * Encuadra la mesa de modelado (P-017 E14): la placa suelta y la plantilla que se pone a su lado, de frente y a `distanciaMm`. La mesa se
+     * pone delante de la cámara a 280 mm como poco, y con la cámara lejos del hueso queda en un borde del lienzo o detrás de la pierna.
+     */
+    mirarLaMesa(distanciaMm = 240): boolean {
+      const v = leer()
+      const mesa = v.mesa
+      if (!mesa || !v.camara || !v.controles) return false
+      mesa.grupo.updateMatrixWorld(true)
+      const centro = new THREE.Box3().setFromObject(mesa.grupo).getCenter(new THREE.Vector3())
+      // De frente a la cara de arriba de la placa, que es el +Y de su modelo. El «arriba» de la cámara no se toca: los controles lo guardan al
+      // crearse, y la mesa ya se puso con su largo hacia arriba de la pantalla de entonces.
+      const haciaLaCamara = new THREE.Vector3(0, 1, 0).transformDirection(mesa.grupo.matrixWorld)
+      v.controles.target.copy(centro)
+      v.camara.position.copy(centro).addScaledVector(haciaLaCamara, distanciaMm / (v.milimetrosPorUnidad || 1000))
+      v.controles.update()
+      v.pedirDibujo?.()
+      return true
+    },
+    /**
+     * Dónde cae en la pantalla un sitio de la placa de la mesa, a `sMm` de su centro a lo largo y sobre su eje, en la cara de arriba: ahí se
+     * pica para apuntar el doblez (P-017 E14). Doblada, sigue su contorno.
+     */
+    sitioDeLaMesa(sMm: number): PuntoEnPantalla | null {
+      const v = leer()
+      const mesa = v.mesa
+      if (!mesa) return null
+      mesa.grupo.updateMatrixWorld(true)
+      const mapa = crearMapaDelContorno(mesa.contorno, mesa.mitadMm + 5)
+      const arriba = ((mesa.yMaximo - mesa.yMinimo) * 1000) / 2
+      const local = deMarcoDelContorno(mapa(0, arriba, sMm), mesa.centro, new THREE.Vector3())
+      return aPantalla(v, mesa.grupo.localToWorld(local))
+    },
+    /**
+     * Lo anotado en un agujero de la placa (índice desde 0): perforado, medido, la guía con que se perforó y, en la rosca, a cuántos
+     * grados de su eje entró la broca (P-017 E7). `null` sin placa o en un agujero intacto.
+     */
+    estadoDelAgujero(indice: number): Record<string, unknown> | null {
+      const estado = leer().implantes?.placa?.agujeros.get(indice)
+      return estado ? JSON.parse(JSON.stringify(estado)) : null
+    },
+    /**
      * La placa puesta: cómo se llama, lo que mide (de su caja, no de su nombre: una placa a medida tiene que medir lo que
      * se pidió), cuántos agujeros, cómo se movió desde que se apoyó y dónde está su centro en pantalla (P-008 E3 y E4).
      */
@@ -1071,7 +1220,222 @@ export function crearLaSonda(leer: () => LoQueVeLaSonda) {
         largoMm: t.datos.largoMm,
         bicortical: t.datos.bicortical,
         punta: aPantalla(v, t.grupo.getWorldPosition(new THREE.Vector3())),
+        apriete: t.datos.apriete ? (t.datos.apriete.apretado ? t.datos.apriete.texto : (t.datos.apriete.aviso ?? '')) : null,
+        trabado: t.datos.trabado ?? null,
+        carga: !!t.datos.carga,
+        cruzadoGrados: t.datos.cruzadoGrados ?? null,
+        anguloConLaPlaca: v.implantes?.placa
+          ? Math.round(
+              (Math.acos(
+                Math.min(1, Math.abs(new THREE.Vector3(0, 1, 0).transformDirection(t.grupo.matrixWorld).dot(v.implantes.placa.normal.clone().normalize()))),
+              ) *
+                1800) /
+                Math.PI,
+            ) / 10
+          : null,
       }))
+    },
+    /**
+     * La guía doble puesta en un óvalo (D-442): en qué agujero, con qué extremo, y dónde queda el orificio de su extremo de abajo
+     * respecto del punto por donde entrará la broca —en el plano de la placa y en altura—. Con eso se comprueba que la broca pasa
+     * por la guía y no a su lado, sin adivinarlo en una captura. `flechaSobreElEje` es hacia dónde apunta la flecha del collar
+     * dorado a lo largo del eje de la placa, con el signo de la desviación: en la de carga es el contrario al de la broca.
+     */
+    guiaDeBroca(): {
+      agujero: number
+      extremo: 'neutro' | 'carga' | 'roscada'
+      visible: boolean
+      desviacionMm: number
+      orificioFueraDelPuntoMm: number | null
+      orificioSobreLaPlacaMm: number | null
+      flechaSobreElEje: number | null
+      punto: PuntoEnPantalla | null
+    } | null {
+      const v = leer()
+      const g = v.guia
+      const placa = v.implantes?.placa
+      if (!g || !placa) return null
+      placa.grupo.updateMatrixWorld(true)
+      g.modelo?.updateMatrixWorld(true)
+      const desviacionMm = v.desviaciones?.get(g.indice) ?? 0
+      const eje = ejeDeLaPlaca(placa)
+      const normal = placa.normal.clone().normalize()
+      const punto = posicionDelAgujero(placa, g.indice, 'arriba').addScaledVector(eje, desviacionMm / v.milimetrosPorUnidad)
+      // El orificio del extremo que apoya: el del neutro está en su eje; el del de carga, corrido 1 mm (`fijacion.py`).
+      // La roscada (P-017 E7) se mide por su salida, en la punta que va enroscada en la placa.
+      const orificio = g.modelo?.getObjectByName(g.extremo === 'roscada' ? 'salida' : g.extremo === 'neutro' ? 'orificio_neutro' : 'orificio_excentrico')
+      const centro = orificio ? new THREE.Box3().setFromObject(orificio).getCenter(new THREE.Vector3()) : null
+      const d = centro ? centro.clone().sub(punto) : null
+      const r = (x: number) => Math.round(x * 100) / 100
+      const enElPlano = d ? d.clone().addScaledVector(normal, -d.dot(normal)).length() * v.milimetrosPorUnidad : null
+      // La flecha apunta a −X del modelo.
+      const flecha = g.modelo ? new THREE.Vector3(-1, 0, 0).transformDirection(g.modelo.matrixWorld) : null
+      return {
+        agujero: g.indice + 1,
+        extremo: g.extremo,
+        visible: !!g.modelo?.visible,
+        desviacionMm: r(desviacionMm),
+        orificioFueraDelPuntoMm: enElPlano === null ? null : r(enElPlano),
+        orificioSobreLaPlacaMm: d ? r(d.dot(normal) * v.milimetrosPorUnidad) : null,
+        flechaSobreElEje: flecha ? r(flecha.dot(eje)) : null,
+        punto: aPantalla(v, punto),
+      }
+    },
+    /**
+     * La camisa de protección puesta (P-017 E8): dónde apoya en pantalla, cuánto tejido aparta, si se ve y si el trocar ya salió.
+     * `null` sin camisa.
+     */
+    camisa(): { punto: PuntoEnPantalla | null; tejidoMm: number | null; agujero: number | null; visible: boolean; trocarFuera: boolean } | null {
+      const v = leer()
+      const c = v.camisa
+      if (!c) return null
+      let trocarFuera = true
+      c.modelo?.traverse((o) => {
+        if (/^trocar/.test(o.name) && o.visible) trocarFuera = false
+      })
+      return {
+        punto: aPantalla(v, c.entrada),
+        tejidoMm: c.tejidoMm === null ? null : Math.round(c.tejidoMm * 10) / 10,
+        agujero: c.agujero === undefined ? null : c.agujero + 1,
+        visible: !!c.modelo?.visible,
+        trocarFuera,
+      }
+    },
+    /**
+     * El motor montado en la broca (P-017 E8): si se ve, a cuántos grados está su eje del de la broca, a qué distancia queda su
+     * acople de la cola de la broca, en mm, y dónde cae en pantalla. `null` si no hay motor abierto.
+     */
+    motorDeLaBroca(): {
+      visible: boolean
+      brocaVisible: boolean | null
+      ejeConLaBrocaGrados: number | null
+      acopleALaColaMm: number | null
+      acople: PuntoEnPantalla | null
+    } | null {
+      const v = leer()
+      const m = v.motor
+      if (!m) return null
+      m.updateMatrixWorld(true)
+      const b = v.broca
+      const acople = m.getWorldPosition(new THREE.Vector3())
+      if (!b) return { visible: m.visible, brocaVisible: null, ejeConLaBrocaGrados: null, acopleALaColaMm: null, acople: aPantalla(v, acople) }
+      b.updateMatrixWorld(true)
+      const ejeM = new THREE.Vector3(0, 1, 0).transformDirection(m.matrixWorld)
+      const ejeB = new THREE.Vector3(0, 1, 0).transformDirection(b.matrixWorld)
+      // La cola de la broca, en su marco: lo más alto de su caja con la broca derecha.
+      const q = b.quaternion.clone()
+      const p = b.position.clone()
+      b.quaternion.identity()
+      b.position.set(0, 0, 0)
+      b.updateMatrixWorld(true)
+      const largo = new THREE.Box3().setFromObject(b).max.y
+      b.quaternion.copy(q)
+      b.position.copy(p)
+      b.updateMatrixWorld(true)
+      const cola = p.clone().addScaledVector(ejeB, largo)
+      const r = (x: number) => Math.round(x * 10) / 10
+      return {
+        visible: m.visible,
+        // El motor se esconde con la broca: sin esto, un motor escondido no dice si fue por la broca o por él.
+        brocaVisible: b.visible,
+        ejeConLaBrocaGrados: r((Math.acos(Math.max(-1, Math.min(1, ejeM.dot(ejeB)))) * 180) / Math.PI),
+        acopleALaColaMm: r(acople.distanceTo(cola) * v.milimetrosPorUnidad),
+        acople: aPantalla(v, acople),
+      }
+    },
+    /**
+     * La cadena del martillo al clavo (P-017 E9): si el arco y el impactador se ven, a cuántos mm queda el arco del extremo del clavo y
+     * a cuántos grados su eje del del clavo, dónde cae en pantalla la cabeza del impactador, y con el martillo en la mano, a cuántos mm
+     * está su cara de esa cabeza —25 en reposo, 0 al golpear— y a cuántos grados su mango del eje del clavo, que debería ser 90. `null`
+     * sin clavo. Con eso se comprueba que el martillo golpea el impactador sin adivinarlo en una captura.
+     */
+    cadenaDelClavo(): {
+      arcoVisible: boolean | null
+      arcoAlExtremoMm: number | null
+      arcoConElClavoGrados: number | null
+      impactadorVisible: boolean | null
+      cabezaDelImpactador: PuntoEnPantalla | null
+      martilloVisible: boolean | null
+      caraALaCabezaMm: number | null
+      mangoConElClavoGrados: number | null
+      extremo: PuntoEnPantalla | null
+    } | null {
+      const v = leer()
+      const x = v.extremoDelClavo
+      if (!x) return null
+      const r = (n: number) => Math.round(n * 10) / 10
+      const grados = (a: THREE.Vector3, b: THREE.Vector3) => r((Math.acos(Math.max(-1, Math.min(1, a.dot(b)))) * 180) / Math.PI)
+      const a = v.arco
+      a?.updateMatrixWorld(true)
+      const i = v.impactador
+      i?.updateMatrixWorld(true)
+      // Los modelos vienen en metros (D-166): la cabeza del impactador está a 0,19 de su punta roscada por +Y.
+      const cabeza = i ? i.localToWorld(new THREE.Vector3(0, 0.19, 0)) : null
+      const m = v.broca
+      m?.updateMatrixWorld(true)
+      // La cara del martillo que mira a la cabeza es la de +X, a 52 mm del centro (`martillo` en `doblado_y_clavo.py`).
+      const cara = m ? m.localToWorld(new THREE.Vector3(0.052, 0, 0)) : null
+      return {
+        arcoVisible: a ? a.visible : null,
+        arcoAlExtremoMm: a ? r(a.getWorldPosition(new THREE.Vector3()).distanceTo(x.punto) * v.milimetrosPorUnidad) : null,
+        arcoConElClavoGrados: a ? grados(new THREE.Vector3(0, 1, 0).transformDirection(a.matrixWorld), x.fuera) : null,
+        impactadorVisible: i ? i.visible : null,
+        cabezaDelImpactador: cabeza ? aPantalla(v, cabeza) : null,
+        martilloVisible: m ? m.visible : null,
+        caraALaCabezaMm: cara && cabeza ? r(cara.distanceTo(cabeza) * v.milimetrosPorUnidad) : null,
+        mangoConElClavoGrados: m ? grados(new THREE.Vector3(0, 1, 0).transformDirection(m.matrixWorld), x.fuera) : null,
+        extremo: aPantalla(v, x.punto),
+      }
+    },
+    /**
+     * Los orificios del clavo (P-017 E10): dónde cae en pantalla el centro de cada uno —ahí se apunta la broca, el medidor y el perno—,
+     * lo brocado y medido en él, y si ya tiene su perno. `null` sin clavo. Con eso se recorre el ciclo de un orificio sin adivinar en
+     * una captura dónde está.
+     */
+    /**
+     * La cadera (P-017 E11): dónde caen en pantalla la punta del trocánter —ahí va la entrada del PFNA—, el centro y el ápice de la
+     * cabeza, la guía y la hoja; lo medido del fémur, y lo juzgado del cuello. `null` sin fémur.
+     */
+    cadera() {
+      const v = leer()
+      const c = v.cadera?.()
+      if (!c) return null
+      const r = (n: number) => Math.round(n * 10) / 10
+      return {
+        puntaDelTrocanter: aPantalla(v, c.puntaDelTrocanter),
+        cabeza: aPantalla(v, c.cabeza),
+        apice: aPantalla(v, c.apice),
+        guia: c.guia ? aPantalla(v, c.guia) : null,
+        hoja: c.hoja ? aPantalla(v, c.hoja) : null,
+        radioMm: r(c.radioMm),
+        cervicodiafisarioGrados: r(c.cervicodiafisarioGrados),
+        anteversionGrados: r(c.anteversionGrados),
+        versionGrados: c.versionGrados,
+        apertura: c.apertura,
+        estado: c.estado,
+      }
+    },
+    orificiosDelClavo(): { id: string; zona: string; centro: PuntoEnPantalla | null; estado: EstadoDelOrificio | null; bloqueado: boolean }[] | null {
+      const v = leer()
+      if (!v.orificiosDelClavo) return null
+      return v.orificiosDelClavo.map((o) => ({ ...o, centro: aPantalla(v, o.centro) }))
+    },
+    /**
+     * El destornillador en que va cargado el tornillo (D-440): si se ve, dónde cae su punta y un punto 150 mm más arriba por su
+     * eje, en pantalla, y hacia dónde apunta en la escena. Con eso se comprueba que la punta está en la cabeza del tornillo y que
+     * el eje es el del agujero, sin tener que adivinarlo en una captura. `null` si no hay ninguno abierto.
+     */
+    destornillador(): { visible: boolean; punta: PuntoEnPantalla | null; vastago: PuntoEnPantalla | null; eje: [number, number, number] } | null {
+      const v = leer()
+      const d = v.destornillador
+      if (!d) return null
+      d.updateMatrixWorld(true)
+      const punta = d.getWorldPosition(new THREE.Vector3())
+      // El modelo viene en metros (D-166): 0,15 de su eje +Y son 150 mm.
+      const arriba = d.localToWorld(new THREE.Vector3(0, 0.15, 0))
+      const eje = arriba.clone().sub(punta).normalize()
+      const r = (x: number) => Math.round(x * 100) / 100
+      return { visible: d.visible, punta: aPantalla(v, punta), vastago: aPantalla(v, arriba), eje: [r(eje.x), r(eje.y), r(eje.z)] }
     },
     /**
      * Dónde caen los triángulos vueltos respecto de cada incisión de su malla (D-421, la esquina de la L): para cada uno,
@@ -1277,6 +1641,223 @@ export function crearLaSonda(leer: () => LoQueVeLaSonda) {
       const mm = v.milimetrosPorUnidad || 1000
       const mallas = new Set<THREE.Mesh>((v.heridas?.get(capa) ?? []).map((h) => h.malla))
       return [...mallas].flatMap((malla) => calidadDeLaMalla(malla, mm) ?? [])
+    },
+    /**
+     * Los puntos que sangran (P-017 E15): de qué son, cómo están, si tienen una pinza puesta y dónde se ven, para picarlos. La
+     * pinza puesta dice también a qué distancia queda su punta de la gota, en mm: es la que se posa con ella.
+     */
+    sangrado(): {
+      id: number
+      incision: number
+      tipo: string
+      estado: string
+      pinza: string | null
+      quemoElBorde: boolean
+      conPinza: boolean
+      pinzaALaGotaMm: number | null
+      enPantalla: PuntoEnPantalla | null
+    }[] {
+      const v = leer()
+      const s = v.sangrado
+      if (!s) return []
+      const mm = v.milimetrosPorUnidad || 1000
+      return s.puntos.map((p) => {
+        const sitio = s.sitios.get(p.id)
+        const pinza = s.pinzas.get(p.id)
+        if (pinza) pinza.grupo.updateMatrixWorld(true)
+        return {
+          id: p.id,
+          incision: p.incision,
+          tipo: p.tipo,
+          estado: p.estado,
+          pinza: p.pinza ?? null,
+          quemoElBorde: !!p.quemoElBorde,
+          conPinza: !!pinza,
+          pinzaALaGotaMm:
+            pinza && sitio ? Math.round(pinza.grupo.getWorldPosition(new THREE.Vector3()).distanceTo(sitio.punto) * mm * 10) / 10 : null,
+          enPantalla: sitio ? aPantalla(v, sitio.punto) : null,
+        }
+      })
+    },
+    /**
+     * Los nudos de la sutura (P-017 E15): la clave de su puntada, cómo están sus cabos, cuánto mide el que se dibuja, dónde se ven
+     * el nudo y la punta del cabo, y si una pinza los tiene de reparo (con la distancia de su punta a la del cabo, en mm).
+     */
+    nudos(): {
+      clave: number
+      cabos: string
+      largoDelCaboMm: number
+      enPantalla: PuntoEnPantalla | null
+      cabo: PuntoEnPantalla | null
+      reparo: boolean
+      reparoAlCaboMm: number | null
+    }[] {
+      const v = leer()
+      const mm = v.milimetrosPorUnidad || 1000
+      return [...(v.nudos ?? [])].map(([clave, n]) => {
+        const reparo = v.reparos?.get(clave)
+        if (reparo) reparo.grupo.updateMatrixWorld(true)
+        return {
+          clave,
+          cabos: v.sutura?.puntos[clave]?.cabos ?? 'cortado',
+          largoDelCaboMm: Math.round(n.donde.distanceTo(n.fin) * mm * 10) / 10,
+          enPantalla: aPantalla(v, n.donde),
+          cabo: aPantalla(v, n.fin),
+          reparo: !!reparo,
+          reparoAlCaboMm: reparo ? Math.round(reparo.grupo.getWorldPosition(new THREE.Vector3()).distanceTo(n.fin) * mm * 10) / 10 : null,
+        }
+      })
+    },
+    /**
+     * El portaagujas montado en la aguja (P-017 E15): de quién cuelga, si se ve, dónde cae en pantalla y cuánto separa la aguja
+     * del sitio de las mandíbulas que la toma —1,5 mm por encima de su punta—, en mm: la distancia al vértice más cercano de la
+     * malla `aguja`. Montado como se toma de verdad, no pasa del radio de la aguja. `null` si no hay portaagujas abierto.
+     */
+    portaagujas(): { padre: string | null; visible: boolean; punta: PuntoEnPantalla | null; agujaALasMandibulasMm: number | null } | null {
+      const v = leer()
+      const p = v.portaagujas
+      if (!p) return null
+      p.updateMatrixWorld(true)
+      let visible = p.visible
+      for (let o = p.parent; o; o = o.parent) visible &&= o.visible
+      const aguja = p.parent?.getObjectByName('aguja') as THREE.Mesh | undefined
+      let agujaALasMandibulasMm: number | null = null
+      if (aguja?.isMesh) {
+        aguja.updateMatrixWorld(true)
+        const contacto = new THREE.Vector3(0, 0.0015, 0).applyMatrix4(p.matrixWorld)
+        const pos = aguja.geometry.getAttribute('position')
+        const q = new THREE.Vector3()
+        let mejor = Infinity
+        for (let i = 0; i < pos.count; i++) {
+          q.fromBufferAttribute(pos, i).applyMatrix4(aguja.matrixWorld)
+          mejor = Math.min(mejor, q.distanceTo(contacto))
+        }
+        agujaALasMandibulasMm = Math.round(mejor * (v.milimetrosPorUnidad || 1000) * 100) / 100
+      }
+      return {
+        padre: p.parent?.name ?? null,
+        visible: visible && !!p.parent,
+        punta: aPantalla(v, p.getWorldPosition(new THREE.Vector3())),
+        agujaALasMandibulasMm,
+      }
+    },
+    /**
+     * Los corchetes de la sutura (P-017 E16): el índice de su primera punta, en qué herida y a qué altura de ella, y dónde se ve
+     * el centro del puente —donde pica el extractor—.
+     */
+    corchetes(): { indice: number; incision: number | null; t: number | null; enPantalla: PuntoEnPantalla | null }[] {
+      const v = leer()
+      const puntos = v.sutura?.puntos ?? []
+      return corchetesDeLaSutura(puntos, v.sutura?.hilo).map((i) => {
+        const a = new THREE.Vector3(...puntos[i].punto)
+        const b = new THREE.Vector3(...puntos[i + 1].punto)
+        return {
+          indice: i,
+          incision: puntos[i].ref?.incision ?? null,
+          t: puntos[i].ref?.t ?? null,
+          enPantalla: aPantalla(v, a.lerp(b, 0.5)),
+        }
+      })
+    },
+    /**
+     * El drenaje (P-017 E16): si está puesto, lo que mide bajo la piel, lo que quedó del tramo perforado y lo recortado, a cuánto
+     * de la línea salió, dónde cruza cada labio, qué puntadas lo pescan, y dónde se ven la punta, el cruce y la salida. Con la punta
+     * marcada y la salida todavía no, `pendiente` dice dónde se ve.
+     */
+    drenaje(): {
+      puesto: boolean
+      pendiente: PuntoEnPantalla | null
+      dentroMm: number | null
+      perforadoDentroMm: number | null
+      recorteMm: number | null
+      salidaALaLineaMm: number | null
+      cruces: { plano: string; incision: number; t: number; lado: 1 | -1 }[]
+      pescadoPor: number[]
+      punta: PuntoEnPantalla | null
+      cruce: PuntoEnPantalla | null
+      salida: PuntoEnPantalla | null
+    } {
+      const v = leer()
+      const d = v.drenaje
+      const redondo = (x: number) => Math.round(x * 10) / 10
+      const puntos = v.sutura?.puntos ?? []
+      return {
+        puesto: !!d,
+        pendiente: v.puntaDelDrenaje ? aPantalla(v, v.puntaDelDrenaje) : null,
+        dentroMm: d ? redondo(d.dentroMm) : null,
+        perforadoDentroMm: d ? redondo(d.perforadoDentroMm) : null,
+        recorteMm: d ? redondo(d.recorteMm) : null,
+        salidaALaLineaMm: d ? redondo(d.salidaALaLineaMm) : null,
+        cruces: d ? d.cruces.map((c) => ({ plano: c.plano, incision: c.incision, t: Math.round(c.t * 1000) / 1000, lado: c.lado })) : [],
+        pescadoPor: d
+          ? puntadasQuePescan(
+              puntos.map((p) =>
+                p.ref && p.ref.incision !== undefined && p.ref.t !== undefined ? { incision: p.ref.incision, t: p.ref.t, lado: p.ref.lado } : null,
+              ),
+              d.cruces,
+            )
+          : [],
+        punta: d ? aPantalla(v, d.punta) : null,
+        cruce: d ? aPantalla(v, d.cruce) : null,
+        salida: d ? aPantalla(v, d.salida) : null,
+      }
+    },
+    /**
+     * El gancho de la placa de clavícula puesta (P-017 E17): su profundidad, qué tiene encima la punta, a cuánto de la cara de
+     * abajo del acromion y lo que este mide de grueso, y el juicio, con dónde se ve cada punto de la punta. `null` sin placa
+     * en gancho.
+     */
+    gancho(): {
+      profundidadMm: number
+      bajo: string
+      holguraMm: number | null
+      grosorDelAcromionMm: number | null
+      sobreLaClavicula: boolean
+      estado: string
+      residualMm: number | null
+      sugeridaMm: number | null
+      texto: string
+      /** La normal de la placa, unitaria y en el mundo. */
+      arriba: [number, number, number]
+      puntos: {
+        bajo: string
+        nodo: string | null
+        holguraMm: number | null
+        grosorMm: number | null
+        /** Dónde está en el mundo, en mm: para comparar con lo que mide el hueso sin pasar por la pantalla. */
+        mundoMm: [number, number, number]
+        enPantalla: PuntoEnPantalla | null
+      }[]
+    } | null {
+      const v = leer()
+      const placa = v.implantes?.placa
+      const g = placa ? medirElGancho(placa, v.huesos ?? []) : null
+      if (!g) return null
+      const redondo = (x: number | undefined) => (x === undefined ? null : Math.round(x * 10) / 10)
+      return {
+        profundidadMm: g.medida.profundidadMm,
+        bajo: g.medida.bajo,
+        holguraMm: redondo(g.medida.holguraMm),
+        grosorDelAcromionMm: redondo(g.medida.grosorDelAcromionMm),
+        sobreLaClavicula: g.medida.sobreLaClavicula,
+        estado: g.juicio.estado,
+        residualMm: redondo(g.juicio.residualMm),
+        sugeridaMm: g.juicio.sugeridaMm ?? null,
+        texto: g.juicio.texto,
+        arriba: g.arriba.toArray().map((x) => Math.round(x * 1000) / 1000) as [number, number, number],
+        puntos: g.puntos.map((p) => ({
+          bajo: p.bajo,
+          nodo: p.nodo ?? null,
+          holguraMm: redondo(p.holguraMm),
+          grosorMm: redondo(p.grosorMm),
+          mundoMm: p.punto
+            .clone()
+            .multiplyScalar(v.milimetrosPorUnidad || 1000)
+            .toArray()
+            .map((x) => Math.round(x * 10) / 10) as [number, number, number],
+          enPantalla: aPantalla(v, p.punto),
+        })),
+      }
     },
     /** Cada herida abierta, por capa: qué malla, de qué incisión y cuánto abre. */
     heridas(): HeridaMedida[] {

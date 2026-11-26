@@ -114,6 +114,52 @@ export function juicioDeLaExposicion(p: { areaMm2: number; huellas: number; aguj
   return { aviso: partes.length > 0 ? partes.join(' ') : null, demasiado, nada: false }
 }
 
+// ------------------------------------------------------------------ lo que la hoja tiene delante
+
+/**
+ * Hasta qué espesor un tejido sobre el hueso se considera pegado a él —un retináculo, la fascia sobre la cresta tibial, el
+ * músculo que sale del periostio—: la hoja del periostótomo, que trabaja contra el hueso, lo despega y lo aparta. Más grueso
+ * es un plano que hay que abrir o separar antes. Propuesta para revisar con el traumatólogo.
+ */
+export const TEJIDO_PEGADO_AL_HUESO_MM = 4
+
+/** Lo que tiene que haber entre la superficie y el hueso para que cuente como algo encima: menos es el mismo punto. */
+export const TAPA_DESDE_MM = 0.5
+
+/** Lo que hace la hoja del periostótomo donde apunta (D-433). */
+export type QueHaceLaHoja =
+  | { accion: 'periostio' }
+  | { accion: 'despegar'; espesorMm: number }
+  | { accion: 'tapado'; espesorMm: number }
+  | { accion: 'sin-hueso' }
+
+/**
+ * Qué hace la hoja con lo que tiene delante, a lo largo del rayo del puntero: la distancia al hueso, la distancia a la primera
+ * superficie que se ve y su rol. El periostótomo despega el periostio **del hueso**, y antes lo hacía a través de todo: pintaba
+ * su franja ámbar sobre la cortical aunque encima hubiera piel, retináculo o un vientre muscular entero. El traumatólogo que lo
+ * probó raspó el retináculo para despegarlo «y no sacó nada y solo dejó esa marca». Ahora:
+ *
+ * - con el hueso a la vista, despega el periostio, como siempre;
+ * - con un tejido blando pegado encima (fascia o músculo de pocos milímetros), lo despega y lo aparta, que es lo que se hace;
+ * - con más tejido o con piel encima, no hace nada y lo dice: hay que abrir o separar ese plano antes.
+ */
+export function queHaceLaHoja(p: { distanciaAlHuesoMm: number | null; distanciaALaSuperficieMm: number | null; rolDeLaSuperficie: string | null }): QueHaceLaHoja {
+  if (p.distanciaAlHuesoMm === null) return { accion: 'sin-hueso' }
+  if (p.distanciaALaSuperficieMm === null || p.rolDeLaSuperficie === 'hueso') return { accion: 'periostio' }
+  const espesorMm = p.distanciaAlHuesoMm - p.distanciaALaSuperficieMm
+  if (espesorMm <= TAPA_DESDE_MM) return { accion: 'periostio' }
+  const blando = p.rolDeLaSuperficie === 'fascia' || p.rolDeLaSuperficie === 'musculo'
+  if (blando && espesorMm <= TEJIDO_PEGADO_AL_HUESO_MM) return { accion: 'despegar', espesorMm }
+  return { accion: 'tapado', espesorMm }
+}
+
+/** Lo que se dice cuando la hoja no llega al hueso, con el nombre de lo que lo tapa. */
+export function textoDeLoQueTapa(nombre: string, espesorMm: number, rol: string | null): string {
+  const cuanto = `${Math.round(espesorMm)} mm`
+  if (rol === 'piel') return 'La piel tapa el hueso aquí: el periostótomo trabaja dentro de la herida, sobre el hueso que se ve.'
+  return `${nombre} tapa el hueso aquí (${cuanto} por encima): ábralo o sepárelo antes; el periostótomo solo despega lo que está pegado al hueso.`
+}
+
 /** Una línea para el recuadro: «Expuesto: 420 mm² (aprox.)». */
 export function textoDeLaExposicion(areaMm2: number, huellas: number): string {
   if (huellas === 0) return 'Todavía no se despegó nada: el hueso está cubierto por su periostio.'

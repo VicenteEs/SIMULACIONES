@@ -4,6 +4,7 @@ import {
   AJUSTES_DE_LA_IMAGEN_POR_OMISION,
   ANGULO_DE_LA_PROYECCION,
   DENSIDAD_DEL_METAL,
+  DENSIDAD_RADIOTRANSPARENTE,
   FACTOR_DE_LA_TOMA,
   SIN_DESPLAZAMIENTO,
   aFluoroscopia,
@@ -42,10 +43,23 @@ export interface EscenaParaRadiografia {
   raiz?: THREE.Object3D
   /** El papel de cada nodo declarado, por su nombre. */
   rolesAplicados: Map<string, string>
+  /**
+   * La toma axial de la cadera, si hay una medida (P-017 E11): hacia dónde va el haz y qué queda arriba en la imagen, el cuello.
+   * Sin ella, la axial se toma como la lateral.
+   */
+  axialDeLaCadera?: { direccion: THREE.Vector3; arriba: THREE.Vector3 } | null
 }
 
 const esDeInterfaz = (o: THREE.Object3D): boolean =>
   o.name === 'cinta-de-la-herida' || o.name === 'borde-de-la-herida' || o.userData.deInterfaz === true
+
+/** Lo que el GLB marca como radiotransparente (la marca viaja en sus extras), en la malla o en la pieza que la contiene. */
+function esRadiotransparente(objeto: THREE.Object3D): boolean {
+  for (let actual: THREE.Object3D | null = objeto; actual; actual = actual.parent) {
+    if (actual.userData.radiotransparente === true) return true
+  }
+  return false
+}
 
 function esAyudaDeAprendizaje(objeto: THREE.Object3D): boolean {
   let actual: THREE.Object3D | null = objeto
@@ -76,6 +90,7 @@ function bajo(objeto: THREE.Object3D, ancestro: THREE.Object3D | undefined): boo
 export function ponerRadiografiaTemporal(ctx: EscenaParaRadiografia, f: TallerDeFluoroscopia): () => void {
   const cambiadas = new Map<THREE.Mesh, THREE.Material | THREE.Material[]>()
   const escondidas: THREE.Object3D[] = []
+  const ordenes = new Map<THREE.Object3D, number>()
   const materialPara = (densidad: number) => {
     let m = f.materiales.get(densidad)
     if (!m) {
@@ -83,6 +98,27 @@ export function ponerRadiografiaTemporal(ctx: EscenaParaRadiografia, f: TallerDe
       // denso no se satura en la captura y los kilovoltios altos tienen algo que mostrar.
       m = crearMaterialDeRadiografia(densidad, GANANCIA_DE_LA_RADIOGRAFIA / FACTOR_DE_LA_TOMA)
       f.materiales.set(densidad, m)
+    }
+    return m
+  }
+  /**
+   * Lo que **resta** metal (P-017 E10): el orificio del clavo es hueco, y en la imagen tiene que ser el círculo claro dentro del clavo
+   * oscuro que se busca para el bloqueo a pulso. Hasta E10 la marca del orificio era una malla más, de metal, y salía como un disco
+   * **más** denso que el clavo: el cirujano buscaba un círculo negro donde el de verdad es blanco. Resta en vez de sumar: de frente,
+   * sus dos tapas dejan un círculo claro; de lado, una banda clara que cruza el clavo; a medio camino, dos medias lunas que no se
+   * juntan, que es lo que se ve de un orificio que no está alineado con el haz. Va en la clave negativa del metal.
+   *
+   * Resta cinco veces lo del metal y no lo justo. Con la misma densidad, las tapas quitaban las dos caras del clavo y el círculo seguía
+   * oscuro, con solo el borde claro: la toma se acumula en ocho bits y, con el hueso y el clavo encima, ya estaba saturada antes de
+   * restar. Así el orificio alineado sale más claro que el hueso de alrededor, como aire; el de verdad deja ver el hueso, y se
+   * distingue igual.
+   */
+  const materialDelHueco = () => {
+    let m = f.materiales.get(-DENSIDAD_DEL_METAL)
+    if (!m) {
+      m = crearMaterialDeRadiografia(DENSIDAD_DEL_METAL * 5, GANANCIA_DE_LA_RADIOGRAFIA / FACTOR_DE_LA_TOMA)
+      m.blendEquation = THREE.ReverseSubtractEquation
+      f.materiales.set(-DENSIDAD_DEL_METAL, m)
     }
     return m
   }
@@ -101,11 +137,27 @@ export function ponerRadiografiaTemporal(ctx: EscenaParaRadiografia, f: TallerDe
     // Las ayudas de aprendizaje (la silueta verde del fragmento reducido, los ejes) ya traen su propio
     // material plano de color y se dejan como están: se dibujan por encima, y son lo que enseña a leer la imagen.
     if (esAyudaDeAprendizaje(malla)) return
+    // El hueco va después de todo lo demás: restar de lo que todavía no se sumó se queda en cero y no resta nada.
+    if (malla.name === 'orificio-del-clavo') {
+      // Con su perno, el orificio ya no es hueco: se esconde, y queda el clavo con el perno que lo cruza.
+      const conPerno = malla.userData.conPerno as (() => boolean) | undefined
+      if (conPerno?.()) {
+        escondidas.push(malla)
+        malla.visible = false
+        return
+      }
+      cambiadas.set(malla, malla.material)
+      malla.material = materialDelHueco()
+      ordenes.set(malla, malla.renderOrder)
+      malla.renderOrder = 1000
+      return
+    }
     // Lo que es del modelo, por su papel; el pliegue de la piel pellizcada, como piel; y todo lo demás que
     // hay en la escena —el instrumento en la mano, la placa, los tornillos, los separadores— es metal.
     let densidad: number
     if (bajo(malla, ctx.raiz)) densidad = densidadDelPapel(ctx.rolesAplicados.get(malla.name))
     else if (malla.name === 'pliegue-de-piel') densidad = densidadDelPapel('piel')
+    else if (esRadiotransparente(malla)) densidad = DENSIDAD_RADIOTRANSPARENTE
     else densidad = DENSIDAD_DEL_METAL
     cambiadas.set(malla, malla.material)
     malla.material = materialPara(densidad)
@@ -114,6 +166,9 @@ export function ponerRadiografiaTemporal(ctx: EscenaParaRadiografia, f: TallerDe
   return () => {
     cambiadas.forEach((original, malla) => {
       malla.material = original
+    })
+    ordenes.forEach((orden, o) => {
+      o.renderOrder = orden
     })
     for (const o of escondidas) o.visible = true
   }
@@ -250,9 +305,12 @@ export function cajaAEncuadrar(raiz: THREE.Object3D, roles: Map<string, string>)
  */
 function geometriaDeLaToma(ctx: EscenaParaRadiografia, proyeccion: ProyeccionDeFluoroscopia, ejeLargo: 'x' | 'y' | 'z', zoom: number) {
   if (!ctx.raiz) return null
-  const { ap, lateral, arriba } = direcciones(ejeLargo)
+  const { ap, lateral, arriba: delHueso } = direcciones(ejeLargo)
   const angulo = (ANGULO_DE_LA_PROYECCION[proyeccion] * Math.PI) / 180
-  const direccion = ap.clone().multiplyScalar(Math.cos(angulo)).addScaledVector(lateral, Math.sin(angulo)).normalize()
+  const axial = proyeccion === 'axial' ? ctx.axialDeLaCadera : null
+  const direccion = axial ? axial.direccion.clone().normalize() : ap.clone().multiplyScalar(Math.cos(angulo)).addScaledVector(lateral, Math.sin(angulo)).normalize()
+  // En la axial, arriba en la imagen va el cuello, que es lo que se mira: el eje del hueso queda oblicuo al haz y sale de lado.
+  const arriba = axial ? axial.arriba.clone().addScaledVector(direccion, -axial.arriba.dot(direccion)).normalize() : delHueso
   // Los ejes de la imagen: la cámara mira contra `direccion` y su «arriba» es el eje largo del hueso.
   const derecha = new THREE.Vector3().crossVectors(direccion.clone().negate(), arriba).normalize()
   const caja = cajaAEncuadrar(ctx.raiz, ctx.rolesAplicados)

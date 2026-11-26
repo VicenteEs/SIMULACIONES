@@ -219,7 +219,8 @@ describe('los campos, la migración y el cableado', () => {
     // En el óvalo comprime al asentar la cabeza, no al pinchar: el tornillo entra con la rueda (pedido 13). El óvalo es el que
     // dice el modelo de la placa y, si no lo dice, el de su nombre (D-426).
     expect(lienzo).toContain('resultadoDelOval(a.desviacionMm, lado, semilargoDelOval(placa))')
-    expect(lienzo).toContain("inst.tornillo?.tipo === 'rosca-parcial'")
+    // Manda la rosca y no el tipo (D-438): el esponjosa de 6,5 de 16 o 32 mm es de rosca parcial.
+    expect(lienzo).toContain("typeof roscaParcial === 'number'")
     expect(lienzo).toContain('resultadoDeLaRoscaParcial({')
     expect(lienzo).toContain('resultadoDelDeslizamiento({ ...calibresPorFragmento(libre.perforaciones, distancia)')
     // Un tornillo bloqueado no comprime, ni en el óvalo ni por la trayectoria. Uno en un agujero redondo tampoco, con la forma de

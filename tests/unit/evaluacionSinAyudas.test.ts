@@ -93,7 +93,8 @@ describe('nada responde hasta elegir (D-312)', () => {
       '<div className="consola-pasos-fila" inert={eligiendo}>',
       '<div className="consola-izq" inert={eligiendo}>',
       '<div className="consola-barra-de-modos" inert={eligiendo}>',
-      '<div className="consola-lienzo-herramientas" inert={eligiendo}>',
+      // La tira de atajos, plegada o no (D-429).
+      "<div className={`consola-lienzo-herramientas${atajosPlegados && !editor ? ' plegados' : ''}`} inert={eligiendo}>",
       '<dl className="consola-medidas" inert={eligiendo}>',
       '<div className="consola-der" inert={eligiendo}>',
       '<div className="consola-pie" inert={eligiendo}>',

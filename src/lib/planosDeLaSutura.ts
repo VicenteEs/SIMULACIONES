@@ -26,6 +26,7 @@ import {
   type MedidaDeLaSutura,
   type PuntoDeSutura,
   type SeparacionIdeal,
+  type TipoDePunto,
 } from './sutura'
 import { NOMBRE_DEL_PLANO, planoDelRol, type PlanoBlando } from './planosBlandos'
 
@@ -202,6 +203,8 @@ export interface ResumenDeUnPlano {
   asistida: boolean
   /** Se cerró con corchetes: lo que se cuenta son corchetes, no puntadas. */
   corchetes: boolean
+  /** El punto con que se cerró de un clic (D-434), si todo el plano lleva el mismo; `null` en lo cosido a mano. */
+  punto: TipoDePunto | null
 }
 
 /** Los hilos de una lista de puntadas, sin repetir y en orden: el de cada una, o el de la sutura si no trae el suyo. */
@@ -248,8 +251,18 @@ export function resumirPorPlanos(
       hilos: hilosDeLasPuntadas(delPlano, hiloPorDefecto),
       asistida: delPlano.length > 0 && delPlano.every((p) => p.asistida),
       corchetes: delPlano.length > 0 && delPlano.every((p) => (p.hilo ?? hiloPorDefecto)?.tipo === 'corchete'),
+      punto: puntoComun(delPlano),
     }
   })
+}
+
+/**
+ * El punto que llevan todas esas puntadas, o `null` si no lo dicen o no es el mismo. Lo usa también el cierre de un caso
+ * sin fascia, que no se resume por planos: sin él decía «sutura continua» de una piel cerrada a puntos simples (D-434).
+ */
+export function puntoComun(puntos: readonly PuntoDeSutura[]): TipoDePunto | null {
+  const primero = puntos[0]?.hilo?.punto
+  return primero && puntos.every((p) => p.hilo?.punto === primero) ? primero : null
 }
 
 /**
@@ -270,6 +283,8 @@ export function textoDeLaHeridaCerrada(planos: readonly ResumenDeUnPlano[]): { t
       const corchetes = Math.ceil(p.puntadas / 2)
       return `${nombre} con ${corchetes} ${corchetes === 1 ? 'corchete' : 'corchetes'}`
     }
+    if (p.asistida && p.punto === 'simple') return `${nombre} con ${Math.ceil(p.puntadas / 2)} puntos simples de ${hilos}`
+    if (p.asistida && p.punto === 'intradermico') return `${nombre} con una sutura intradérmica de ${hilos}`
     if (p.asistida) return `${nombre} con una sutura continua de ${hilos} (${p.puntadas} puntadas)`
     const ideal = SEPARACION_IDEAL_POR_PLANO[p.plano]
     if (p.bienEspaciadas < p.tramos) bien = false

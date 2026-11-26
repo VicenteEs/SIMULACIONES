@@ -1,7 +1,11 @@
 """
-Instrumental de modelado de placas (grifas, alicate, plantilla) y de enclavado
+Instrumental de modelado de placas (grifas y alicate) y de enclavado
 endomedular (punzón, guía de punta de oliva, tubo de intercambio, dedo
-reductor, fresa flexible, arco de inserción, martillo).
+reductor, fresa flexible, arco de inserción, martillo, impactador).
+
+La plantilla de aluminio vivía aquí, de pie y ya moldeada en una S. Desde
+P-017 E14 se apoya en el hueso como una placa, así que se modela en el marco
+de las placas, en su propio guion (`plantilla_aluminio.py`).
 
 De pie, con el extremo de trabajo en el origen, salvo el martillo (origen en el
 centro de la cabeza, que es donde golpea).
@@ -51,63 +55,6 @@ def grifa(slug, nombre, ranura, medidas):
     an_ = bmesh.new()
     torno(an_, [(z0 + 1.0, 12.1), (z0 + 6.0, 12.55)], 30, tapas=False)
     malla('anillo_color', an_, 'azul_anodizado', raiz)
-    meta_raiz(raiz, slug, nombre, medidas)
-    return raiz
-
-
-# --------------------------------------------------------------------------
-# Plantilla maleable de aluminio
-# --------------------------------------------------------------------------
-
-def plantilla(slug, nombre, orificios, paso, medidas):
-    """
-    Plantilla maleable: una tira de aluminio con los orificios de la placa que
-    se moldea sobre el hueso y después se copia al implante. Se muestra con
-    una curva suave, ya moldeada, para que se lea como maleable.
-    """
-    raiz = vacio('instrumento')
-    L = orificios * paso + 8.0
-    ancho, grueso = 11.0, 1.6
-    bm = bmesh.new()
-    # La tira, que después se subdivide en Z para poder curvarla
-    prisma_plano(bm, [(-ancho / 2, 0.0), (ancho / 2, 0.0), (ancho / 2, L), (-ancho / 2, L)], -grueso / 2, grueso / 2)
-    me = bpy.data.meshes.new('tira')
-    bm.to_mesh(me)
-    bm.free()
-    tira = bpy.data.objects.new('tira', me)
-    bpy.context.scene.collection.objects.link(tira)
-    # Subdividir en Z para que la curva no sea poligonal
-    bm = bmesh.new()
-    bm.from_mesh(me)
-    bmesh.ops.subdivide_edges(bm, edges=[e for e in bm.edges if abs(e.verts[0].co.z - e.verts[1].co.z) > 1.0], cuts=int(L / 4), use_grid_fill=True)
-    bm.to_mesh(me)
-    bm.free()
-    # Los orificios, con un booleano exacto
-    for k in range(orificios):
-        c = bmesh.new()
-        cilindro(c, (0, -3.0, 4.0 + paso * (k + 0.5)), (0, 3.0, 4.0 + paso * (k + 0.5)), 2.1, 2.1, 20)
-        cm = bpy.data.meshes.new('c%d' % k)
-        c.to_mesh(cm)
-        c.free()
-        co = bpy.data.objects.new('corte%d' % k, cm)
-        bpy.context.scene.collection.objects.link(co)
-        mod = tira.modifiers.new('b%d' % k, 'BOOLEAN')
-        mod.operation = 'DIFFERENCE'
-        mod.object = co
-        mod.solver = 'EXACT'
-    bpy.context.view_layer.objects.active = tira
-    for mod in list(tira.modifiers):
-        bpy.ops.object.modifier_apply(modifier=mod.name)
-    for ob in [o for o in bpy.data.objects if o.name.startswith('corte')]:
-        bpy.data.objects.remove(ob, do_unlink=True)
-    # Moldeada: una S suave
-    for v in tira.data.vertices:
-        v.co.x += 7.0 * sin(v.co.z / L * 2 * pi * 0.9)
-        v.co.y += 4.0 * (v.co.z / L) ** 2
-    tira.data.materials.append(material('aluminio'))
-    tira.parent = raiz
-    for p in tira.data.polygons:
-        p.use_smooth = True
     meta_raiz(raiz, slug, nombre, medidas)
     return raiz
 
@@ -300,6 +247,49 @@ def arco_insercion(slug, nombre, medidas):
         torno(camisas, [(-14.0, 3.3), (-14.0, 5.8), (14.0, 5.8), (14.0, 3.3)], 20, M, tapas=False)
     bisel(camisas, 0.1, 1, 55)
     malla('camisas', camisas, 'acero_pulido', raiz)
+    meta_raiz(raiz, slug, nombre, medidas)
+    return raiz
+
+
+# --------------------------------------------------------------------------
+# Impactador
+# --------------------------------------------------------------------------
+
+def impactador(slug, nombre, medidas):
+    """
+    Impactador del clavo (P-017 E9), el «hammer guide» o la barra de impacto de
+    los clavos tibiales: se enrosca arriba del arco de inserción, en la línea del
+    clavo, y el martillo golpea su cabeza. Así no se golpea ni el clavo, que se
+    deforma en la rosca donde va el arco, ni el arco, que se descalibra para los
+    tornillos de bloqueo. Origen en la punta roscada, que entra en el arco, y el
+    largo hacia +Z, hacia el martillo.
+    """
+    raiz = vacio('instrumento')
+    L = 190.0
+    # La punta roscada, que se enrosca en la cabeza del arco. Las fotos no dan el paso: es el de un perno de conexión.
+    r = bmesh.new()
+    torno(r, [(0.0, 0.05), (0.0, 3.0), (1.0, 3.6)], 24, tapas=False)
+    rosca(r, 1.0, 12.0, 3.4, 4.1, 1.25, 24)
+    malla('rosca', r, 'acero_pulido', raiz)
+    # El collar moleteado, por donde se enrosca a mano, apretado contra la cabeza del arco.
+    c = bmesh.new()
+    torno(c, [(12.0, 4.1), (12.0, 7.5), (13.5, 9.0)], 32, tapas=False)
+    estrias_rectas(c, 13.5, 26.0, 9.0, 20, 0.45, 3)
+    torno(c, [(26.0, 9.0), (28.0, 7.5), (30.0, 6.0)], 32, tapas=False)
+    bisel(c, 0.1, 1, 55)
+    malla('collar', c, 'acero_cepillado', raiz, angulo=48)
+    # La barra: maciza, para que el golpe llegue al clavo sin doblarla.
+    b = bmesh.new()
+    cilindro(b, (0, 0, 30.0), (0, 0, L - 26.0), 6.0, 6.0, 28)
+    malla('barra', b, 'acero_cepillado', raiz)
+    anillo = bmesh.new()
+    torno(anillo, [(40.0, 6.15), (44.0, 6.15)], 28, tapas=False)
+    malla('anillo_color', anillo, 'azul_anodizado', raiz)
+    # La cabeza de impacto: ancha y plana, para que el martillo no resbale. Es la única cara que se golpea.
+    k = bmesh.new()
+    torno(k, [(L - 26.0, 6.0), (L - 20.0, 11.0), (L - 16.0, 17.0), (L - 2.0, 17.0), (L, 15.5), (L, 0.05)], 40)
+    bisel(k, 0.4, 2, 40)
+    malla('cabeza_de_impacto', k, 'acero_pulido', raiz, angulo=48)
     meta_raiz(raiz, slug, nombre, medidas)
     return raiz
 

@@ -13,6 +13,19 @@ export async function traerCompanerosDeLaPlaca(
   usuario: unknown,
   slugs: readonly string[],
 ): Promise<Record<string, unknown>[]> {
+  return traerInstrumentosPorSlug(payload, usuario, slugs)
+}
+
+/**
+ * Los instrumentos del catálogo con esos `slug`, poblados y con los permisos de quien abre el caso. Es lo que hace la de
+ * arriba, con un nombre que no dice «placa»: también se piden así los equivalentes de la base de los instrumentos viejos
+ * (D-428, `equivalenteEnLaBase.ts`). Sin nada que pedir, o si el catálogo no responde, una lista vacía.
+ */
+export async function traerInstrumentosPorSlug(
+  payload: Payload,
+  usuario: unknown,
+  slugs: readonly string[],
+): Promise<Record<string, unknown>[]> {
   if (slugs.length === 0) return []
   try {
     const r = await payload.find({

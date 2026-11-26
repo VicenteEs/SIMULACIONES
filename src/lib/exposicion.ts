@@ -718,6 +718,16 @@ export function tensionDeLaPiel(pellizcos: readonly Pellizco[]): TensionDeLaPiel
   return firmes.length > 0 ? 'un-borde' : 'ninguna'
 }
 
+/**
+ * El aviso de una pinza sin dientes puesta en la piel (P-017 E15). Las puntas estriadas resbalan sobre la piel, y para
+ * sostenerla hay que apretar hasta aplastar el borde: el tejido aplastado cicatriza peor. La sin dientes es para el tejido
+ * delicado, y en la piel solo para tomar un punto que sangra del borde (`src/lib/sangrado.ts`). `null` con la de dientes.
+ */
+export function avisoDeLaPinzaEnLaPiel(conDientes: boolean): string | null {
+  if (conDientes) return null
+  return 'La pinza sin dientes resbala sobre la piel: para sostenerla hay que apretar tanto que aplasta el borde, y el borde aplastado cicatriza peor. La piel se toma con la de dientes (Adson); la sin dientes es para el tejido delicado y para tomar un punto que sangra.'
+}
+
 /** Lo que se le dice a quien va a cortar los planos profundos según cómo dejó la piel. */
 export function adviertePorLaTension(tension: TensionDeLaPiel): string | null {
   if (tension === 'tensa') return null

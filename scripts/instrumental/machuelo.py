@@ -14,5 +14,6 @@ import fijacion2 as f2
 
 SLUG = 'machuelo-3-5'
 carpeta = iniciar(SLUG)
-raiz = f2.machuelo(SLUG, 'Machuelo 3,5 mm', 3.5, 2.5, 1.25, 120.0, 'Rosca 3,5 mm · paso 1,25 mm · núcleo 2,5 mm · largo 120 mm')
+# Como el 311.32 de AO: dorado, 110 mm, con unos 45 de rosca (D-435).
+raiz = f2.machuelo(SLUG, 'Machuelo 3,5 mm', 3.5, 2.5, 1.25, 110.0, 'Rosca 3,5 mm · paso 1,25 mm · núcleo 2,5 mm · largo 110 mm, 45 de rosca', lt=45.0, mat='dorado_anodizado')
 exportar(raiz, SLUG, carpeta)

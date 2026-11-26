@@ -607,6 +607,9 @@
 }
 .consola-boton:hover { border-color: var(--c-acento); color: var(--c-acento); }
 .consola-boton-ancho { width: 100%; margin-top: var(--e-3); }
+/* El tiempo que toca de la secuencia encadenada (D-430): es el siguiente gesto, y se tiene que encontrar sin buscarlo. */
+.consola-boton-primario { color: #fff; background: var(--c-acento-solido); border-color: var(--c-acento-solido); }
+.consola-boton-primario:hover { color: #fff; border-color: var(--c-acento); }
 
 /* ---------- lienzo ---------- */
 .consola-lienzo-marco { position: relative; flex: 1; display: flex; flex-direction: column; min-height: 460px; }
@@ -1904,7 +1907,7 @@ body:has(.consola-completa) { overflow: hidden; }
    ancho y se sigue viendo entero lo que se estaba mirando (petición de Cristóbal: que el cuadro del rayo no tape el
    resto de la imagen). En el editor, con su panel a la derecha, el lienzo es angosto y se queda el recuadro encima. */
 @media (min-width: 1000px) {
-  .consola:not(.consola-editor) .consola-lienzo-marco:has(> .consola-escopia) { flex-direction: row; }
+  .consola:not(.consola-editor) .consola-lienzo-marco:has(> .consola-escopia:not(.plegada)) { flex-direction: row; }
   .consola:not(.consola-editor) .consola-lienzo-marco > .consola-escopia {
     position: relative;
     top: auto;
@@ -1920,7 +1923,7 @@ body:has(.consola-completa) { overflow: hidden; }
     backdrop-filter: none;
   }
   /* La barra del lienzo sigue sobre el lienzo, no sobre el recuadro. */
-  .consola:not(.consola-editor) .consola-lienzo-marco:has(> .consola-escopia) > .consola-lienzo-herramientas {
+  .consola:not(.consola-editor) .consola-lienzo-marco:has(> .consola-escopia:not(.plegada)) > .consola-lienzo-herramientas {
     right: calc(min(var(--ancho-escopia, 268px), 75%) + var(--e-3));
   }
 }
@@ -2109,6 +2112,9 @@ body:has(.consola-completa) { overflow: hidden; }
 /* El lápiz tiene un botón amarillo (CUT) y otro azul (COAG): los modos llevan esos colores. */
 .consola-electro-modo.corte.activo { color: #1a1300; background: #f2c94c; border-color: #f2c94c; }
 .consola-electro-modo.coagulacion.activo { color: #04122b; background: #6aa9ff; border-color: #6aa9ff; }
+/* Los colores de los dos extremos de la guía doble de la DCP (D-442): el verde y el dorado anodizados de la de verdad. */
+.consola-electro-modo.guia-neutro.activo { color: #04140a; background: #4cc38a; border-color: #4cc38a; }
+.consola-electro-modo.guia-carga.activo { color: #1a1300; background: #d9a441; border-color: #d9a441; }
 .consola-instrumento-guia { font-style: italic; color: var(--c-texto); }
 
 /* Con menos de 1500 px el rótulo del módulo sobra: el título ya dice qué es y la barra tiene que caber en una línea. */
@@ -2170,7 +2176,7 @@ body:has(.consola-completa) { overflow: hidden; }
   }
   /* Con la fluoroscopia encendida a la vez no caben las dos columnas (el lienzo quedaría en unos 60 px): el recuadro de
      rayos conserva su columna y la ficha vuelve a ir encima del lienzo, junto a ese recuadro. */
-  .consola:not(.consola-editor) .consola-lienzo-marco:has(> .consola-escopia) > .consola-info-ficha {
+  .consola:not(.consola-editor) .consola-lienzo-marco:has(> .consola-escopia:not(.plegada)) > .consola-info-ficha {
     position: absolute;
     top: calc(var(--e-3) + 46px);
     right: calc(min(var(--ancho-escopia, 268px), 75%) + var(--e-3));
@@ -2181,7 +2187,7 @@ body:has(.consola-completa) { overflow: hidden; }
     border-radius: var(--r-lg);
     backdrop-filter: blur(6px);
   }
-  .consola:not(.consola-editor) .consola-lienzo-marco:has(> .consola-info-ficha):has(> .consola-escopia) > .consola-lienzo-herramientas {
+  .consola:not(.consola-editor) .consola-lienzo-marco:has(> .consola-info-ficha):has(> .consola-escopia:not(.plegada)) > .consola-lienzo-herramientas {
     right: calc(min(var(--ancho-escopia, 268px), 75%) + var(--e-3));
   }
 }
@@ -2427,6 +2433,8 @@ body:has(.consola-completa) { overflow: hidden; }
 .consola-cuadro-cierre-plano legend { padding: 0 var(--e-1); font-weight: 600; }
 .consola-cuadro-cierre-estado { font-weight: 400; color: var(--c-texto-2); }
 .consola-cuadro-cierre-hilos { display: flex; flex-wrap: wrap; gap: var(--e-1); }
+/* «Punto», delante de sus botones (D-434): la misma fila que los hilos, con su rótulo para no confundirlos. */
+.consola-cuadro-cierre-rotulo { align-self: center; margin-right: var(--e-1); font-size: var(--t-xs); color: var(--c-rotulo); }
 .consola-cuadro-cierre-hilo {
   padding: var(--e-1) var(--e-2);
   font: inherit;
@@ -3048,6 +3056,14 @@ body:has(.consola-completa) { overflow: hidden; }
 .consola-escopia-agrandar:hover { color: var(--c-texto); border-color: var(--c-acento); }
 .consola-escopia-agrandar:focus-visible { outline: 2px solid var(--c-acento); outline-offset: 2px; }
 .consola-escopia-dosis { margin: 0; font-size: var(--t-xs); color: var(--c-texto-2); }
+
+/* ---- lo que flota a la derecha del lienzo, plegado (D-429) ----
+   El monitor se esconde sin desmontarse (su lienzo guarda la última toma) y vuelve con «Monitor» o con la M. La tira de
+   atajos deja solo su botón y los que devuelven lo plegado (`.consola-se-queda`): la ficha de la herramienta y el monitor.
+   El icono es el de las columnas, para que plegar se lea igual en toda la consola. */
+.consola-escopia.plegada { display: none; }
+.consola-lienzo-herramientas.plegados > :not(.consola-atajos-plegar):not(.consola-se-queda) { display: none; }
+.consola-atajos-plegar { order: 99; }
 /* En el recuadro, las cajas de los monitores y de los mandos no cuentan: cada cosa sigue siendo una fila de su rejilla. */
 .consola-escopia-monitores,
 .consola-escopia-actual,

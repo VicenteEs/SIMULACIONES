@@ -13825,6 +13825,1766 @@ Los despliegues:
 - Quien tenía el simulador abierto puede seguir hasta una hora con el modelo de antes, porque los archivos subidos salen con `private, max-age=3600` (`cacheDeArchivos.ts`).
 - No se probó en pantalla.
 
+### D-428 · 2026-11-25 · vigente · pedido del dueño (lo que escribió un traumatólogo que probó el simulador) · amplía D-270
+**Los instrumentos viejos, sin `slug` ni modelo, toman al leerse el de su equivalente de la base. La «Pinza de reducción» deja de decir «Modelo no disponible», hace lo que hace la de puntas, y la mesa completa no la trae dos veces.**
+
+*Qué pasó.* El dueño reenvió las observaciones de un traumatólogo que probó el simulador. De esta entrada: «la pinza de reducción me sale no disponible». Y del dueño: «quiero que revises los modelos y que estén todos disponibles».
+
+*De dónde salía.*
+- `scripts/caso-de-prueba.ts` creó el primer catálogo antes de que existiera `INSTRUMENTAL_BASE`: trece filas con nombre y sin `slug` (están en `equivalenteEnLaBase.test.ts`). Siguen en ved y en Contabo, en la mesa completa de cada caso y en los pasos de los casos que se armaron con ellas.
+- `instrumental-a-sql.ts` enlaza los modelos por `slug`, así que nunca les tocó uno.
+- Lo que hacían en la escena lo adivinaba el nombre. El Hohmann de nombre, por ejemplo, no traía el ancho de su pala.
+- Al lado de cada una, la mesa completa mostraba su fila de la base, con modelo: dos «pinzas de reducción», una que se veía y otra que no.
+
+*Lo que se hizo* (`equivalenteEnLaBase.ts`).
+- `slugEquivalente` busca el nombre normalizado entre los de la base. Si no está, prueba una lista de reglas, en orden: el periostótomo de Farabeuf antes que el separador, y la pinza de reducción con bola antes que la de puntas.
+  - «Pinza de reducción» a secas es la de puntas. «Pinza de disección», la Adson con dientes, que es la que toma la piel.
+  - El «Impactador de clavo» no tiene equivalente. La base no trae impactador, y prestarle el martillo cambiaría lo que hace.
+- Solo vale para lo que no tiene `slug`. Un `slug` propio que la base no conoce es un instrumento creado desde el panel, y no se toca.
+- La página del caso pide al catálogo los equivalentes que faltan (`equivalentesQueFaltan`, `traerInstrumentosPorSlug`) y viste cada fila vieja (`conLosModelosDeLaBase`):
+  - toma el modelo y los retoques del taller de su equivalente;
+  - lleva el `slug` del equivalente en `__slugEquivalente`;
+  - su `id` y su nombre siguen siendo los suyos. Los pasos la piden por su `id`, así que nada de lo calificado cambia.
+- En la consola (`casoQuirurgico.ts`), la fila vieja usa ese `slug` para su categoría y para lo que hace, y lleva `slugPrestado`.
+- `sinRepetidosDeLaMesa` deja uno de dos que hacen lo mismo:
+  - si un paso o la bandeja declarada piden la fila vieja, se queda la vieja, porque el paso se califica por su `id`;
+  - si las dos llegaron por omisión, se queda la de la base;
+  - si el caso pide las dos, se quedan las dos: lo decidió su autor.
+
+*Por qué al leer y no con una migración.* Por lo mismo que la categoría (D-270): vale con las filas que ya hay en cada servidor, sin tocar lo guardado. Fundirlas de verdad —repuntar los pasos a la fila de la base y borrar la vieja— sería más limpio. Pero es tocar datos de producción que en esta sesión no se pudieron mirar: el acceso a Contabo se negó. Queda para hacerlo con la base delante.
+
+*Qué se probó.* `equivalenteEnLaBase.test.ts`:
+- los trece nombres, y que cada equivalente existe en la base;
+- lo que ya tiene `slug` no se toca, y el documento no se muta;
+- el caso entero por `casoParaLaConsola`, con la mesa completa: queda una sola pinza, la vieja, con el modelo de la de puntas.
+
+*Consecuencias.*
+- (+) La pinza de reducción, el Hohmann, el Farabeuf, los bisturíes, el portaagujas, la tijera de Mayo y el resto de las filas viejas se ven y hacen lo que su equivalente.
+- (+) La mesa completa deja de traer dos de cada uno.
+- (−) El «Impactador de clavo» sigue sin modelo, porque no hay impactador en la base.
+- (−) Las filas viejas siguen en la base. Un caso nuevo que las elija por su nombre las usa, ahora vestidas.
+- (−) No se comprobó en ved ni en Contabo cuáles son los 11 instrumentos sin modelo que contó D-427. Solo se comprobó el código que viste a las filas viejas.
+
+### D-429 · 2026-11-25 · vigente · pedido del dueño · amplía P-012 E5
+**El monitor del arco y la tira de atajos, que flotan a la derecha del lienzo, se pliegan como ya se plegaban las dos columnas y la ficha de la herramienta.**
+
+*Qué pasó.* El dueño, con una captura de una columna plegada: «necesito en el simulador que todas las pestañas se puedan colapsar a los costados como la foto que puse, tanto en la derecha como izquierda, las pestañas emergentes de las herramientas también quiero que se puedan plegar».
+
+*Lo que ya estaba.* La mesa a la izquierda, el panel del paso a la derecha y la ficha de la herramienta ya se plegaban desde P-012 E5, con su botón en la cabecera. Lo único que no se plegaba eran el monitor del arco en C y la tira de atajos sobre el lienzo. En pantalla completa tapaban la pierna por la derecha, como la ficha la tapaba por la izquierda antes de poder plegarse.
+
+*Lo que se hizo.*
+- El monitor (`PanelDeFluoroscopia`, `plegado` y `alPlegar`) tiene un botón de plegar en su cabecera.
+  - Se esconde sin desmontarse. Su lienzo guarda la última toma, y desmontarlo la perdería.
+  - Plegado, devuelve al lienzo el ancho de su columna.
+  - Vuelve con «Monitor» en la tira, o con la M, que lo abre en grande.
+- La tira de atajos se pliega a su botón. Plegada, solo se ven los botones que devuelven lo plegado (`.consola-se-queda`): la ficha y el monitor. Las teclas I, E, F y M siguen valiendo.
+- Lo plegado se recuerda en el navegador (`usePlegado`), como en las columnas.
+- El icono es el mismo de las columnas, para que plegar se lea igual en toda la consola.
+
+*Consecuencias.*
+- (+) Con todo plegado, el lienzo queda despejado de borde a borde.
+- (−) Los menús que se abren con el clic derecho y los cuadros —el del cierre, el de pedir instrumento— no se pliegan: se cierran. Son de un gesto, no paneles que se dejan abiertos.
+
+### D-430 · 2026-11-25 · vigente · pedido del dueño (lo que escribió el traumatólogo) · amplía P-004 E9 y el pedido 13
+**En práctica, y con «Poner el siguiente en la mano», la fijación va encadenada: la broca que llegó a la cortical opuesta sale sola al soltarla y pasa el medidor, y un botón —o un clic en cualquier parte— mide, pone el tornillo del largo medido y lo asienta. Después vuelve la broca, para el siguiente agujero.**
+
+*Qué pasó.* «Cuando broco, no me ofrece inmediatamente el medidor. Necesito que esa secuencia quede bien rápida: Brocar, medir, poner tornillo, pasar a otro hoyo. Más adelante se complejizará ya que no todos los tornillos irán centro centro […] pero vamos con esto x mientras».
+
+*Lo que lo hacía lento.* Al soltar, la broca se quedaba en el hueso, y había que retirarla con un clic derecho para que «Poner el siguiente en la mano» pasara el medidor. Después había que apuntar otra vez al mismo agujero con el medidor, y otra vez con el tornillo. Y el tornillo se quedaba en la entrada hasta meterlo arrastrando.
+
+*Lo que se hizo.*
+- La broca sale sola (`retirarSiLlegoAlFondo`) si al soltarla ya está en la cortical opuesta o se pasó. Vale para el botón izquierdo que la empuja y para el derecho que la mete a muescas.
+  - A medio camino se queda donde está. Soltar para mirar la radiografía no puede perder el hoyo.
+  - Las agujas de Kirschner no salen: se quedan puestas.
+- El lienzo recuerda el agujero en curso (`agujeroDeLaSecuencia`) desde que la broca termina hasta que el tornillo se asienta.
+- La consola muestra, en el bloque de la secuencia, el botón del tiempo que toca: «Medir el agujero N» y, después, «Tornillo de L mm en el agujero N». Los dos van por `mando.fijarEnElAgujero`, sin apuntar.
+- Con el medidor o el tornillo en la mano, el clic que no cae en ningún agujero va al agujero en curso. Antes se vuelve a mirar qué falta en él (`loQueFaltaPara`). Si el índice quedó viejo —otra placa, un agujero borrado—, el clic dice «apunte a un agujero», como siempre.
+- Con el tornillo entrando, el segundo clic lo asienta. «Atornillar hasta el final» sigue valiendo.
+- Solo en práctica y con «Poner el siguiente en la mano» (`encadenarLaFijacion`). La evaluación sigue pidiendo cada gesto, porque medir y elegir el largo es lo que se evalúa.
+
+*Qué se probó.*
+- En el navegador, sobre la tibia del caso 2 y con una DCP 3,5:
+  - broca al agujero 1, metida a muescas hasta 20,5 mm, y soltada: sale sola, el medidor queda en la mano, y aparece «Medir el agujero 1»;
+  - el botón mide (hueso de 20 mm, tornillo de 26), pasa el cortical 3,5, y aparece «Tornillo de 26 mm en el agujero 1»;
+  - con «Atornillar hasta el final» queda bicortical, y la broca vuelve a la mano;
+  - el agujero 3 se hizo igual, pero solo con clics en el lienzo lejos de la placa.
+- `secuenciaDeFijacion.test.ts`: cuándo sale sola la broca, lo que falta en cada agujero, y que el lienzo y la consola siguen conectados.
+
+*Consecuencias.*
+- (+) Un agujero son cuatro gestos —meter la broca, soltar, medir, tornillo— y ninguno pide volver a apuntar.
+- (+) Pasarse de la cortical se sigue diciendo, y la broca pasada también sale sola.
+- (−) La secuencia va siempre al centro del agujero. La broca excéntrica (P-004 E10) sigue pidiendo apuntar a mano, como pidió el traumatólogo para más adelante.
+- (−) En la evaluación no cambia nada. Quien practicó encadenado tiene que acordarse de retirar la broca y de apuntar el medidor.
+
+### D-431 · 2026-11-25 · vigente · pedido del dueño (lo que escribió el traumatólogo) · amplía P-015 y D-413
+**El Farabeuf que se baja de plano se queda donde estaba, solo que más hondo: en el trazo del plano de abajo, a la misma altura de la herida y tirando del mismo labio.**
+
+*Qué pasó.* «cuando intento profundizar un farabeuf, se va a la mierda y no se queda en el mismo lugar solo que más profundo».
+
+*Por qué saltaba.*
+- `cambiarElPlanoDelSeparador` tomaba como sitio nuevo la cara que tocaba el rayo en el plano de abajo. Esa cara podía estar a centímetros del trazo, en el fondo de la herida o en su pared.
+- El lado no se traducía. Cada incisión cuenta su labio «+» desde quien la trazó, y una piel y un músculo trazados en sentidos contrarios tienen sus «+» enfrentados. Con el mismo número, la hoja saltaba al labio de enfrente.
+- Lo mismo pasaba con el separador hondo que abre la piel de encima (`prestados`): abría el labio de la piel contrario al que sostenía abajo.
+
+*Lo que se hizo.*
+- El sitio nuevo es el punto del trazo de la herida de abajo a la misma altura (`sitioEnLaHerida`), si hay una a menos de 40 mm. Se usa su normal, girada si hace falta para que mire como la del sitio de antes.
+- El lado se traduce por el sentido en que tira la hoja: el labio del plano de abajo que va hacia donde tira ahora.
+- `reaplicarSeparadores` hace lo mismo para la herida de encima, y `PosicionPrestada` lleva el lado junto a la posición.
+
+*Consecuencias.*
+- (+) Bajar el Farabeuf de la piel a la fascia y al músculo lo deja en el mismo sitio, tirando del mismo labio en todos los planos.
+- (−) Sin una herida en el plano de abajo a menos de 40 mm, la hoja se apoya donde tocó el rayo, como antes.
+- (−) Se probó con pruebas de la exposición, pero no en el navegador.
+
+### D-432 · 2026-11-25 · vigente · pedido del dueño (lo que escribió el traumatólogo) · amplía D-169 y P-008 E2
+**El Hohmann se apoya en el hueso que se ve por el abordaje, abre el labio del lado en que se pincha, pone la pala hacia ese labio rodeando el borde del hueso, y aparta el músculo que lo cubre.**
+
+*Qué pasó.* «No he podido utilizar nunca el hohman. Lo intenté pero no cumple su rol».
+
+*Por qué no servía.*
+- Aceptaba cualquier punto de cualquier hueso —el peroné, la tibia a diez centímetros— y se colgaba de la herida más cercana, abriéndola desde lejos.
+- El labio que abría se medía contra el vértice de labio más cercano. Con la herida abierta, los labios ya se han ido hacia fuera, así que el hueso del fondo queda **entre** los dos, del lado de dentro del más cercano, y abría el labio de enfrente.
+- Solo se fijaba su mango. El giro alrededor de él quedaba al azar: la pala salía hacia cualquier lado, a menudo cruzada sobre la herida, y la punta no abrazaba nada.
+- Cada clic en el fondo de la herida, que es donde están las hojas de los Farabeuf, abría el menú del Farabeuf de al lado: el cursor tomaba cualquier separador a menos de 14 px.
+- Abría solo las heridas, como un Farabeuf. Un músculo entero sobre el hueso, como el tibial anterior junto a la cresta, se quedaba en su sitio con la pala metida dentro.
+
+*Lo que se hizo.*
+- Solo se apoya en hueso a menos de 30 mm de lado del trazo de alguna herida (`deLadoDeLaHerida`, sin límite de hondura). Si no, dice a cuántos milímetros queda del abordaje.
+- El labio que abre es el del lado del trazo en que cae el hueso pinchado.
+- `posarConLosDosEjes` orienta mango y pala: la pala, en ángulo recto con el vástago, va hacia el labio que aparta y hacia abajo.
+- Con el Hohmann en la mano, el cursor solo toma un separador si lo toca de verdad.
+- Al colocarlo, o al dejarlo desde la mano, aparta el músculo que hay encima de la punta, hasta 25 mm (`apartarLoQueCubreElHueso`, con `retraerElMusculo` hacia el labio que sostiene). No lo hace si ese músculo ya está abierto a menos de 15 mm, porque entonces ya lo aparta su herida.
+
+*Qué se probó.* `separadorEnElLabio.test.ts`: la pala hacia el labio que aparta, a los dos lados, cerrado y abierto, en el plano de la normal; y el hueso hondo bajo el abordaje reconocido por lo que se aparta de lado. No se probó en el navegador.
+
+*Consecuencias.*
+- (+) El Hohmann hace lo que hace: se mete por debajo del músculo, pegado al hueso, y aparta.
+- (−) El músculo se aparta entero hacia un lado, como el clic de un separador sobre él (P-003 E10), y no solo lo que hay sobre la pala.
+- (−) Sigue sin calzarse bajo el borde del hueso: la punta queda en el punto pinchado, sobre la cortical.
+
+### D-433 · 2026-11-25 · vigente · pedido del dueño (lo que escribió el traumatólogo) · amplía P-005 E2
+**El periostótomo despega lo que está pegado al hueso. Con un tejido fino encima lo despega y lo aparta, y con más tejido o con piel no pinta nada y dice qué lo tapa.**
+
+*Qué pasó.* En una de las capturas, el traumatólogo raspó el retináculo para despegarlo, «y no sacó nada y solo dejó esa marca»: la franja amarilla del periostio despegado, pintada en el hueso a través del retináculo.
+
+*Por qué.* La hoja sembraba su huella en el hueso que tocaba el rayo, a través de lo que hubiera encima: piel, retináculo o un vientre muscular entero.
+
+*Lo que se hizo* (`queHaceLaHoja`, en `periostio.ts`). Se compara la distancia al hueso con la distancia a lo primero que se ve:
+- con el hueso a la vista, o con algo pegado a menos de medio milímetro, despega el periostio, como siempre;
+- con una fascia o un músculo de hasta 4 mm sobre el hueso, los despega y los aparta (`retraerElMusculo`, una vez por pasada y por malla);
+- con más tejido, o con piel, no pinta nada y lo dice una vez por pasada (`textoDeLoQueTapa`): «Retináculo extensor tapa el hueso aquí (6 mm por encima): ábralo o sepárelo antes…»;
+- sin hueso bajo el cursor, lo dice al bajar el botón.
+
+*Qué se probó.* `periostio.test.ts`: los cuatro casos y los textos. No se probó en el navegador.
+
+*Consecuencias.*
+- (+) La marca amarilla solo sale donde de verdad se despegó el periostio.
+- (−) Los 4 mm son un umbral, no una anatomía: un retináculo de 3 mm se aparta como si fuera músculo.
+
+### D-434 · 2026-11-25 · vigente · pedido del dueño (lo que escribió el traumatólogo) · amplía P-013 (pedido 16) y D-331
+**El cierre de un clic elige, por plano, el material, el calibre y el punto: corrido, simple o intradérmico. El celular subcutáneo tiene su fila. La piel cosida se ve como una sutura: puntos separados con su nudo a un lado, y la incisión como una raya fina. Y el hilo de la fascia ya no se ve por encima de la piel cerrada.**
+
+*Qué pasó.* Tres cosas del traumatólogo:
+- «se trasluce la sutura profunda»;
+- la piel cosida «se ve medio julero»;
+- «podrías ofrecerme el tipo de punto, plano a suturar y material de la sutura». Su ejemplo: fascia con Vicryl 2-0 corrido; celular subcutáneo con Vicryl 3-0 corrido; piel con nylon 3-0 a puntos simples, o con corchetes.
+
+*Lo que se trasluce no era transparencia.* El hilo de cada línea se apoya en la superficie que toca un rayo que baja desde 3 mm. Con la piel cerrada encima, ese rayo tocaba primero la cara de fuera de la piel, y el Vicryl de la fascia subía y se veía violeta sobre ella. Ahora una línea de un plano hondo no se apoya en las mallas de la piel (`reconstruirHilo`, `pieles`), y la piel cerrada la tapa. Con la herida abierta no cambia nada: el rayo pasa por el hueco y llega a la fascia, como antes.
+
+*Lo «julero».*
+- Toda sutura de un clic era una hebra continua en zigzag, con una bola el doble de gruesa que el hilo en cada puntada: un collar de cuentas.
+- Entre las puntadas asomaba la franja roja de 2,4 mm de la incisión recién hecha, como si la herida siguiera abierta.
+
+*El punto* (`TipoDePunto`, en `sutura.ts`; `FamiliaDeHilo.puntos` y `HiloDeSutura.punto`).
+- Vicryl y PDS: corrido o simple. Nailon: simple o corrido. Monocryl: intradérmico, corrido o simple. Los corchetes no tienen punto.
+- Un punto que esa familia no ofrece se cambia por el suyo habitual. El nailon no se pone intradérmico.
+- Los puntos simples van de a dos puntas, una en cada labio, como los corchetes, al paso del hilo (`planDelCierre`). Se cuentan por pares (`vaDeADos`).
+- El intradérmico tiene el mismo plan que el corrido: es un corrido por dentro.
+
+*Cómo se ve* (`hiloEnLaEscena.ts`).
+- Simple: cada punto es una lazada propia —la mordida que entra, un arco bajo sobre la herida, la mordida que sale— con su nudo a un lado de la incisión, no encima, y sus dos cabos.
+- Corrido: la hebra entera, con una cuenta apenas más gruesa que ella donde entra en cada pasada, y un nudo con sus cabos solo en los dos extremos.
+- Intradérmico: por fuera solo asoman los dos extremos de la hebra.
+- Lo cosido a mano no dice punto y se dibuja como siempre, con su bola en cada puntada, que es donde quien cose mira para la siguiente.
+- La incisión cosida y tirada (`tension` < 0,05) es una raya de medio milímetro, del rojo oscuro de un corte afrontado (`heridas.ts`).
+
+*El celular subcutáneo* (`HILOS_DEL_SUBCUTANEO`, `CuadroDelCierre`).
+- Tiene su fila entre la fascia y la piel: Vicryl 2-0, 3-0 o 4-0, o Monocryl 3-0 o 4-0, corrido o simple. Por omisión, Vicryl 3-0 corrido, el del ejemplo.
+- Se cierra con la piel todavía abierta, y se anota: «Celular subcutáneo cerrado con Vicryl 3-0, punto corrido».
+- No se dibuja. En estos modelos la grasa va con la piel (D-331): no hay una capa donde poner sus puntadas, y lo anotado lo dice para que nadie lo busque en la escena.
+
+*Lo que se dice.* «La piel quedó cerrada con 8 puntos simples de Nylon 3-0», «… con una sutura intradérmica de Monocryl 4-0 (8 pasadas)».
+- El aviso final de la herida cerrada dice el punto de cada plano (`ResumenDeUnPlano.punto`).
+- En un caso sin fascia, que no se resume por planos, también lo dice (`EstadoDeLaSutura.punto`). Antes decía «sutura continua» de una piel cerrada a puntos simples; se vio en el navegador.
+
+*Qué se probó.*
+- En el navegador, en un caso con piel y sin fascia (incisión de 53 mm):
+  - el subcutáneo, cerrado y anotado;
+  - la piel con nailon 3-0 a puntos simples: 8 puntos separados, cada uno con su nudo a un lado, y la incisión como una raya fina;
+  - con Monocryl 4-0 intradérmico: solo los dos extremos y la raya.
+- `cierreDeUnClic.test.ts`:
+  - el punto de cada familia;
+  - el plan de los simples;
+  - el texto de cada punto y el del aviso final;
+  - el subcutáneo;
+  - cómo se dibuja cada punto;
+  - que el Vicryl de la fascia no sube a la piel cerrada encima.
+- La sutura profunda bajo la piel cerrada no se vio en el navegador. La base desechable no tenía un caso con fascia y piel a la vez.
+
+*Consecuencias.*
+- (+) El residente elige lo que se elige en pabellón, y el registro lo dice con sus palabras.
+- (+) La piel cosida se ve cosida, y la fascia queda debajo.
+- (−) El hilo se sigue viendo más grueso que el de verdad: 0,75 mm el 3-0, que mide 0,2. Es la exageración de siempre (`GROSOR_POR_CALIBRE_MM`), para que se vea a la distancia de trabajo. De cerca parece cordel.
+- (−) El subcutáneo no se ve ni tira de nada: no quita tensión a la piel ni cambia su cierre.
+- (−) Lo cosido a mano sigue sin punto: no hay cómo hacer a mano un punto simple con su nudo.
+
+### D-435 · 2026-11-26 · vigente · pedido del dueño · P-017 E1, amplía D-300
+**El avellanador y el machuelo tallan el agujero que ya existe y no cambian su calibre. El avellanador hace el asiento de la cabeza y deja sin valor una medida anterior. El machuelo rosca solo su piloto. Cada uso equivocado da su aviso, y el tornillo de tracción sin placa se hace entero, en su orden, sin avisos falsos.**
+
+*Qué pasó.* Era la primera fila del listado de P-017, y la única que ya se había visto a mano: los dos estaban declarados como brocas (`perfora` con 6,0 y 3,5 mm). Al retirarlos, `terminarPerforacion` reescribía el agujero con ese calibre y `medido: null`. El cortical de 3,5 que venía después avisaba de un agujero «ancho» de 6 mm que nadie había hecho mal, y la medida tomada antes desaparecía.
+
+*Cómo se usan de verdad* (técnica AO del tornillo de tracción; imágenes de los catálogos de Synthes buscadas por «AO synthes countersink 3.5 mm 311.31» y «synthes 311.33 tap 3.5 mm», y fotos de usedsynthes.com y ringlemedicalsupply.com):
+- el orden sin placa es brocar, avellanar, medir, roscar con el machuelo y atornillar;
+- el **avellanador** de 6,0 lleva un piloto de 3,5 que entra en el agujero de deslizamiento y centra una cabeza de tres filos. Talla en la cortical cercana el asiento de la cabeza, para que apoye en toda su cara, no sobresalga y no raje la cortical. A través de una placa no se usa: el orificio de la placa ya es el asiento;
+- el **machuelo** de 3,5 (311.32) es dorado, de 110 mm, con unos 45 de rosca y acople rápido. Va a mano, por el agujero de la broca de 2,5, hasta atravesar la cortical lejana. El cortical de 3,5 de la serie actual es autorroscante: el machuelo es optativo, y en cortical densa deja entrar el tornillo con menos torque.
+
+*Los modelos* (`scripts/instrumental/fijacion2.py`).
+- `avellanador` gana `d_piloto`, `z_piloto` y `filos`: el de 6,0 sale con piloto de 3,5 y tres filos. Antes, piloto de 2,4 y cinco filos.
+- `machuelo` gana `lt` y `mat`: el de 3,5 sale dorado, de 110 mm y con 45 de rosca. Antes, gris, de 120 y con 24.
+- Las láminas, en `ejemplos/instrumental/avellanador.png` y `machuelo-3-5.png`, comparadas con las fotos.
+
+*La regla* (`src/lib/tallaDelAgujero.ts`, nueva).
+- `perfora.talla` (`'avellanado' | 'rosca'`) dice que el instrumento entra y sale como una broca pero no perfora. El catálogo lo pone por slug y por nombre, antes de la regla de la broca: un «avellanador para broca de 3,5» no es una broca.
+- `juzgarAntesDeTallar` se niega:
+  - sin agujero: «primero se perfora la trayectoria»;
+  - con el avellanador a través de la placa;
+  - al avellanar dos veces: hunde la cabeza y adelgaza la cortical;
+  - con el machuelo en el agujero de deslizamiento: «no encuentra hueso que roscar»;
+  - con el machuelo en un agujero que no es su piloto: más ancho, la rosca queda baja; más estrecho, el machuelo se rompe.
+- `estadoTrasTallar` anota `avellanado` o `roscado` (`'bicortical' | 'cercana'`) en el `EstadoDelAgujero` y **conserva el calibre**.
+  - Avellanar después de medir deja `medido: null` y lo dice: la cabeza baja al asiento y el tornillo es más corto.
+  - Un asiento de menos de la mitad no cuenta: «apenas rozó la cortical».
+  - Un machuelo que no atraviesa la lejana rosca solo la cercana, y se le pide que siga.
+- `espesorDesdeElAsiento`: un agujero avellanado se mide desde el fondo del asiento (`PROFUNDIDAD_DEL_LECHO_MM`, 1,5 mm, por confirmar con Cristóbal).
+- `notaDelTornilloLibre`: un tornillo sin placa de cabeza normal sin avellanar avisa de su cabeza prominente. Uno que entró por la rosca tallada lo dice.
+
+*Lo que se cambió de paso*, porque sin ello la secuencia no se podía recorrer en la pierna de prueba: D-436 (la broca que se paraba en el trazo) y D-437 (la consola que no se reiniciaba al repetir el paso).
+
+*La pierna de prueba.* Se eligió del taller anatómico: la preparación 1599 (una pierna derecha recortada por encima de la rodilla y por debajo del tobillo), el modelo 1393 y el caso 2833 de la base desechable. La tibia está partida a la mitad de la diáfisis por un trazo oblicuo (42-A2) que sube hacia medial, y la piel abierta sobre el trazo. Es el caso de todas las etapas de P-017 que no piden otro hueso.
+
+*Qué se probó.*
+- En el navegador, en el caso 2833, paso 3, con capturas dadas al dueño:
+  - el avellanador sin perforar se niega;
+  - la broca de 2,5 atraviesa las dos corticales: 21,4 mm, bicortical;
+  - el avellanador talla el asiento, y una segunda vez se niega;
+  - el medidor lee 19 mm desde el asiento y pide un tornillo de 22;
+  - el machuelo rosca hasta la cortical lejana, y el cortical de 22 dice «Entró por la rosca tallada»;
+  - en tracción: la broca de deslizamiento de 3,5 hasta el trazo, el machuelo que se niega en ese agujero, la de 2,5 por la lejana, y el tornillo que «comprime 1,0 mm»;
+  - sobre una LC-DCP fijada, el avellanador se niega en su orificio. El machuelo de 3,5 también se niega en un agujero de 2,0: la base no tiene broca de 2,8, que era la que pedía el plan.
+- `tallaDelAgujero.test.ts` (nueva): cada negativa, el calibre que no cambia, la medida que se pierde, el asiento a medias, la rosca solo en la cercana y las notas del tornillo.
+
+*Consecuencias.*
+- (+) La secuencia del tornillo de tracción es la del pabellón, y quien se salta un paso o lo hace en el agujero equivocado sabe por qué está mal.
+- (+) El agujero conserva lo que se le hizo: calibre, medida, asiento y rosca.
+- (−) El asiento es una anotación: no se talla en la malla ni la cabeza baja en la escena.
+- (−) Tras una negativa, o tras una broca de deslizamiento unicortical, «Poner el siguiente en la mano» ofrece el medidor y no la broca de 2,5. Queda para E2, donde se revisa qué broca toca.
+- (−) En la tracción, la consola dice «Compresión: 0,0 mm» mientras el tornillo dice «comprime 1,0 mm». Ya pasaba antes de E1, y queda para E5.
+- (−) Los avisos de la placa nombran al hueso como el taller: «Tibia derecha_1, fragmento distal».
+
+### D-436 · 2026-11-26 · vigente · hallazgo de P-017 E1 · amplía P-009, P-013 (pedido 9) y D-141
+**Una broca que cruza una diáfisis partida sigue por el canal medular hasta la cortical lejana del otro fragmento, aunque los trozos se llamen como los nombra el taller. Y un tornillo libre sabe si cruza un trazo oblicuo midiéndolo sobre su propia línea.**
+
+*Qué pasó.* En la pierna de prueba de D-435, la broca de 2,5 de un tornillo de compresión se paraba a los 5 mm: «16,8 mm · ¡se pasó 12,0 mm de la cortical opuesta!», en una tibia de 21. Había tres causas, una detrás de otra.
+- **El nombre de los trozos.** `huesoDelNodo` quitaba «_fragmento_distal», pero un modelo hecho desde el taller lleva delante el camino de cortes de D-141: «Tibia_derecha_1_fragmento_distal» y «Tibia_derecha_2_fragmento_proximal». Quedaban «Tibia_derecha_1» y «Tibia_derecha_2», dos huesos, y la línea se paraba en el trazo. Ahora se quitan también los `_1` y `_2` de delante del final.
+- **El canal.** El hueso del atlas es hueco: una línea de medial a lateral cruza cuatro caras. La broca sale de la cortical cercana del fragmento distal al canal, y entra desde el canal en la cortical lejana del proximal. En la lista de cruces, ese hueco de 10 a 15 mm es igual al de un trazo sin reducir: en los dos «sale de un trozo y entra en otro». `salidaPorLaCorticalOpuesta` gana `porDentro`, que dice si el hueco entre dos trozos del mismo hueso queda dentro del hueso. La escena lo responde con `rodeadoPorElHueso`: desde el punto medio del hueco, los ocho rayos perpendiculares al eje largo de la pieza tienen que tocar hueso a menos de 40 mm. El eje sale del análisis de componentes principales de la geometría, con unos 6000 puntos y guardado por geometría.
+- **Dónde corta el trazo.** `distanciaALaFracturaPorLaTrayectoria` tomaba la altura de la fractura de las cajas de los fragmentos y medía contra un plano transversal. En un trazo oblicuo, la broca que lo cruzaba no lo veía, y el tornillo no se reconocía de compresión. Ahora `medirAlLoLargoDeUnaLinea` devuelve `trazoMm`, el punto medio entre el último cruce de la pieza de entrada y el primero de la otra. Devuelve también `entraPorUnTrozo`: con él, una línea que entra por un trozo y no cruza al otro no está en el trazo. El plano de antes queda solo para un hueso que no está partido en piezas.
+
+*Qué se probó.*
+- En el navegador, la misma broca: 21,4 mm, bicortical; el tornillo de 22, de compresión; y el de deslizamiento, que comprime.
+- `medidorEnElPerone.test.ts`, sobre la tibia FJ3387 de verdad partida con `partirMalla` y con sus trozos nombrados como en el taller:
+  - la tibia es hueca;
+  - reducida, la medida es la de la tibia entera con medio milímetro de tolerancia, y de más de 15 mm;
+  - `trazoMm` cae entre las corticales, y 40 mm más abajo no hay trazo;
+  - separados 10 mm, la medida se para en el primer trozo.
+- `profundidadDeLaBroca.test.ts`: el canal entre trozos se sigue solo si `porDentro` lo dice, y nunca hacia otro hueso.
+- Se comprobó que la prueba del canal muerde: sin `porDentro`, la medida cae a 6,2 mm y falla.
+
+*Consecuencias.*
+- (+) Los tornillos de compresión, de tracción y de placa se pueden medir en cualquier fractura de diáfisis hecha en el taller.
+- (+) El peroné y la sindesmosis siguen sin contar como tibia: `porDentro` solo se pregunta entre trozos del mismo hueso.
+- (−) Cada medida con hueco entre trozos tira hasta dieciséis rayos más. Se nota solo en la primera, mientras se calcula el eje.
+- (−) Un trazo muy abierto y rodeado de hueso, como el de un fragmento en mariposa a pocos milímetros, podría contar como canal.
+
+### D-437 · 2026-11-26 · vigente · hallazgo de P-017 E1 · amplía D-169 y P-013
+**«Repetir este paso» y «Deshacer» dejan la consola de la fijación como el lienzo que se vuelve a montar: sin trayectoria marcada de más, en la etapa del agujero que corresponde y sin el instrumento sugerido de antes.**
+
+*Qué pasó.* En la pierna de prueba, tras «Repetir este paso», la consola seguía mostrando la trayectoria de antes, en «Siguiente: atornillar», y con el tornillo sugerido para la bandeja. El lienzo, que se vuelve a montar, ya no tenía nada de eso: quien seguía lo que decía la consola daba clics que no hacían nada.
+
+*Lo hecho.*
+- `alCargar` deja en blanco la trayectoria, el marcado, la etapa (`'brocar'`), el agujero en curso y el siguiente en la bandeja. Lo que se restaura después lo vuelve a poner el lienzo.
+- La trayectoria restaurada dice su etapa (`siguienteDeLaSecuencia` sobre su estado), y la consola la toma de `alCambiarLaTrayectoria`.
+- La trayectoria guarda `atornillada` (en `sesionDeLoColocado.ts`, solo cuando es cierta). Sin ella, una trayectoria con su tornillo se restauraba como «Siguiente: atornillar».
+
+*Qué se probó.* En el navegador, al repetir el paso entre los recorridos de D-435: la consola vuelve a «Brocar» y sin trayectoria, y la del tornillo de tracción empezó limpia. «Deshacer» no se probó aparte: llama a lo mismo (`volverAlLienzo`). `npm run typecheck`, limpio.
+
+*Consecuencias.*
+- (+) La consola no promete lo que el lienzo ya no tiene.
+- (−) Lo guardado antes de D-437 no tiene `atornillada`: una trayectoria con tornillo de entonces se restaura como «Siguiente: atornillar», como antes.
+
+### D-438 · 2026-11-26 · vigente · pedido del dueño · P-017 E2, amplía D-300, D-301 y P-004 E10
+**Las brocas de 4,3, 4,2 y 1,1 llegan al catálogo, cada una con sus tornillos. La secuencia pone en la mano el tornillo que entra en lo perforado, con el diámetro y el largo que corresponden. Tras el agujero de deslizamiento, da la broca de núcleo. El esponjosa de 6,5 se elige con rosca de 16, de 32 o completa, y con rosca parcial comprime.**
+
+*Qué pasó.* El listado de P-017 decía que faltaban tres brocas: la de 4,3 (bloqueado de 5,0), la de 4,2 (perno de clavo de 5,0) y la de 1,1 (cortical de 1,5). `BROCA_DEL_TORNILLO` ya las pedía. Al mirar la secuencia de cerca, con la LCP de 4,5/5,0 sobre la tibia de prueba, salieron siete fallos más:
+- tras la broca de 3,2, la secuencia daba el esponjosa de 6,5, el único tornillo cuyo modelo lleva esa broca. El cortical de 4,5 y el bloqueado de 5,0 son los modelos de 3,5 con otro diámetro elegido, y la secuencia no miraba esa lista;
+- `PARA_4_5`, los compañeros de las placas de 4,5, no traía el cortical: una DCP 4,5 en una bandeja acotada llegaba con el esponjosa de 6,5 como único tornillo;
+- el perno del clavo ofrecía 2,4 y 3,5 mm, diámetros de cortical, con brocas inventadas;
+- el cortical no ofrecía 1,5 mm, el que pide la de 1,1;
+- el esponjosa de 6,5 del catálogo está dibujado con 16 mm de rosca, pero se juzgaba como de rosca completa: como tracción pedía un agujero de deslizamiento de 6,5, una broca que no existe;
+- tras el agujero de deslizamiento de 3,5, la secuencia decía «Perforado. Siguiente: medir» y ponía el medidor en la mano, en vez de la broca de 2,5;
+- en el navegador apareció otro más: el largo que pedía el medidor se recortaba con la serie del modelo. En la tibia, con 64 mm por la trayectoria, el medidor pedía 66. El cortical de 3,5 los recortaba a 60, el más largo de su serie, y el de 4,5 que la secuencia ponía después, o el esponjosa que se cogía a mano, heredaban esos 60.
+
+*Cómo se usan de verdad.* Búsquedas por número de catálogo de Synthes y por la técnica AO; las fichas de la base GUDID de la FDA y las guías de técnica quirúrgica:
+- la **310.431** es la broca de 4,3 × 180 mm, calibrada y con acople rápido. Es la del tornillo bloqueado LCP de 5,0: el tornillo se mide en la escala de la broca, a través de su guía roscada;
+- la **03.010.105** es la broca de 4,2 calibrada del sistema Expert de clavos tibiales y femorales. Con ella se perforan los pernos de bloqueo de 5,0, y el largo del perno se lee en la broca, sobre la camisa. Su largo exacto no apareció en las fuentes: se dejó en unos 300 mm, por confirmar;
+- la **310.11** es la broca de 1,1 × 60 mm del sistema mini, la del cortical de 1,5;
+- el **esponjosa de 6,5** (técnica AO del tornillo de tracción en la metáfisis): broca de 3,2 por las dos corticales y machuelo solo en la cortical cercana. Comprime si toda la rosca, de 16 o de 32 mm, queda pasada la fractura. El de rosca completa no comprime como tracción;
+- el **tornillo de tracción cortical**: la broca del diámetro exterior (3,5 o 4,5) solo en la cortical cercana, que es el agujero de deslizamiento. Después, la de núcleo (2,5 o 3,2) por el mismo agujero, con su guía, hasta la cortical lejana, y recién entonces se mide.
+
+*Los modelos.*
+- `fijacion.broca` (`scripts/instrumental/fijacion.py`) gana `calibrada`. La broca calibrada lleva una marca cada 2 mm, más ancha cada 10 y cada 50, para leer el largo. Las demás conservan las bandas de siempre.
+- `broca_4_3.py`, `broca_4_2.py` y `broca_1_1.py`, nuevas. Las láminas están en `ejemplos/instrumental/broca-4-3.png`, `broca-4-2.png` y `broca-1-1.png`.
+- En el catálogo (`instrumental.ts`) entran `broca-4-3`, `broca-4-2` y `broca-1-1`, con su ficha. Su comportamiento (`comportamientoDelInstrumento.ts`) es perforar con su diámetro.
+
+*Las reglas.*
+- **Compañeros** (`fijacion.ts`). La LCP de 4,5/5,0 trae la de 4,3 (`PARA_LCP_5_0`), y `PARA_4_5` empieza por el cortical. `COMPANEROS_DEL_CLAVO`, nueva: el clavo tibial y el femoral traen el perno de 5,0 y la de 4,2. `companerosQueFaltan` (`casoQuirurgico.ts`) los suma cuando el caso lleva un clavo.
+- **Diámetros** (`tornillos.ts`). El cortical ofrece 1,5 además de 2,0, 2,4, 2,7, 3,5 y 4,5. `diametrosDelTornillo` le da al perno de clavo solo los diámetros con broca de verdad (4,0 y 5,0) más el de su modelo; a los demás, los de su tipo.
+- **La secuencia** (`instrumentoDeLaEtapa` y `diametroQueEntra`). Cada tornillo se juzga por todos los diámetros que ofrece y no solo por el de su modelo. Se prefiere, en este orden:
+  1. el último tornillo usado;
+  2. uno que ofrezca el diámetro preferido;
+  3. uno cuyo modelo entre en lo perforado;
+  4. el primero que entre.
+
+  Con el tornillo en la mano, la consola le pone el diámetro que entra. Así, la de 3,2 en la DCP o la LCP de 4,5 da el cortical de 4,5, la de 4,3 da el bloqueado de 5,0, la de 4,2 el perno, y la de 1,1 el cortical de 1,5.
+- **El deslizamiento.**
+  - `tornilloDelDeslizamiento` dice de qué cortical es una broca que no es de núcleo. `esAgujeroDeDeslizamiento` exige además que no sea bicortical.
+  - Con ese agujero, `siguienteDeLaSecuencia` vuelve a `'brocar'`, con la clase cortical y el diámetro del deslizamiento como preferencia.
+  - `textoDeLaSecuencia` dice «Agujero de deslizamiento de 3,5 hecho. Siguiente: la broca de 2,5 por el mismo agujero, hasta la cortical lejana».
+  - `loQueSigueTrasPerforar` hace que el registro del lienzo diga lo mismo, en verde: antes decía «Ahora se mide con el medidor», en ámbar.
+- **La rosca.**
+  - `roscasDelTornillo`: el esponjosa de 6,5 ofrece 16, 32 y completa; el de rosca parcial, 16 y 32 en el 6,5 y 16 en los demás.
+  - `roscaDelTornillo` aplica lo elegido, y `nombreDeLaRosca` lo dice en pantalla.
+  - La consola gana el selector «Rosca» y manda `roscaMm` con el tornillo. El lienzo juzga la compresión con `resultadoDeLaRoscaParcial` si hay rosca parcial, y si no, con el deslizamiento, como antes.
+- **El largo** (`largoQueSeOfrece`, en `fijacion.ts`). Al coger un tornillo, o al elegirle otro diámetro a mano o desde la secuencia, el largo parte de lo que pidió el medidor en el orificio en curso, llevado a la serie de ese tornillo. Sin medida, parte del largo que había. La medida se olvida al perforar de nuevo, al poner el tornillo y al repetir el paso.
+
+*Qué se probó.*
+- `tests/unit/brocasQueFaltaban.test.ts`, nueva, con 22 pruebas:
+  - las tres brocas en el catálogo y en los guiones de Blender;
+  - que cada broca de la tabla de D-300 exista;
+  - que cada tornillo del catálogo, en cada diámetro que ofrece, tenga su broca;
+  - los compañeros, el del clavo incluido;
+  - los diámetros del perno;
+  - la secuencia con la DCP y la LCP de 4,5 y con las brocas de 4,3, 4,2, 2,5 y 1,1;
+  - el deslizamiento y sus dos textos;
+  - la rosca y la compresión, antes y después del arreglo;
+  - el largo que sigue al diámetro;
+  - el cableado en el lienzo y en la consola.
+- Se pusieron al día `tornillosYSecuencia` y `compresionEnLaEscena`.
+- Las diez pruebas de la etapa (226) pasan, `npm run typecheck` está limpio y `npm run lint` da 0 errores.
+- En el navegador, sobre la pierna de prueba (caso 2833), con las brocas cargadas en la base desechable:
+  1. LCP de 4,5/5,0 fijada en la tibia. Tras la de 3,2 y el medidor, el cortical llega con 4,5 y «broca Ø 3,2», y el de 4,5 × 30 entra bicortical sin avisos.
+  2. La de 4,3 perfora 22,4 mm bicortical, el bloqueado llega con 5,0 y entra sin avisos.
+  3. El bloqueado de 5,0 en un agujero de 3,2 avisa: «el agujero quedó estrecho».
+  4. Por una trayectoria libre que cruza el trazo, la de 3,5 en la cortical cercana da «Agujero de deslizamiento de 3,5 hecho…» y pone la de 2,5 en la mano.
+  5. Con la de 2,5 hasta la lejana, el medidor y el cortical de 3,5: «comprime 1,0 mm».
+  6. El esponjosa de 6,5 muestra «Rosca: 16 mm | 32 mm | completa».
+  7. Tras medir 66 mm, el cortical de 4,5 sale con 66 y el esponjosa con 70. Con rosca de 16: «Rosca parcial: toda la rosca (16 mm) queda en el fragmento lejano…: comprime 1,0 mm». Con rosca completa: «No comprime… el cercano va con Ø 6,5 mm o más».
+  8. La de 1,1 por la trayectoria corta da el cortical con 1,5 y «broca Ø 1,1».
+
+  Las capturas se le mandaron al dueño en una lámina.
+
+*Consecuencias.*
+- (+) Cada tornillo del catálogo tiene su broca en la bandeja, y la secuencia la propone. Del orificio sale el tornillo que entra, con su diámetro y el largo medido.
+- (+) El tornillo de tracción se hace en el orden de la técnica, sin que la consola y el registro se contradigan.
+- (+) El esponjosa de 6,5 comprime como tornillo de rosca parcial, que es para lo que existe.
+- (−) El largo de la de 4,2 está por confirmar.
+- (−) El esponjosa de 4,0 no ofrece roscas y se juzga de rosca completa, como antes. Su tabla de roscas no se buscó.
+- (−) El modelo del tornillo no redibuja su rosca al elegir 32 o completa: el juicio la cuenta, el dibujo sigue siendo el de 16.
+- (−) Perforar el perno de clavo con la de 4,2 a través del clavo queda para E10, que es la etapa del clavo.
+- (−) En la trayectoria libre, la secuencia da el esponjosa antes que el cortical tras la de 3,2 si no se usó antes ningún tornillo: es el único cuyo modelo lleva esa broca. El cortical de 4,5 se elige en la mesa, o llega solo si fue el último usado.
+- (−) El agujero de deslizamiento se da por bueno con perforar la cortical cercana, sin comprobar que llegue al trazo: en la diáfisis basta, porque entre las dos corticales está el canal y la rosca no agarra ahí. En la metáfisis daría por comprimida una tracción que no comprime. Queda anotado para cuando un caso de prueba lo necesite.
+
+### D-439 · 2026-11-26 · vigente · pedido del dueño · P-017 E3, amplía D-212 y D-438
+**Llegan el Stardrive T8 y el T25, el hexagonal de 3,5 y los limitadores de 0,8 y 4,0 N·m. El hexagonal se juzga por su talla, y cada tornillo pide la cabeza que tiene de verdad. Cada placa y cada clavo traen en la bandeja el destornillador que le calza y, para sus bloqueados, su limitador.**
+
+*Qué pasó.* La regla del apriete existía desde D-212: `juzgarElApriete` pedía la talla Stardrive (T8 hasta 2,4, T15 hasta 3,5, T25 en 5,0) y el limitador de cada bloqueado de placa (0,8, 1,5 o 4,0 N·m). El catálogo, en cambio, solo tenía el T15, el hexagonal de 2,5 y el limitador de 1,5. Al mirarlo con la tibia de prueba salieron seis fallos:
+- la volar de 2,4 y la LCP de 4,5/5,0 no se podían apretar bien con nada de la bandeja: el T15 no calza en una cabeza T8 ni en una T25, y no había limitador de 0,8 ni de 4,0;
+- el hexagonal no miraba su talla. Calzaba en cualquier cabeza no bloqueada, y el de 2,5 apretaba sin aviso el cortical de 4,5 y el esponjosa de 6,5, cuya cabeza es de 3,5;
+- el cortical de 2,4 se juzgaba como cabeza hexagonal, y su bandeja trae el Stardrive: la regla pedía un destornillador que la bandeja no tiene;
+- en la base viva, el «Atornillador de bloqueo» se tomaba por el T15 (`equivalenteEnLaBase.ts`), que no calza en el perno del clavo;
+- la placa LCP llegaba sin su limitador de 1,5. Las fichas del hexagonal de 2,5, del T15 y del limitador de 1,5 prometían las otras tallas y los otros torques, que no estaban;
+- la ayuda de la consola decía que el hexagonal es para las cabezas normales, sin talla, y no nombraba el T8.
+
+*Cómo se usan de verdad.* Fichas de la base GUDID de la FDA, listados de piezas de las bandejas AO y de distribuidores (Conmed, RevMedConnect) y las guías de técnica de Synthes:
+- el **511.776** es el limitador de 0,8 N·m con acople rápido, el de los bloqueados de 2,4 de la volar. El **511.771** es el de 4 N·m, el de los bloqueados de 5,0. El de 1,5 N·m es el de los bloqueados de 3,5;
+- el limitador se pone entre el mango y la punta, y salta con un clic al llegar a su torque. Pasado ese punto ya no transmite más fuerza;
+- la punta **Stardrive** es una estrella de seis lóbulos, de una talla por tornillo: T8 en el sistema de radio distal de 2,4 y 2,7 (vástago 314.452 o 314.467), T15 en el bloqueado de 3,5 y T25 en el de 5,0 y en el perno del clavo;
+- el **hexagonal de 2,5** es el de los corticales de 3,5 y 4,0 (y del de 2,7 en otras series). El **de 3,5**, con mango en T, es el del cortical de 4,5 y el esponjosa de 6,5;
+- los tornillos de 1,5 y 2,0 cambian de cabeza según el fabricante y la serie (cruz, hexagonal de 1,5, T4, T6). No se encontró una sola respuesta.
+
+*Los modelos.* Con `fijacion.destornillador` y `fijacion2.limitador_torque`, los de siempre:
+- `destornillador_stardrive_t8.py`: punta Torx de 2,3 mm, 165 mm, mango azul;
+- `destornillador_stardrive_t25.py`: punta de 4,4 mm, 250 mm, mango rojo;
+- `destornillador_hexagonal_3_5.py`: hexágono de 3,5 entre caras, 230 mm, mango en T verde;
+- `limitador_torque_0_8.py` (azul) y `limitador_torque_4_0.py` (rojo), con el anillo de color de cada torque.
+
+Las láminas están en `ejemplos/instrumental/`. En el catálogo (`instrumental.ts`) entran los cinco, con su ficha. Su comportamiento (`comportamientoDelInstrumento.ts`) es atornillar, y el de los limitadores, con sus N·m. La ficha del hexagonal de 2,5, la del T15 y la del limitador de 1,5 dicen ahora solo lo suyo.
+
+*Las reglas* (`bloqueoDelClavo.ts`).
+- `destornilladorDelNombre` lee la talla del hexagonal («hexagonal 3,5»), como ya leía la del Stardrive.
+- `cabezaDelTornillo`, nueva, dice qué cabeza tiene cada tornillo:
+  - el bloqueado, Stardrive de su talla;
+  - el de 2,4 y 2,7, Stardrive T8;
+  - el de 3,5 y 4,0, hexagonal de 2,5;
+  - el de 4,5 y el esponjosa de 6,5, hexagonal de 3,5;
+  - los de menos de 2,4, sin cabeza conocida: no se juzgan.
+- `juzgarElApriete` la usa para el tipo y para la talla. Los avisos nuevos:
+  - «La cabeza del tornillo de 2,4 mm es Stardrive T8: el hexagonal no calza.»;
+  - «Esta cabeza lleva destornillador hexagonal de 2,5: el Stardrive no calza.»;
+  - «El hexagonal de 2,5 gira en falso en la cabeza del tornillo de 4,5 mm, que es de 3,5: la barre.»;
+  - «El hexagonal de 3,5 no entra en la cabeza del tornillo de 3,5 mm, que es de 2,5.»
+
+*Los compañeros* (`fijacion.ts`).
+- `PARA_LCP` trae el limitador de 1,5.
+- `PARA_4_5` trae el hexagonal de 3,5 en vez del de 2,5.
+- `PARA_LCP_5_0`, la de la LCP de 4,5/5,0, trae el T25 y el limitador de 4,0.
+- El sistema de 2,4 trae el T8 y el limitador de 0,8, y no el T15.
+- La LCP anatómica de tibia proximal, que trae el esponjosa de 6,5, trae también el hexagonal de 3,5.
+- `COMPANEROS_DEL_CLAVO` trae el T25. El perno no lleva limitador: no se traba en una placa.
+
+*La base viva.* `equivalenteEnLaBase.ts` lleva el «Atornillador de bloqueo» al T25, que es el que calza en el perno del clavo.
+
+*La consola.* La ayuda del destornillador dice qué cabeza lleva cada tornillo: hexagonal de 2,5 en los corticales de 3,5 y 4,0; de 3,5 en el cortical de 4,5 y el esponjosa de 6,5; T8 en los de 2,4 y 2,7; T15 en los bloqueados de 3,5; y T25 en los de 5,0.
+
+*Qué se probó.*
+- `tests/unit/destornilladoresYLimitadores.test.ts`, nueva, con 25 pruebas:
+  - los cinco en el catálogo y en sus guiones de Blender, y que atornillan por slug y por nombre;
+  - los N·m de cada limitador;
+  - que las fichas del T15 y del limitador de 1,5 ya no prometen los otros;
+  - la tabla de `cabezaDelTornillo`;
+  - los aprietes buenos y los avisos de cada combinación;
+  - y una tabla por implante: cada placa y cada clavo con compañeros trae un destornillador que calza en cada tornillo que ofrece y, para sus bloqueados, el limitador de su torque.
+- Se pusieron al día `bloqueoDelClavo` (el hexagonal ya tiene talla), `brocasQueFaltaban` (el clavo trae el T25) y `equivalenteEnLaBase`.
+- Las pruebas de la etapa pasan y `npm run typecheck` está limpio.
+- En el navegador, sobre la pierna de prueba (caso 2833), con los cinco y la volar de 2,4 cargados en la base desechable (a la volar le faltaba su modelo, y por eso no se colocaba):
+  1. Volar de 2,4 con un bloqueado de 2,4. El T15 da «no calza en una cabeza T8». El T8 sin limitador aprieta y avisa que falta el limitador. Con el de 0,8 montado: «apretado con Stardrive T8 y limitador de 0,8 N·m».
+  2. LCP de 4,5/5,0 con un bloqueado de 5,0 × 30. El T15 da «no calza en una cabeza T25». El T25 con el limitador de 1,5: «salta antes de apretar: este tornillo pide 4 N·m». Con el de 4,0: «apretado con Stardrive T25 y limitador de 4 N·m».
+  3. Cortical de 4,5 × 30 en la misma placa. El hexagonal de 2,5 «gira en falso… que es de 3,5: la barre». El de 3,5: «apretado con hexagonal 3,5».
+
+  Las capturas se le mandaron al dueño en una lámina.
+
+*Consecuencias.*
+- (+) Todos los tornillos del catálogo tienen en su bandeja un destornillador que les calza, y los bloqueados de placa, su limitador. Lo comprueba una prueba que recorre todas las placas y los clavos.
+- (+) El hexagonal equivocado avisa, como ya avisaba el Stardrive de otra talla.
+- (−) Los colores de los mangos y de los anillos son una convención del simulador para distinguirlos en la mesa, no los de un fabricante.
+- (−) Los tornillos de 1,5 y 2,0 no se juzgan: su cabeza depende de la serie.
+- (−) El cortical de 2,7 se juzga como T8, que es lo cierto en el sistema de radio distal. En otras series es hexagonal de 2,5, y ahí avisaría de más.
+- (−) La LCP de 4,5/5,0 trae también el T15 y el limitador de 1,5 por `PARA_LCP`: sobran, pero no estorban, y sirven para practicar el error.
+- (−) El destornillador solo aprieta lo ya puesto. Meter el tornillo con él es E4.
+
+### D-440 · 2026-11-26 · vigente · pedido del dueño · P-017 E4, amplía D-212, D-430 y D-439
+**El tornillo entra en la punta de su destornillador: se elige solo, de la mesa, el que le calza, se ve girando con él y, al asentar la cabeza, el apriete se juzga sin otro clic. Si la mesa no trae un destornillador que le calce, el tornillo no entra.**
+
+*Qué pasó.* Hasta D-439 el tornillo de la mano entraba con el arrastre, sin destornillador. El destornillador servía solo para apretar lo ya puesto, con un segundo clic. Al mirarlo con la tibia de prueba salieron cuatro fallos:
+- un tornillo entraba aunque la mesa no tuviera con qué meterlo: el cortical de 4,5 entraba en una bandeja sin el hexagonal de 3,5;
+- el tornillo quedaba «puesto» sin apretar, y apretarlo era un paso aparte que nadie pedía;
+- en la escena el tornillo bajaba solo, sin herramienta detrás;
+- un tornillo suelto agregado a la bandeja no traía su destornillador: los compañeros de D-439 se pedían por placa y por clavo, no por tornillo.
+
+*Cómo se usan de verdad.* Guías de técnica de Synthes y de la AO para la LCP y la DCP:
+- el tornillo se carga en la punta del destornillador antes de llevarlo al agujero. La punta Stardrive lo retiene sola; el hexagonal lo sujeta con una vaina que abraza la cabeza;
+- se lleva al agujero, perpendicular a la placa en el bloqueado y en la dirección del agujero perforado en el cortical, y se gira hasta asentar la cabeza;
+- en el bloqueado, el limitador va montado entre el mango y la punta desde el comienzo, y el último giro lo da él: salta con un clic al llegar a su torque;
+- el cortical se aprieta a mano, sin limitador, hasta que la cabeza asienta.
+
+*La regla* (`src/lib/destornilladorDelTornillo.ts`, nueva).
+- `avisoDeQueNoCalza` sale de `juzgarElApriete` (`bloqueoDelClavo.ts`): son los cuatro juicios de la cabeza (tipo, talla Stardrive, talla hexagonal, bloqueado con hexagonal). Los dos la usan, así que «le calza» quiere decir lo mismo al meter y al apretar.
+- `conQueSeMete(tornillo, mesa, preferido?)` elige entre los destornilladores de la mesa que le calzan, en este orden:
+  1. uno preferido, si calza. La regla lo acepta, pero la consola todavía no le pasa ninguno;
+  2. uno con talla antes que el «Atornillador de bloqueo» sin talla de la base viva;
+  3. en las cabezas que no se juzgan (menos de 2,4 mm), la punta más fina;
+  4. el primero.
+- El limitador se elige solo si su torque es justo el que pide el tornillo, y solo para los bloqueados de placa: el perno del clavo no se traba y no lo lleva.
+- `destornilladorQuePide`, `slugDelDestornilladorQuePide` y `slugDelLimitadorQuePide` nombran el que falta.
+- `avisoSinDestornillador`: «El tornillo de 4,5 mm se mete con el destornillador hexagonal de 3,5, y la mesa no lo tiene: sin un destornillador que le calce, el tornillo no entra.»
+- `textoDeConQueSeMete` es la línea de la consola: «Va cargado en la punta del destornillador hexagonal 3,5 con mango en T.», con el limitador cuando lo hay, o «La mesa no trae el limitador de 4 N·m: se apretará sin él.»
+
+*Los compañeros del tornillo* (`fijacion.ts`). `COMPANEROS_DEL_TORNILLO`, nuevo, para el tornillo suelto en la bandeja:
+- el cortical de 3,5, con el hexagonal de 2,5;
+- el esponjosa de 6,5, con el hexagonal de 3,5;
+- el bloqueado LCP de 3,5, con el T15 y el limitador de 1,5;
+- el perno del clavo, con el T25.
+
+`companerosQueFaltan` (`casoQuirurgico.ts`) los suma a los de la placa y del clavo.
+
+*El lienzo* (`LienzoQuirurgico.tsx`).
+- El destornillador que llega de la consola se carga aparte del instrumento de la mano y se pone detrás del tornillo, con la punta metida 0,35 mm en el hueco de la cabeza: la profundidad del hexágono del modelo del tornillo.
+- Al entrar, gira con el tornillo: el arrastre derecho le da las mismas vueltas.
+- `faltaElDestornillador` corta los tres caminos (el agujero de la placa, la trayectoria sin placa y el perno del clavo) antes de que entre nada, con el aviso en el registro y en el lienzo.
+- `apretarAlMeter` juzga el apriete con `juzgarElApriete` al asentar la cabeza, con el limitador que el residente tenga montado o, si no, el que la mesa trae con su torque justo. El texto del apriete se suma al del tornillo puesto, y el aviso cuenta como atención.
+- El clic sobre un tornillo puesto con el destornillador en la mano sigue reapretando, como en D-212.
+
+*La consola* (`ConsolaQuirurgica.tsx`).
+- Bajo el diámetro, una línea dice con qué entra el tornillo elegido. Si no calza ninguno, la línea va en ámbar y es el mismo aviso del lienzo.
+- En el editor, el aviso trae el botón «Añadir a la bandeja: …» con el destornillador que falta.
+- Las ayudas del tornillo, del destornillador y del limitador dicen lo nuevo: el tornillo entra apretado; el limitador montado es también el de meter, y sin montar se usa el de la mesa con el torque justo.
+
+*La sonda.* `destornillador()` da si se ve, dónde está su punta y hacia dónde apunta. `tornillos()` trae el `apriete` de cada uno.
+
+*Qué se probó.*
+- `tests/unit/destornilladorMeteElTornillo.test.ts`, nueva, con 16 pruebas:
+  - `avisoDeQueNoCalza` y `juzgarElApriete` dicen lo mismo en cada combinación;
+  - lo que elige `conQueSeMete`: el preferido, la talla antes que el sin talla, la punta más fina, el limitador justo (y ninguno si no hay uno justo) y el perno sin limitador;
+  - los textos del aviso y de la consola;
+  - los slugs que pide existen en el catálogo, y `COMPANEROS_DEL_TORNILLO` es lo que pide cada modelo en su diámetro;
+  - un tornillo suelto en la bandeja trae su destornillador;
+  - por implante: cada tornillo de cada placa y de cada clavo tiene con qué meterlo y, el bloqueado de placa, su limitador;
+  - el cableado: los tres caminos del lienzo cortan sin destornillador y juzgan el apriete al asentar.
+- La tabla de tornillos por implante pasó a `tests/tornillosDeCadaImplante.ts`, compartida con la prueba de D-439. Lo pedía un fallo: el cortical de 3,5 no tiene destornillador en la bandeja de 4,5, porque allí se usa en 4,5.
+- Pasan las 224 pruebas de la etapa y las vecinas (tornillos, placa única, compresión, evaluación, medidor, profundidad). `npm run typecheck` y el lint de los archivos tocados están limpios.
+- En el navegador, sobre la pierna de prueba (caso 2833) con la LCP de 4,5/5,0:
+  1. Agujero 2 perforado con 3,2 y medido. El cortical llega en 4,5 y la consola dice «Va cargado en la punta del destornillador hexagonal 3,5 con mango en T.». El destornillador se ve detrás del tornillo de la mano.
+  2. Al clic, el tornillo queda en la entrada con la punta en su cabeza. Arrastrando entra y, al asentar: «Tornillo de 30 mm en el agujero 2: bicortical… Apretado con hexagonal 3,5.»
+  3. Agujero 7 con la broca de 4,3: el bloqueado llega en 5,0 con «Va cargado en la punta del destornillador Stardrive T25; el último giro, con el limitador de torque 4,0 N·m.». A medias dice «lleva 12,0 mm · faltan 18,0 mm» y, asentado: «Apretado con Stardrive T25 y limitador de 4 N·m.»
+  4. La secuencia encadenada de D-430 sigue devolviendo la broca después de cada tornillo, sin pasos de más.
+  5. Con el caso pasado por un rato a una bandeja acotada, con solo la LC-DCP de 3,5, el cortical de 4,5 no entra en el agujero 1. El registro, el lienzo y la consola dicen el aviso, y los tornillos siguen siendo los mismos. La base desechable quedó como estaba.
+
+  Las capturas se le mandaron al dueño en una lámina.
+
+*Consecuencias.*
+- (+) No hay tornillo que entre sin un destornillador que le calce. Lo comprueba una prueba que recorre todos los implantes.
+- (+) El tornillo queda apretado al asentar, y el apriete mal hecho (sin limitador o con otro torque) sale en el registro en ese momento, no al final.
+- (+) La secuencia rápida de D-430 no ganó pasos: el destornillador se elige solo.
+- (−) En la trayectoria sin placa y en el perno del clavo el tornillo entra de una vez, como antes: el destornillador no se dibuja ahí, solo se exige.
+- (−) Un limitador montado a mano manda sobre el de la mesa, aunque sea de otro torque. Es a propósito, para practicar el error, y el aviso lo dice.
+- (−) Las cabezas que no se juzgan (menos de 2,4 mm) entran con cualquier destornillador de la mesa.
+- (−) Si dos destornilladores calzan, la consola no recuerda cuál usó el residente: elige por la regla.
+- (−) En una bandeja acotada el residente solo ve el aviso. El botón para añadir lo que falta es del editor.
+- (−) El modelo del destornillador se carga aparte: en la primera fracción de segundo el tornillo puede verse sin él.
+### D-441 · 2026-11-26 · vigente · pedido del dueño · P-017 E5, amplía D-309, D-426 y D-440
+**El bloqueado solo se traba en una rosca: el agujero de bloqueo de una LCP o la parte roscada de su combinado, que mira al medio de la placa. En una placa sin rosca, o perforado en la parte oval del combinado, entra pero queda con la cabeza suelta, no se aprieta y no cuenta como bloqueado.**
+
+*Qué pasó.* Nada miraba dónde entraba un bloqueado. Al probarlo con la tibia de prueba salieron tres fallos:
+- un bloqueado puesto en una DCP o en la parte oval de un combinado quedaba «bloqueado», y hasta se daba por «apretado con Stardrive T25 y limitador de 4 N·m»;
+- contaba como bloqueado para lo que pide cada fragmento (D-309): con todos los de un fragmento así, en el fémur o el húmero se aceptaban tres tornillos donde la AO pide cuatro;
+- la forma del agujero (D-426) no bastaba para saberlo: `redondo` es tanto el agujero de bloqueo de la cabeza de una LCP anatómica, que tiene rosca, como el de la cabeza de una T, de una L o de la placa en gancho, que no la tienen.
+
+*Cómo es de verdad.* Las guías de técnica de la LCP de Synthes (pequeño y gran fragmento):
+- el combinado tiene dos partes: la roscada, para el bloqueado, y la DCU, oval y lisa, para el cortical y el esponjosa;
+- el bloqueado se traba enroscando su cabeza cónica en la rosca de la placa, y así quedan en un ángulo fijo. La guía roscada se enrosca en esa parte para que la broca y el tornillo la sigan;
+- en las placas rectas, la parte DCU de cada combinado queda más lejos del medio de la placa que la roscada. Por eso la orientación cambia en el medio, y la compresión con la técnica de siempre empuja hacia él;
+- la DCP, la LC-DCP, el tercio de caña, la reconstrucción, la T, la L y la placa en gancho del catálogo no tienen rosca.
+
+*La regla* (`src/lib/roscaDelAgujero.ts`, nueva).
+- `esPlacaBloqueada`: LCP y no DCP, el mismo criterio con que `formaDeLosAgujeros` le da combinados a una placa sin modelo.
+- `roscaDelAgujero(placa, indice)`: `combinado` si la forma es `combi`, `liso` si es `oval`, y el `redondo` es `roscado` en una placa bloqueada y `liso` en las demás.
+- `ladoDelMedio` y `parteDelCombinado`: en un combinado, la broca corrida hacia el extremo más allá del centro (el mismo quinto del semilargo que `zonaDelOval` cuenta como centro) cae en la parte oval. Al centro, hacia el medio, o si no se sabe hacia dónde mira el combinado, cae en la roscada, que es donde la deja la guía roscada.
+- `seTraba(tornillo, agujero)` da si se traba y lo que se dice. `null` para el cortical, el esponjosa y el perno del clavo:
+  - «Trabado en la rosca del agujero: ángulo fijo.» o «Trabado en la parte roscada del combinado: ángulo fijo.»;
+  - «El bloqueado no se traba: se perforó en la parte oval del combinado, que no tiene rosca, y la cabeza queda suelta. Va en la parte roscada, la que mira al medio de la placa, con la guía roscada.»;
+  - «El bloqueado no se traba: esta placa no tiene rosca, y la cabeza queda suelta en el agujero, sin ángulo fijo. En una placa sin rosca va un cortical.»
+- `avisoAlApretarSinTrabar`: lo que se dice al apretar con un clic uno sin trabar.
+
+*El dato.* `TornilloPuesto.trabado`, nuevo y opcional. Lo llevan los bloqueados de placa desde D-441, y se guarda con la sesión. Sin él (los de antes) se da por trabado, que es lo que se suponía. `tornillosPorFragmento` (`fijacion.ts`) cuenta como bloqueados solo los que no tienen `trabado: false`.
+
+*El lienzo* (`LienzoQuirurgico.tsx`).
+- `trabaDelBloqueado` lo juzga al pinchar. El medio de la placa es el de sus combinados, a lo largo del mismo eje por el que se corre la broca.
+- El que no se traba entra por donde se perforó, y no por el centro del agujero: sin rosca no hay nada que lo centre.
+- Al asentar se anota `trabado` y se dice el texto. Sin trabar, no se juzga el apriete (el limitador salta cuando la cabeza se traba, y sin rosca no hay dónde) y el paso queda en atención.
+- Un clic con el destornillador sobre uno sin trabar ya no lo da por apretado: dice que no hay rosca en que trabarlo.
+
+*La consola y la sonda.* La lista de tornillos (con el destornillador en la mano) dice «sin trabar: entró donde no hay rosca». La ayuda del tornillo dice dónde se traba el bloqueado. `tornillos()` de la sonda trae `trabado`.
+
+*Qué se probó.*
+- `tests/unit/roscaDelAgujero.test.ts`, nueva, con 16 pruebas:
+  - qué placas tienen rosca;
+  - por implante: cada placa del catálogo que ofrece un bloqueado en su bandeja tiene rosca, y la que no, no (la tabla compartida de D-440);
+  - la rosca de cada agujero, también con formas declaradas: la volar (combinados y redondos de bloqueo), la T y el gancho (redondos lisos);
+  - la parte del combinado y el medio de la placa;
+  - los textos;
+  - que un bloqueado sin trabar cuenta como tornillo y no como bloqueado, y que entonces el fémur vuelve a pedir cuatro;
+  - el cableado del lienzo, de la sonda y de la consola.
+- La prueba de cableado de D-440 admite el apriete que se salta sin trabar.
+- Pasan las 263 pruebas de la etapa y las vecinas. `tsc` y el lint de los archivos tocados están limpios.
+- En el navegador, sobre la pierna de prueba (caso 2833):
+  1. LCP 4,5/5,0, agujero 8 perforado al centro con la broca de 4,3 y medido. El bloqueado de 5,0: «Trabado en la parte roscada del combinado: ángulo fijo. Apretado con Stardrive T25 y limitador de 4 N·m.»
+  2. La misma placa, agujero 4 con la broca corrida 4,1 mm hacia el extremo en el panel de compresión: «El bloqueado no se traba: se perforó en la parte oval del combinado…». Sin apriete, y el paso en ámbar.
+  3. Retirada la LCP y puesta la DCP 4,5 en el mismo sitio, agujero 3 perforado con 4,3: «El bloqueado no se traba: esta placa no tiene rosca…».
+  4. Con el T25 en la mano, la consola dice «sin trabar: entró donde no hay rosca». Un clic sobre él: «El bloqueado del agujero 3 no tiene rosca en que trabarse…», y sigue sin apretar.
+
+  Las capturas se le mandaron al dueño en una lámina. La pierna de prueba quedó con la DCP 4,5 puesta, que es la que necesita E6.
+
+*Consecuencias.*
+- (+) Ningún bloqueado aparece trabado en un agujero sin rosca, y lo que pide cada fragmento cuenta solo los trabados.
+- (+) El error se dice al asentar, con dónde va el tornillo, y no al final.
+- (−) En las anatómicas, se supone que la parte roscada del combinado del vástago mira al medio de sus combinados, como en las rectas. La guía solo lo dice de las rectas.
+- (−) En una placa con un número impar de combinados, el del medio no sabe hacia dónde mira, y cuenta como roscada.
+- (−) El panel de compresión no dibuja la parte roscada del combinado: dice dónde comprime, no dónde se traba.
+- (−) El bloqueado puesto por una trayectoria, sin placa, no se juzga: no hay placa en que trabarse.
+- (−) La placa en gancho real de Synthes es LCP, con combinados. La del catálogo no lo dice, y se toma como lisa.
+- (−) Que la cabeza cruce la rosca por perforar torcido es E7.
+### D-442 · 2026-11-26 · vigente · pedido del dueño · P-017 E6, amplía D-441 y P-004 E10
+**La guía doble de la DCP pone el punto de la broca en el óvalo. La neutra (verde) lo centra y el tornillo no comprime. La de carga (dorada), con la flecha hacia la fractura, lo corre 1 mm lejos del foco, y el tornillo comprime 1 mm. Un segundo de carga en el mismo fragmento no comprime. Perforar el óvalo sin guía da aviso. Por la guía solo pasa la broca de su calibre. De paso se arregló dónde estaba la fractura: el peroné la corría.**
+
+*Qué pasó.* La guía de la bandeja era decorativa. Las fallas:
+- el punto de la broca en un óvalo se elegía a mano, al décimo de milímetro, en el panel de compresión;
+- la DCP 4,5 traía la guía de 2,5, que no deja pasar su broca de 3,2;
+- en el modelo, el orificio del extremo dorado estaba corrido casi 2 mm (el 17 % del grosor de la guía), y la flecha iba a lo largo del eje, sin decir hacia dónde.
+
+*Cómo es de verdad.* Fuentes: AO Surgery Reference (tornillo en modo neutro y en modo de compresión) y la guía de técnica de la LCP de Synthes.
+- La guía tiene dos extremos. El neutro, verde, centra la broca en el óvalo, y el tornillo sujeta la placa sin comprimir.
+- El de carga, dorado, se apoya con la flecha hacia la fractura y corre la broca alrededor de 1 mm, lejos del foco. Al apretar, la cabeza baja por la rampa del óvalo y empuja el fragmento hacia el foco, alrededor de 1 mm.
+- Lo habitual es un tornillo de carga por fragmento. Mientras el primero siga apretado, su cabeza sujeta la placa y un segundo no comprime. Para comprimir más se afloja el primero, se aprieta el segundo y se vuelve a apretar el primero.
+- Cada guía es de su broca: la de 2,5 / 3,5 en pequeño fragmento (como la 323.350) y la de 3,2 / 4,5 en gran fragmento (como la 323.450).
+- La guía de la DCP no sirve en la parte oval de una LCP: ahí va la guía universal.
+
+*El modelo* (`scripts/instrumental/fijacion.py`, `guia_doble`).
+- El orificio de carga está corrido `excentricidad` mm, 1 por omisión.
+- La flecha está grabada de lado en el collar dorado, una en cada cara, y apunta al revés del corrimiento.
+- `guia_broca_doble.py` hace la de 2,5 (78 mm). `guia_broca_doble_3_2.py`, nuevo, hace la de 3,2 (90 mm).
+
+*El catálogo.*
+- `guia-broca-doble-dcp-3-2` es nueva.
+- La de 2,5 dice ahora «pequeño fragmento».
+- La bandeja de la DCP 4,5 (`COMPANEROS_DE_LA_PLACA`) trae la de 3,2 en vez de la de 2,5.
+
+*La regla* (`src/lib/guiaDeBrocaDcp.ts`, nueva).
+- `avisoAlPonerLaGuia` dice si la guía se puede poner y, si no, por qué: con la placa sin fijar, en un combinado («no sirve en una LCP»), en un redondo, en un agujero ya perforado, o la de carga sin saber de qué lado está la fractura.
+- `desviacionDeLaGuia`: 0 por la neutra, y por la de carga 1 mm lejos de la fractura.
+- `avisoDeLaBrocaEnLaGuia`: la broca más gruesa que la guía no entra. La más fina entra, pero baila.
+- `llevaGuiaDoble`: la DCP y la LC-DCP, que son las que la traen en su bandeja. El tercio de caña, la reconstrucción y la T tienen óvalos, pero sin la guía: no se les avisa que perforaron sin ella.
+- `juzgarLaCarga` envuelve lo que dice `resultadoDelOval`:
+  - con uno de carga ya apretado en el mismo fragmento, no comprime y queda en ámbar;
+  - por la neutra dice que es neutro;
+  - por la de carga comprime 1 mm, aunque la cuenta del óvalo lo hubiera dado por céntrico. Esa cuenta toma como centro un quinto del semilargo, y en un óvalo de más de 10 mm el milímetro de la guía caería dentro.
+- `comportamientoDelInstrumento` le da a cada guía su `guiaDeBroca` con el calibre: por la tabla y, para una guía que no esté en ella, por el nombre. La regla del nombre va antes que la de «broca», para que «Guía de broca doble…» no perfore.
+
+*El dato.*
+- `EstadoDelAgujero.guia` dice cómo se perforó el óvalo: `neutro`, `carga` o `libre`.
+- `TornilloPuesto.carga` marca al que comprimió.
+- Los dos son opcionales y se guardan con la sesión. Los puestos antes no cuentan como de carga.
+
+*El lienzo* (`LienzoQuirurgico.tsx`).
+- Un clic con la guía en un óvalo la deja puesta: corre el punto de la broca, marca el punto y pone una copia del modelo. La neutra va con el verde abajo. La de carga va dada vuelta, con el dorado abajo, su orificio sobre el punto corrido y la flecha hacia el foco.
+- Hay una sola guía a la vez. Se va con la broca que pasa por ella, al ponerla en otro agujero, al elegir el punto a mano en el panel y al quitar la placa.
+- Al entrar, la broca se juzga contra la guía. Al salir, se anota cómo se perforó el óvalo. Si fue sin guía en una placa que la trae, el paso queda en ámbar.
+- Al asentar en un óvalo, `juzgarLaCarga` recibe la guía con que se perforó y cuántos de carga hay en el mismo lado de la fractura.
+- Los avisos de la guía van sin agujero, para que la secuencia encadenada no tome por agujero en curso uno donde no se hizo nada. La guía puesta sí lo lleva, y la secuencia pone la broca en la mano.
+
+*La consola.*
+- Con la guía en la mano pasa al modo de fijar y muestra dos botones, «Neutro · verde» y «De carga · dorado», con los colores de la guía, y la ayuda.
+- El extremo elegido se queda al cambiar de instrumento.
+- El suceso nuevo `guia` se anota en verde.
+
+*La sonda.*
+- `guiaDeBroca()` dice dónde quedó el orificio de la guía respecto del punto de la broca, en el plano y en altura, y hacia dónde apunta la flecha.
+- `tornillos()` trae `carga`.
+
+*El arreglo de paso: dónde está la fractura.*
+- Al probar la guía de carga en la pierna de prueba, la broca se corrió hacia el foco y la flecha miró hacia fuera (lámina, 3a).
+- `posicionDeLaFractura` medía entre el fragmento y «el resto» de los huesos visibles. En la pierna, el resto incluía el peroné entero, cuya punta de abajo quedaba en el extremo enfrentado. Así la fractura de la tibia caía en medio del fragmento distal.
+- Ahora, si el fragmento lleva nombre de trozo, el resto es el de su mismo hueso (`huesoDelNodo`, D-436). Con otros nombres quedan todos, como antes.
+- El fallo venía de P-004 E10: toda compresión de óvalo en la pierna o el antebrazo pudo salir con el lado cambiado. También la fractura que usa el tornillo por trayectoria cuando la línea no la encuentra por los nombres.
+
+*Qué se probó.*
+- `tests/unit/guiaDeBrocaDcp.test.ts`, nueva, con 21 pruebas:
+  - las dos guías: en el catálogo, en su bandeja, con su modelo y con su calibre;
+  - que la roscada de la LCP no es la doble;
+  - el modelo corre el orificio 1 mm;
+  - poner la guía y sus avisos;
+  - la broca en la guía;
+  - lo que comprime cada extremo en la DCP 4,5 y en la LC-DCP 3,5, el segundo de carga y el óvalo largo;
+  - el cableado del lienzo, la consola y la sonda, con la fractura medida en el mismo hueso.
+- Se ajustaron tres pruebas que miraban lo que cambió: el martillo de `comportamientoDelInstrumento`, la compresión al asentar de `tornilloQueEntra` y la línea de `atencion` de `roscaDelAgujero`.
+- Pasan las 137 de la etapa y las vecinas. `tsc` y el lint de lo tocado están limpios.
+- En la suite unitaria entera fallan los cuatro del entorno de siempre. `autoria` y `crearComentarioDelTaller` vencieron bajo carga, y solas pasan.
+- En el navegador, sobre la pierna de prueba (caso 2833) con la DCP 4,5 fijada y el fragmento distal corrido 2 mm con la pinza de Verbrugge (diástasis de 2 mm):
+  1. Guía neutra en el agujero 6, en el fragmento proximal. La sonda la da con el orificio a 0 mm del punto de la broca. Perforado por ella con la de 3,2 y sin aviso, la guía se va, y el cortical dice «Tornillo neutro, por la guía verde: sujeta la placa sin comprimir». La diástasis sigue en 2 mm.
+  2. Guía de carga en el agujero 2, en el fragmento distal: broca a 1 mm lejos del foco, el orificio dorado sobre ese punto y la flecha al foco. El tornillo: «Tornillo de carga, por la guía dorada… Comprime 1,0 mm. La diástasis bajó 1,0 mm.» La diástasis pasa de 2 a 1 mm.
+  3. Otra de carga en el agujero 4, en el mismo fragmento: «Segundo tornillo de carga en el mismo fragmento: no comprime…». La diástasis sigue en 1 mm. Salía en verde, y desde entonces va en ámbar.
+  4. Agujero 7 perforado con la broca sola: «perforado sin guía…», en ámbar.
+  5. La guía en el agujero 7, ya perforado: «ya está perforado: la guía va antes que la broca».
+  6. La broca de 4,5 en la guía de 3,2: «no pasa por la guía de 3,2: por esta guía va la broca de 3,2», y no perfora.
+
+  Las capturas se le mandaron al dueño en una lámina.
+- La guía de 3,2 se cargó en la base desechable. La de 2,5 se reemplazó por su modelo nuevo, con el mismo nombre de archivo, y el original quedó guardado.
+
+*Consecuencias.*
+- (+) El tornillo de carga cierra el foco lo que debe, el neutro no lo mueve, y la consola lo dice al asentar, con la guía con que se perforó.
+- (+) La compresión de óvalo en una pierna o un antebrazo sabe de qué lado está la fractura.
+- (−) La guía puesta no se guarda con la sesión: al recargar, hay que volver a ponerla.
+- (−) No se modela aflojar el primero de carga para que el segundo comprima: el texto lo explica, pero el gesto no existe.
+- (−) El extremo de carga puesto en el lado equivocado no se puede simular: la flecha siempre se pone hacia la fractura.
+- (−) La broca más fina baila en la guía y se avisa, pero el punto sigue siendo el de la guía.
+- (−) El panel de compresión sigue dejando elegir el punto a mano. Elegido así, el óvalo se perfora sin guía y se avisa.
+
+### D-443 · 2026-11-26 · vigente · pedido del dueño · P-017 E7, amplía D-441 y D-300
+**La guía roscada de la LCP se enrosca en el agujero con rosca de la placa fijada y lleva la broca por el eje de la rosca: el bloqueado se traba. Sin ella la broca entra por donde se mira, hasta 15°; pasados 5° del eje, el bloqueado cruza la rosca, no se traba y la consola dice por qué. Cada guía es de su rosca: la de 2,8 en la LCP de 3,5 y la de 4,3, nueva, en la de 4,5/5,0.**
+
+*Qué pasó.* La guía de la bandeja era peor que decorativa:
+- su nombre dice «broca», y `comportamientoDelInstrumento` la tomaba por una broca de 2,8 que perforaba;
+- la broca en un agujero de placa entraba siempre perpendicular, con guía o sin ella, así que perforar a pulso no costaba nada;
+- el bloqueado se trababa con solo encontrar rosca (D-441): el ángulo del túnel no contaba;
+- el modelo tenía 15 mm de rosca, más que el grueso de cualquier placa, y no se parecía a la de las fotos;
+- la LCP de 4,5/5,0 no tenía guía: su bloqueado lleva la broca de 4,3.
+
+*Cómo es de verdad.* Fuentes: la guía de técnica de la LCP de Synthes (pasos 4 a 6 del bloqueado), las fichas de la 323.027 y la 323.042 (AO Foundation, GUDID), fotos de las dos guías y Kääb et al., J Orthop Trauma 2004;18(8):483-487.
+- La guía («LCP drill sleeve») se enrosca en el agujero de bloqueo hasta que la rosca la toma entera. La broca pasa por ella, y la guía se retira antes del tornillo.
+- Su punta roscada es corta, del orden del grueso de la placa. Encima van una camisa larga y un mango con anillos.
+- La técnica lo dice: la estabilidad angular baja si el bloqueado entra oblicuo.
+- Kääb midió la carga que aguanta el bloqueado según cuánto se desvió: 1480 N a 0°, 780 a 5° y 550 a 10°. Hasta 5° la estabilidad es alta, y después cae. De ahí el umbral de 5°.
+- Cada guía es de su rosca: la 323.027 (2,8) entra en la LCP de 3,5 y la 323.042 (4,3) en la de 4,5/5,0.
+
+*El modelo* (`scripts/instrumental/fijacion.py`).
+- `rosca_conica` hace una hélice sobre un cono. `guia_roscada` arma la punta roscada corta, el cuello, la camisa larga y el mango con ranuras de anillo cada 2,4 mm.
+- Las mallas que mira la sonda: `rosca`, `guia`, `orificio` arriba y `salida` en la punta.
+- `guia_broca_roscada.py` hace la de 2,8 (92 mm, rosca de 3,3 mm). `guia_broca_roscada_4_3.py`, nuevo, hace la de 4,3 (105 mm, rosca de 5,2 mm). El largo y el paso son aproximados: se leyeron de las fotos y de las fichas, no de un plano.
+
+*El catálogo.*
+- `guia-broca-roscada-lcp-4-3` es nueva y va en la bandeja de la LCP de 4,5/5,0 (`PARA_LCP_5_0`).
+- La de 2,8 dice ahora que se enrosca, lleva la broca por el eje y se retira.
+
+*La regla* (`src/lib/guiaRoscada.ts`, nueva, y `src/lib/roscaDelAgujero.ts`).
+- `guiaRoscadaDeLaPlaca` da la guía de cada placa: la de la broca de su bloqueado (D-300).
+- `avisoAlPonerLaGuiaRoscada` dice si la guía se puede poner y, si no, por qué: con la placa sin fijar, en un agujero sin rosca, en una placa sin rosca (ahí va la guía doble, D-442), con la guía de otro calibre o en un agujero ya perforado.
+- `anguloSinGuia`: a pulso, la broca entra con el ángulo que hay entre la mirada y el eje del agujero, con un tope de 15°. El tope no sale de la técnica: es de la escena, porque el borde del agujero no deja torcer más la broca, y sin él una mirada rasante la haría entrar casi paralela a la placa.
+- `seTraba`: en la rosca, a más de `DESVIACION_QUE_TRABA_GRADOS` (5°), el bloqueado no se traba y dice que cruzó la rosca.
+- `textoDeLaPerforacionEnRosca`: por la guía, que siguió el eje. A pulso, el ángulo, en ámbar si pasa de 5°. Con otra broca que la del bloqueado no dice nada: es la de un cortical, y el ángulo no le cambia nada.
+- `comportamientoDelInstrumento` le da a cada guía su `guiaRoscada` con el calibre: por la tabla y, para una que no esté en ella, por el nombre. La regla del nombre va antes que la de «broca».
+
+*El dato.*
+- `EstadoDelAgujero` gana `anguloGrados`, `conGuiaRoscada` y `tunel`, la dirección del túnel en el marco de la placa.
+- `TornilloPuesto.cruzadoGrados` marca al que cruzó la rosca.
+- Los tres son opcionales y se guardan con la sesión. Los agujeros perforados antes no tienen ángulo y se traban como antes.
+
+*El lienzo* (`LienzoQuirurgico.tsx`).
+- Un clic con la guía en un agujero con rosca la enrosca ahí: una copia del modelo, con la punta en la rosca y el eje en el del agujero. Se va con la broca que pasa por ella, como la de D-442.
+- `inclinacionEnLaRosca`: con la guía puesta, la broca sigue el eje (0°). Sin ella, se tuerce hacia la mirada, con `anguloSinGuia`. En un agujero liso o en la parte oval de un combinado no se mide.
+- Al salir la broca se anota el ángulo, si fue por la guía y el túnel.
+- El tornillo que no se traba entra por el túnel, torcido. El que se traba sigue la rosca, aunque el túnel se haya desviado hasta 5°.
+
+*La consola.*
+- Con la guía en la mano pasa al modo de fijar y muestra la ayuda.
+- Tras poner la guía, la secuencia ofrece la broca de su calibre, y no la del cortical que la placa preferiría.
+- En la lista del destornillador, el que cruzó la rosca dice «sin trabar: cruzó la rosca, perforado a 15° de su eje», y no «entró donde no hay rosca».
+
+*La sonda.* `guiaDeBroca()` mira la salida de la guía roscada, `tornillos()` trae `cruzadoGrados` y `anguloConLaPlaca`, y `estadoDelAgujero(i)` es nueva.
+
+*Qué se probó.*
+- `tests/unit/guiaRoscada.test.ts`, nueva, con 28 pruebas:
+  - las dos guías: en el catálogo, en su bandeja, con su modelo y con su calibre;
+  - la fila de antes de D-300, que se sigue llamando «LCP 2,5», es la de 2,8;
+  - qué guía entra en qué placa, y los avisos al ponerla;
+  - el ángulo a pulso y su tope;
+  - el umbral de 5° de `seTraba`;
+  - lo que se dice al terminar de perforar;
+  - el cableado del lienzo, la consola y la sonda.
+- Se ajustaron las que miraban lo que cambió: el martillo de `comportamientoDelInstrumento`, `guiaDeBrocaDcp` y los dos textos de «sin trabar» de `roscaDelAgujero`.
+- Pasan las 224 de la etapa y las vecinas. `tsc` y el lint de lo tocado están limpios.
+- En el navegador, sobre la pierna de prueba (caso 2833), con la DCP quitada y la LCP recta 4,5/5,0 ancha fijada:
+  1. Guía de 4,3 enroscada de lado en el combinado 3. La sonda da su salida a 0 mm del eje y la punta 5 mm bajo la cara de la placa.
+  2. Broca de 4,3 por la guía, de lado: «Por la guía roscada: la broca siguió el eje de la rosca», 0° y la guía se va. Medido 30, bloqueado de 5,0 × 30: «Trabado… ángulo fijo», a 0° de la placa.
+  3. Agujero 2, la misma mirada y sin guía: 15° del eje de la rosca, en ámbar. El bloqueado de 5,0 × 30: «El bloqueado no se traba: el agujero se perforó a 15° del eje de la rosca…». Entra a 15° de la placa.
+  4. Agujero 4, a pulso pero de frente: 2,9°, «dentro de los 5° que admite». El bloqueado se traba y sigue la rosca.
+  5. La guía de 2,8 en la LCP de 4,5/5,0: «La guía de 2,8 no se enrosca en esta placa: su rosca es la del bloqueado de 5,0, que lleva la guía de 4,3.» Decía «de 5», y se cambió a una cifra con su decimal.
+  6. Al recargar y seguir la sesión, los tres tornillos vuelven igual: el torcido, a 15° y sin trabar.
+  7. En la lateral de fluoroscopía, los bloqueados de los agujeros 3 y 4 se ven de punta y el del 2 con su caña.
+
+  Las capturas y los dos modelos se le mandaron al dueño en una lámina.
+- Las dos guías se cargaron en la base desechable. La de 2,8 se reemplazó por su modelo nuevo, con el mismo nombre de archivo, y el original quedó guardado.
+
+*Consecuencias.*
+- (+) Perforar a pulso un agujero de bloqueo ya no es gratis: de lado el bloqueado no se traba, y la consola dice por qué y cómo se evita.
+- (+) La LCP de 4,5/5,0 tiene su guía, y la de otra rosca no entra.
+- (−) En las bases de antes de D-300 la guía de 2,8 se sigue llamando «LCP 2,5»: `completarElCatalogo` crea lo que falta y no renombra. El calibre sale del slug y funciona, pero el botón dice 2,5 hasta que se renombre en el panel.
+- (−) La guía puesta no se guarda con la sesión: al recargar, hay que volver a ponerla.
+- (−) El medidor mide el grueso perpendicular a la placa. A 15°, el túnel es hasta 3,5 % más largo que lo que pide.
+- (−) Los agujeros de las placas anatómicas no son perpendiculares de verdad: cada uno tiene su ángulo. El simulador toma la normal de la placa como eje de la rosca.
+- (−) El tope de 15° es de la escena, y el largo y el paso de las guías son aproximados.
+- (−) El bloqueado que se traba sigue la rosca y no el túnel. Hasta 5° la diferencia no se ve, pero existe.
+### D-444 · 2026-11-26 · vigente · pedido del dueño · P-017 E8
+**La camisa con trocar se pone en el hueso a través de la piel cerrada y la broca pasa por ella sin tocar las partes blandas; sin ella, la broca que cruza la piel cerrada avisa al entrar, y en abierto la camisa se rechaza porque no hace falta. La broca y la aguja van montadas en el motor, que se dibuja en su cola; desmontada, a mano, la broca avanza a un cuarto y se anota.**
+
+*Qué pasó.* Los dos eran decorativos:
+- la camisa se podía coger y no hacía nada; la broca entraba por la piel cerrada como si entre la piel y el hueso no hubiera nada, y nadie lo decía;
+- el motor no se usaba en ningún sitio: la broca giraba sola, sin motor y sin mano, y perforar a mano no existía;
+- el modelo del motor era un cilindro con un mango recto, y el de la camisa no tenía mango ni se distinguía la cabeza de la guía.
+
+*Cómo es de verdad.* Fuentes: la técnica de inserción percutánea de la LCP y del bloqueo de clavos de Synthes (la camisa de protección con trocar, «drill sleeve assembly»), la ficha del Colibri II de DePuy Synthes y fotos de los dos (búsqueda de imágenes del «percutaneous drill sleeve assembly» y del «Colibri II battery drill»).
+- Por la piel cerrada se hace una incisión punzante, el trocar dentro de la camisa abre paso romo hasta el hueso, se retira, y la broca pasa por la camisa. Girando sin camisa, la broca enrolla y arranca lo que toca: grasa, tendones, nervios y vasos. La guía roscada de la LCP hace lo mismo (D-443). En abierto, con la herida separada, no hace falta.
+- La aguja de Kirschner es lisa y fina, y se pasa por la piel sin camisa.
+- El motor es una pistola: el cuerpo a lo largo de la broca, el acople rápido AO delante, la empuñadura con el gatillo de avance y el de reversa, y la batería en el pie. A mano, con mango en T, la broca avanza mucho más despacio y cuesta mantener la dirección. El avellanador y el machuelo van a mano siempre (D-435).
+
+*Los modelos* (`scripts/instrumental/fijacion2.py`).
+- `motor()`, rehecho como pistola: el acople articulado (`mandril`) en el origen, el morro negro, un anillo azul anodizado, el cuerpo hasta 169 mm, la empuñadura oval hacia −X, la batería gris con su botón rojo, y los dos gatillos como paletas al frente de la empuñadura (el de avance, articulado). 4672 triángulos.
+- `camisa_trocar()`: la cabeza de la guía es un cilindro moleteado y gana `mango_lateral`, que sale de lado y sube para la mano. El trocar (`trocar`) y su collarín (`collarin_trocar`) son mallas aparte: el lienzo las esconde al poner la camisa. 5128 triángulos.
+- Las medidas de los dos guiones (`motor_quirurgico.py`, `camisa_trocar.py`) son de las fotos y las fichas, no de un plano.
+
+*El catálogo* (`src/lib/instrumental.ts`). La descripción de cada uno dice ahora qué hace en la escena: la camisa, para perforar por la piel cerrada, y que en abierto no hace falta; el motor, que lleva la broca y que a mano avanza mucho más despacio.
+
+*La regla* (`src/lib/camisaYMotor.ts`, nueva).
+- `vaEnElMotor`: la broca y la aguja, sí; lo que talla, no.
+- `avanceDeLaBroca`: a mano, `FACTOR_DEL_AVANCE_A_MANO` (0,25) del avance montada. No es una cifra medida: es de la escena, para que se note y nadie lo elija sin querer.
+- `avisoDeLasPartesBlandas`: solo si la broca cruza la piel cerrada, sin camisa ni guía roscada, y no es la aguja.
+- `avisoAlPonerLaCamisa`: fuera del hueso, «Apunte al hueso»; en la herida abierta, que no hace falta.
+- `textoDeLaCamisaPuesta`, `textoDeLaProteccion` y `textoAMano`, lo que se anota. La primera versión de `textoAMano` decía «y a pulso se tuerce más», que la escena no simula: ahora lo dice del quirófano.
+- `comportamientoDelInstrumento` gana `camisa` y `motor`, por la tabla y, para uno creado a mano, por el nombre: «camisa» con «trocar» o «protección», y «motor», «motor quirúrgico» o «taladro».
+
+*El lienzo* (`LienzoQuirurgico.tsx`).
+- `pielHastaElHueso`: un rayo desde 300 mm fuera hacia el punto de entrada, contra las mallas con rol de piel. Cuenta la piel apagada en la consola (no usa `mallasConRol`, que deja fuera lo apagado: con la piel apagada para ver el hueso, la broca la habría atravesado sin aviso). La herida abierta no la cuenta, porque sus labios se apartaron.
+- Un clic con la camisa la pone donde entraría la broca: en el agujero de la placa o por la normal del hueso con la inclinación elegida. Es una copia del modelo, con el trocar escondido.
+- `porLaCamisa`: en un agujero de placa, la broca entra por la camisa si es el mismo agujero; fuera de la placa, si apunta a menos de 8 mm, por su eje. Ni lo que talla ni la aguja pasan por ella.
+- Al empezar a perforar se calcula si cruza la piel y qué la protege; el aviso sale entonces, que es cuando pasa. A mano, el avance es el de `avanceDeLaBroca`.
+- La camisa sale con la broca que pasó por ella y con la placa que se quita.
+- `reposarElMotor`: el motor sigue a la broca, sin girar con ella, con 18 mm de vástago dentro del acople, y se esconde con ella, a mano y con lo que talla. La empuñadura queda en el plano de la pantalla, perpendicular a la broca, y se reorienta al girar la cámara. La primera versión la mandaba «hacia abajo en la pantalla»: con la broca vertical en la imagen —la vista de lado, la que se usa para ver cuánto entra— ese abajo es casi el eje de la broca, y del motor solo se veía la cabeza.
+- El modelo del motor se carga del instrumental del caso, aparte del de la mano.
+
+*La consola* (`ConsolaQuirurgica.tsx`).
+- Con la camisa en la mano pasa al modo de perforar y muestra su ayuda. Con el motor, la ayuda dice que no se usa solo.
+- El interruptor «Broca en el motor», encendido por defecto, aparece con la broca o la aguja; apagado dice «ahora a mano: avanza a un cuarto».
+- Al terminar de perforar se anota «Por la camisa: la broca no tocó las partes blandas» o lo de la guía roscada, y lo de a mano.
+
+*La sonda.* `camisa()` dice dónde apoya, cuánto tejido apartó y si el trocar salió; `motorDeLaBroca()`, si el motor y la broca se ven, el ángulo entre los dos ejes y la distancia del acople a la cola.
+
+*Qué se probó.*
+- `tests/unit/camisaYMotor.test.ts`, nueva, con 18 pruebas: el catálogo y el reconocimiento por nombre; los modelos, con los nombres de los nodos leídos del glb (el lienzo esconde el trocar por su nombre); `vaEnElMotor` y el factor; que `textoAMano` no dé por ocurrido lo que no se simula; los avisos y los textos; el cableado del lienzo, la consola y la sonda.
+- Se ajustó la del martillo de `comportamientoDelInstrumento`. Pasan las 86 de la etapa y las vecinas. `tsc` y el lint de lo tocado están limpios.
+- En el navegador, sobre la pierna de prueba (caso 2833), con la LCP fijada bajo la piel cerrada y el paño apagado:
+  1. Broca de 4,3 en el agujero 6: el motor aparece montado, a 0° de la broca y a 18 mm de su cola. De lado se ve de perfil, con la empuñadura y la batería.
+  2. Esa broca cruza la piel cerrada sin camisa: el aviso en ámbar al entrar.
+  3. Con «Broca en el motor» apagado, la broca va sola y el motor se esconde. Con el panel del navegador oculto el lienzo dibuja unos dos cuadros por segundo y cada cuadro avanza como mucho 0,05 s, así que se midió por cuadro: 0,4 mm montada y 0,1 mm a mano. Al retirarla se anota lo de a mano.
+  4. La camisa en el agujero 3: «21 mm de partes blandas», el trocar fuera y la camisa entrando por la piel.
+  5. La broca de 4,3 por ella, con el motor: sin aviso, bicortical a 21,1 mm, «Por la camisa: la broca no tocó las partes blandas», y la camisa se va con la broca.
+  6. Una incisión de piel de 61 mm sobre la placa, abierta 7 mm: en el agujero 2, dentro de la herida, «Ahí la herida está abierta… la camisa no hace falta»; en el 1, donde la incisión ya se cierra, la camisa entra (16 mm).
+
+  Las capturas y los dos modelos se le mandaron al dueño en una lámina. El perno de bloqueo del clavo a pulso, que el plan nombraba para esta etapa, se prueba con el perno en E10.
+- Una vez el motor y la broca puestos desaparecieron al mover la cámara: era la recarga en caliente, que rehízo el lienzo y dejó la broca «puesta» en la consola sin su estado en el lienzo. Recargada la página, no se repite.
+- Los dos modelos se cargaron en la base desechable, con su descripción. Los glb de `medios/modelos` se reemplazaron con el mismo nombre, y los originales quedaron guardados.
+
+*Consecuencias.*
+- (+) Perforar por la piel cerrada sin camisa ya no es gratis: se dice al entrar, con lo que se hace en su lugar. Con la camisa no se dice, y en abierto se explica por qué no hace falta.
+- (+) La broca se ve montada en el motor, y perforar a mano se nota y se anota.
+- (−) La camisa sale con la broca. En el quirófano se queda para medir y poner el tornillo por ella.
+- (−) El calibre de la camisa de broca interna no se exige: cualquier broca pasa por ella.
+- (−) El factor de 0,25 es de la escena, y la desviación a mano no se simula: la broca a mano va igual de recta.
+- (−) La camisa puesta no se guarda con la sesión: al recargar, hay que volver a ponerla.
+- (−) La aguja de Kirschner no avisa ni pasa por la camisa.
+- (−) Lo que se mide es la piel: el tejido que se dice es de la piel al hueso, sin separar grasa, fascia y músculo.
+- (−) Sin motor en el instrumental del caso, la broca no se dibuja montada, pero perfora igual que montada.
+- (−) El motor gira alrededor de la broca al girar la cámara para verse de perfil, cosa que una mano no haría.
+- (−) La fresa flexible del canal no se monta en el motor: es de la cadena del clavo.
+### D-445 · 2026-11-26 · vigente · pedido del dueño · P-017 E9
+**El martillo solo golpea la cabeza del impactador, que se enrosca arriba del arco de inserción en la línea del clavo. Sobre el clavo desnudo o sobre el arco solo no golpea, y se dice por qué. El arco y el impactador se dibujan en el extremo del clavo y bajan con él, y el martillo se queda sobre la cabeza del impactador.**
+
+*Qué pasó.* La cadena del martillo al clavo no era la de verdad:
+- el impactador golpeaba solo, como otro martillo, y no estaba en el catálogo ni tenía modelo;
+- el martillo directo sobre el clavo lo avanzaba igual, con un aviso: el clavo entraba por los dos caminos, y el impactador no le hacía falta a nadie;
+- el arco era una bandera, montado o no, y no se veía;
+- el martillo seguía al cursor, y cualquier clic en el lienzo era un golpe al clavo, sin que se viera qué se golpeaba.
+
+*Cómo es de verdad.* Fuentes:
+- la técnica del clavo tibial Expert de Synthes y su instrumental (el «driving cap», el tornillo de conexión y el martillo combinado);
+- la AO Surgery Reference del enclavado endomedular y la hoja de competencias de la AO;
+- las mesas de instrumental del T2 de Stryker, de Arthrex y de Mindray (la barra de impacto y el martillo ranurado);
+- una patente de instrumento de golpe;
+- fotos de mangos de inserción con la barra en T arriba, y la lámina «Insert nail» con la guía del martillo y el martillo combinado (búsqueda de imágenes).
+
+Lo que dicen:
+- El clavo entra primero a mano sobre la guía lisa, y después a golpes suaves.
+- El martillo golpea solo la pieza hecha para eso, enroscada arriba del arco (o mango) de inserción: el impactador, la guía del martillo o la barra de impacto. Nunca golpea el clavo, que se deforma en su extremo, que es la rosca donde va el arco. Tampoco golpea el arco, que se descalibra para los tornillos de bloqueo proximales que se ponen por sus camisas.
+- Se dan golpes medidos, mirando que el clavo avance.
+
+*El modelo* (`scripts/instrumental/doblado_y_clavo.py`, `impactador()`; guion `impactador_clavo.py`). Tiene el origen en la punta roscada y el largo hacia +Z, hacia el martillo, con estas piezas:
+- `rosca`: de 1 a 12 mm, M8 de paso 1,25;
+- `collar`: moleteado, Ø 18, para enroscarlo a mano;
+- `barra`: maciza, Ø 12;
+- `anillo_color`: azul;
+- `cabeza_de_impacto`: ancha y plana, Ø 34, de 164 a 190 mm.
+
+Son 5784 triángulos. Las medidas son de las fotos, no de un plano: el paso de la rosca es el de un perno de conexión.
+
+*El catálogo* (`src/lib/instrumental.ts`).
+- `impactador-clavo` entra en el enclavado, con lo que hace.
+- El martillo dice que golpea la cabeza del impactador, nunca el clavo ni el arco; el arco, que recibe el impactador.
+- `equivalenteEnLaBase` lleva al impactador lo que se llame así.
+
+*La regla* (`src/lib/enclavado.ts`).
+- `golpear(instrumento, arcoMontado)` se reemplaza por `golpearConElMartillo({ arcoMontado, impactadorMontado })`. Golpea solo con los dos montados. Con el arco solo dice «no golpea el arco: se descalibra»; sin nada, «no golpea el clavo: se deforma su extremo». En los dos casos dice qué se hace en su lugar.
+- `ponerElImpactador`: lo enrosca en el arco, o lo desenrosca; sin arco, «monte primero el arco en el clavo».
+- El estado gana `impactadorMontado`. La lista del enclavado dice «arco e impactador montados, sin clavo».
+
+*El lienzo* (`LienzoQuirurgico.tsx`, `enclavadoEnLaEscena.ts`).
+- `extremoDelClavo`: el extremo proximal del clavo, por donde asoma del hueso, y hacia fuera por su eje. Con el clavo recién entrado a mano asoman 290 mm.
+- `reposarElArco`:
+  - pone el arco en ese extremo, con el brazo hacia el lado de los tornillos de bloqueo (`canal.transversal`), y el impactador 96 mm más arriba, que es donde su rosca entra en la cabeza del arco;
+  - se llama con cada cambio del enclavado, al retirar el clavo y al restaurar la sesión, así que el arco y el impactador bajan con cada golpe;
+  - sin clavo no se ven.
+- `reposarElMartillo`: con el impactador a la vista, el martillo en la mano se queda sobre su cabeza, con una cara hacia ella a 25 mm. Al golpear la toca 160 ms y vuelve.
+- La empuñadura del motor (D-444) y el mango del martillo comparten `deLadoEnLaPantalla`: lo que sale de lado se gira hasta verse de perfil y se reorienta al mover la cámara.
+- El golpe negado se anota en el registro, en ámbar, porque es un error de quien aprende.
+- El arco que se retira se lleva el impactador.
+- Los modelos se cargan del instrumental del caso, aparte del de la mano. Se abren al montarlos y se cierran al retirarlos.
+
+*La consola* (`ConsolaQuirurgica.tsx`).
+- Pasa al lienzo los modelos del arco y del impactador cuando están montados.
+- Las ayudas del clavo, el arco, el martillo y el impactador dicen la cadena nueva.
+
+*La sesión* (`sesionDeLoColocado.ts`).
+- Guarda el impactador montado.
+- Al restaurar, un impactador sin arco no se pone.
+- Las sesiones de antes, sin el campo, vuelven sin él.
+
+*La sonda.* `cadenaDelClavo()` dice:
+- si el arco y el impactador se ven;
+- a cuántos mm y grados queda el arco del extremo y del eje del clavo;
+- dónde cae la cabeza del impactador en la pantalla;
+- con el martillo en la mano, a cuántos mm está su cara de esa cabeza y a cuántos grados su mango del eje.
+
+*Qué se probó.*
+- `tests/unit/impactadorDelClavo.test.ts`, nueva, con 10 pruebas:
+  - el catálogo y el reconocimiento por nombre;
+  - los nodos del glb;
+  - que las medidas del lienzo sean las del modelo: si se rehace con otro largo, el martillo golpearía el aire;
+  - el cableado del lienzo, la consola y la sonda.
+- `enclavado.test.ts`: las de `golpear` se reescriben para la regla nueva (8 pruebas, con la lista del enclavado).
+- `sesionDeLoColocado.test.ts`: el impactador vuelve con el arco, sin arco no vuelve, y una sesión vieja no lo trae. También dónde cae `extremoDelClavo`.
+- `camisaYMotor.test.ts`: la regla de lo que sale de lado ahora es común.
+- Pasan las 125 de la etapa y las vecinas. `tsc` y el lint de lo tocado están limpios.
+- En el navegador, sobre la pierna de prueba (caso 2833), reiniciada y con las partes blandas apagadas:
+  1. Hecha la cadena hasta el clavo: punzón en la meseta (21,9 mm del extremo, 0,5 mm fuera de línea), guía hasta la epífisis distal, fresado de 8,5 a 10 mm y cambio de guía con el tubo. El clavo de 9 × 330 entra 40 mm a mano.
+  2. Martillo sobre el clavo desnudo: no golpea, y lo dice en ámbar.
+  3. Arco montado: en el extremo del clavo, a 0 mm y 0° de su eje, con el brazo hacia el lado. El martillo sobre el arco solo no golpea.
+  4. Impactador enroscado: el martillo en la mano queda sobre su cabeza, con la cara a 25 mm y el mango a 90° del eje.
+  5. Un golpe: la cara toca la cabeza (0 mm) y a los 600 ms está otra vez a 25. El clavo avanzó 8 mm y el arco siguió en su extremo.
+  6. 36 golpes más: «Clavo bien asentado: a ras de la entrada, con la punta en la metáfisis», con la cadena entera bajando. Se vio de frente y de lado.
+  7. Recargada la página, el arco y el impactador volvieron en su sitio.
+  8. Desenroscar el impactador lo quita, y enroscarlo lo vuelve a poner. Retirar el arco se lleva los dos y lo dice. El impactador sin arco se niega, en ámbar.
+
+  Las capturas y el modelo se le mandaron al dueño en una lámina.
+- Las puertas completas de E7 a E9, contra la base desechable:
+  - `typecheck` limpio, y `lint` sin errores: sus 15 avisos son de antes y de archivos que no se tocaron;
+  - la suite con cobertura: 7947 bien, una omitida y 4 que fallan, las del entorno ya conocidas (`directorioDeRespaldos` ×2, `respaldoEnWindows` y `anfitrion`). Cobertura del 86,6 % de las sentencias, sobre un umbral de 58;
+  - `test:integration`: las 406 bien;
+  - el `build` con el prefijo `/traumahub`, limpio.
+- El impactador se cargó en la base desechable y su glb se copió a `medios/modelos`, nuevo. Se actualizaron las descripciones del martillo y del arco.
+
+*Consecuencias.*
+- (+) El clavo ya no entra a golpes sobre sí mismo ni sobre el arco: se dice al intentarlo, con lo que se hace en su lugar, y queda en el registro.
+- (+) La cadena se ve: arco, impactador y martillo en la línea del clavo, bajando con él. El martillo golpea algo que se ve.
+- (−) Con la pierna extendida, el arco y el impactador cruzan la rótula y el fémur. En el quirófano la rodilla va flexionada, o el abordaje es suprarrotuliano; la escena no lo simula.
+- (−) El brazo del arco es el del modelo de P-005: no llega a los agujeros proximales del clavo asentado. Lo que guía los pernos proximales es de E10.
+- (−) El golpe no tiene fuerza: cada clic avanza lo que dice `avancePorGolpeMm`, sin medir cómo se golpea.
+- (−) Con el impactador puesto, el martillo no sigue al cursor. Sin él, lo sigue como antes, y sobre el vacío no se ve.
+- (−) Sin el arco o el impactador en el instrumental del caso, la cadena funciona igual y no se dibuja.
+- (−) El impactador también se monta en algunos clavos directamente sobre el clavo, sin arco. Aquí va siempre en el arco.
+
+### D-446 · 2026-11-26 · vigente · pedido del dueño · P-017 E10
+**El perno de bloqueo del clavo tiene su ciclo, como el tornillo de una placa. Primero se broca con la de 4,2 por las dos corticales a través del orificio; después se mide, con el medidor o leyendo la broca calibrada contra una camisa; y al final se pone el perno. La broca, y no el perno, es la que acierta el orificio o choca con el clavo. En la fluoroscopia, el orificio sale como el círculo claro que se busca a pulso.**
+
+*Qué pasó.* El perno entraba de un clic, sin brocar ni medir, con el largo que hubiera en el panel. La puntería se juzgaba al ponerlo, por dónde caía ese clic. En el orificio de un clavo, la broca y el medidor hacían lo mismo que en cualquier hueso: no sabían que había un clavo. Y en la fluoroscopia, la marca del orificio era una malla de metal más. Salía como un disco negro, más denso que el clavo, cuando el orificio de verdad es hueco y se ve claro.
+
+*Cómo es de verdad.* Fuentes:
+- la técnica del clavo tibial Expert de Synthes (rch.org.au);
+- la técnica del T2 Alpha de Stryker y su mesa de instrumental;
+- el sistema de clavo tibial de Arthrex;
+- la guía del AUTOBAHN de Globus;
+- los artículos sobre bloqueo distal a pulso PMC3210293, PMC5521895 y PMC2505307, el de la AP a pulso del BGU, y el ensayo del láser de BMC Surgery (2022).
+
+Lo que dicen:
+- Los pernos proximales van por la camisa del brazo de puntería del arco, con una incisión punzante y el trocar.
+- Los distales van a pulso. El arco en C se gira hasta que el orificio sale como un círculo perfecto, y la broca se apunta a su centro.
+- Se broca por las dos corticales a través del clavo. La broca que se aparta del centro choca con el clavo, que es macizo por encima y por debajo del orificio, y se siente el metal.
+- El largo se mide con el medidor de gancho, o se lee en la escala de la broca calibrada, contra el extremo de la camisa apoyada en el hueso.
+- Después se pone el perno con el destornillador.
+- En el Expert, el clavo de 8 a 9 mm lleva pernos de 4,0 y el de 10 a 13, de 5,0, con Stardrive T25. En el T2, los de 5,0 se broca con 4,2.
+
+El clavo de 9 mm con el perno de 5,0 y la broca de 4,2 sigue al T2: con el Expert serían 4,0. Eso queda como estaba desde D-438.
+
+*La regla* (`src/lib/pernoDelClavo.ts`, nuevo, puro).
+- `EstadoDelOrificio` es el estado del agujero de placa, con lo propio del orificio de un clavo: la puntería de la broca, cuánto se corrió del centro, si entró guiada por el arco y si el largo se leyó en la broca.
+- `punteriaDeLaBroca` usa los umbrales de `juzgarLaPunteria`:
+  - con el arco acierta siempre;
+  - a pulso, hasta 2 mm del centro acierta;
+  - de 2 a 4 mm roza y pasa, con aviso;
+  - más allá choca con el clavo y no pasa.
+- `lecturaDeLaBrocaCalibrada` lee el largo solo con camisa y bicortical, en la serie de los pernos (20 a 100 de 2 en 2), con la misma regla del largo que el medidor. Lee donde está la punta: la broca que se pasó de la cortical lejana pide un perno más largo, como en el quirófano.
+- `esBrocaCalibrada` la reconoce por el nombre («calibrada»). La de 4,2 lo es; la de 4,3, no.
+- `juicioDelPerno` decide si el perno puede entrar. Lo niega:
+  - sin brocar;
+  - si la broca chocó con el clavo;
+  - si solo se brocó la cortical cercana;
+  - si falta medir.
+
+  Con otra broca deja entrar el perno, pero dice el calibre.
+
+*El lienzo* (`LienzoQuirurgico.tsx`).
+- `orificioDelClavoBajoElRayo` y `lineaDelOrificio` salen de lo que hacía el perno: a qué orificio se apunta, y la línea de lado a lado por su altura. Ahora los usan también la broca, la camisa y el medidor.
+- La broca, a la altura de un orificio:
+  - va por la línea del orificio;
+  - en los proximales con el arco montado, por su camisa, que cuenta como protección de las partes blandas;
+  - la que no acierta llega al clavo y se queda: mientras se empuja dice «topa con metal: es el clavo, y la broca no avanza»;
+  - lo brocado queda anotado en el orificio y, con la calibrada contra una camisa, el largo también.
+- La camisa puesta sobre un orificio guarda cuál es, y la broca la sigue.
+- El medidor, a la altura de un orificio brocado, mide por la línea del túnel y pide el largo de la serie de los pernos. Sin túnel hasta la cortical lejana dice lo suyo.
+- El perno pide lo brocado y lo medido (`juicioDelPerno`). Entra por donde pasó la broca, con la puntería que ella decidió, y el aviso de calibre se suma a su texto.
+- El clavo que avanza a golpes olvida lo brocado y lo dice: el túnel queda en el hueso, y el orificio ya no está detrás.
+- La fijación cuenta los orificios brocados.
+
+*El estado y la sesión.*
+- `EnclavadoEnLaEscena.orificios` lleva lo hecho en cada orificio. Se olvida al retirar el clavo.
+- `estadoDelEnclavado` da, por orificio, `tunel`: `choco`, `cercana`, `brocado` o `medido`.
+- `EstadoDeLaFijacion.orificios` lleva lo mismo para la secuencia.
+- La sesión lo guarda, y lo restaura solo con el clavo puesto.
+
+*La consola.*
+- La secuencia rápida sigue por el orificio del clavo:
+  - después de brocar viene el medidor, o el perno si el largo se leyó en la broca;
+  - después del perno vuelve la broca de 4,2, elegida por el perno de la bandeja y no por el último tornillo, que pudo ser de placa;
+  - lo brocado que no cruzó las dos corticales vuelve a la broca, no al medidor.
+- La ayuda del perno dice el ciclo.
+- La broca y el medidor, con un clavo puesto, explican qué hacen en un orificio.
+- La lista de los orificios dice lo hecho en cada uno: libre, brocado sin medir, listo para el perno, la broca chocó con el clavo, o bloqueado.
+
+*La fluoroscopia* (`radiografiaEnLaEscena.ts`).
+- La marca del orificio resta en vez de sumar, y se dibuja después de todo lo demás.
+- Resta cinco veces lo del metal. Con lo justo, el círculo seguía oscuro y solo el borde salía claro: la toma se acumula en ocho bits y, con el hueso y el clavo encima, ya estaba saturada.
+- Alineado con el haz, el orificio es un círculo claro y redondo. De lado es una banda clara, y en la oblicua no hay círculos.
+- Con su perno dentro no resta, y el perno se ve cruzando el clavo. La marca pregunta en cada toma si su orificio lleva perno.
+
+*La sonda.* `orificiosDelClavo()` da, por cada orificio, dónde cae su centro en la pantalla, lo hecho en él y si ya tiene perno.
+
+*El catálogo.* El perno y el medidor dicen el ciclo, y se actualizaron en la base desechable.
+
+*Qué se probó.*
+- `tests/unit/pernoDelClavo.test.ts`, nueva, con 28 pruebas:
+  - la puntería de la broca, la lectura de la calibrada y el juicio del perno;
+  - el estado por orificio;
+  - el viaje por la sesión, y que se olvida al retirar el clavo;
+  - la fluoroscopia, sobre una escena de verdad: el hueco resta y se dibuja al final, se devuelve como estaba, y con perno se esconde;
+  - el cableado del lienzo, la consola y la sonda.
+- `tallaDelAgujero.test.ts` mira `maxima` aunque la expresión se haya partido en líneas, y `camisaYMotor.test.ts`, que la camisa del arco también protege.
+- Pasan las vecinas del clavo, la fijación y la fluoroscopia. La suite unitaria entera solo falla en las cuatro pruebas de siempre del entorno. `tsc` y el lint de lo tocado están limpios.
+- En el navegador, sobre la pierna de prueba (caso 2833), con el clavo asentado de E9 y las partes blandas apagadas:
+  1. Con el arco montado, el perno en P1 sin brocar se niega y dice el ciclo.
+  2. P1 brocado por el arco, sin el aviso de la piel: bicortical, 23 mm leídos en la broca y un perno de 26 pedido. La secuencia pasó al perno.
+  3. Con el medidor, 20 mm de cortical a cortical y un perno de 24. Puesto: bicortical, guiado por el arco, con la punta asomando por la cortical lateral. La lista lo marca bloqueado.
+  4. Fluoroscopia lateral sobre el tercio distal. Antes del cambio, los tres orificios salían como discos negros; ahora son círculos claros, y en la oblicua, bandas.
+  5. Broca a pulso 6 mm por debajo de D1: llegó a 10,8 mm, chocó con el clavo y lo dijo al retirarla. El perno y el medidor se negaron allí. En D3, igual, con «topa con metal» mientras se empujaba.
+  6. D1 bien centrado, a pulso: 35,6 mm bicortical, y «ahora se mide con el medidor». El medidor dio 35 mm y un perno de 38, que se puso.
+  7. D2 por la camisa: trocar y camisa, broca sin el aviso de la piel, 26 mm leídos en la broca, perno de 30.
+  8. En la AP, los pernos de D1 y D2 cruzan el clavo enteros, y D3, sin perno, se ve hueco.
+  9. Recargada la página, lo brocado, lo medido y los pernos volvieron.
+
+  Las capturas se le mandaron al dueño en una lámina.
+
+*Consecuencias.*
+- (+) El perno pide su broca y su medida, como un tornillo de placa. El error de quien aprende —la broca que no acierta el orificio— pasa donde pasa, al brocar, y se siente.
+- (+) La fluoroscopia enseña lo que se busca en el bloqueo a pulso: el círculo perfecto claro dentro del clavo.
+- (−) El orificio alineado sale tan claro como el aire, no como el hueso. Se distingue igual, pero no es la densidad de verdad.
+- (−) En la escena, las marcas oscuras de los orificios solo se ven donde asoman por una cortical fina. En esta pierna, D1 no se ve en la escena y sí en la fluoroscopia. Lo que guía es la fluoroscopia, como en el quirófano, pero en la escena no todos los orificios se ven.
+- (−) La lateral de la fluoroscopia coincide con la línea de los orificios en esta pierna porque el brazo del arco va mediolateral. Con otro brazo, el círculo saldría en otra proyección, y la oblicua fija de 45° no deja buscarlo girando.
+- (−) Que el clavo olvide lo brocado al avanzar no se pudo ver en el navegador: el clavo de la prueba ya estaba asentado y no avanza más. Lo cubren las pruebas del cableado.
+- (−) El roce del borde, entre 2 y 4 mm, y el aviso de calibre con otra broca están probados en la regla, no en el navegador.
+
+### D-447 · 2026-11-26 · vigente · pedido del dueño · P-017 E11, amplía D-445 y D-446
+**El PFNA se pone entero, como en la técnica: entrada en la punta del trocánter, apertura con la broca de 17, el clavo a mano y luego a golpes suaves en el escudo del brazo hasta que la línea de la hoja cruce la mitad inferior del cuello, la aguja de 3,2 por el brazo, medir, abrir la cortical, fresar, la hoja helicoidal y su bloqueo, retirar la aguja y el perno distal. La TAD se mide y se juzga en la AP y en una axial nueva, que solo se ofrece con una cadera medida.**
+
+*Qué pasó.* El clavo entraba, pero el cuello no se podía fijar: no había aguja cefálica, ni hoja, ni medición de la cadera, ni toma axial. El fémur proximal elegía el clavo femoral de la diáfisis. Y no había una cadera de prueba: la pierna del caso 2833 termina sobre la rodilla.
+
+*Cómo es de verdad.* Fuentes:
+- la técnica del PFNA de Synthes (rch.org.au), páginas 16 a 27:
+  - pág. 16: la aguja de 3,2 en la punta del trocánter mayor, a 6° de la diáfisis;
+  - pág. 17: la broca de 17 por la camisa de 20/17;
+  - pág. 18: el clavo a mano, con golpes suaves en el escudo del brazo; la profundidad la decide la hoja, que debe ir en la mitad inferior del cuello, y la anteversión se corrige girando el brazo;
+  - pág. 24: medir, retirar la camisa y abrir con la broca de 11 hasta el tope;
+  - pág. 25: la camisa de la fresa en la medida, y fresar;
+  - pág. 26: la hoja por la aguja, a golpes, hasta el tope;
+  - pág. 27: bloquearla en sentido horario y retirar la aguja.
+- Baumgaertner y colaboradores (1995): con una distancia punta-ápice (TAD) de más de 25 mm, el implante se sale por arriba de la cabeza.
+- AO Foundation: el brazo de puntería del PFNA es de PEEK con fibra de carbono, es decir, radiotransparente.
+
+*La cadera* (`src/components/simulador/caderaEnLaEscena.ts`, nuevo).
+- `medirLaCadera` mide sobre los vértices del fémur:
+  - el eje de la diáfisis;
+  - la cabeza, con una esfera ajustada que se rechaza si queda lejos del eje o con mucho residuo;
+  - el cuello, el ápice y la punta del trocánter mayor;
+  - el ángulo cervicodiafisario y la anteversión, con el lado del paciente.
+  - Un trozo de diáfisis suelta no da una «cadera».
+- `medirLaEntradaEnElFemur` juzga la entrada con `juzgarLaEntradaTrocanterea`: lejos de la punta del trocánter, o fuera de la línea del canal en la lateral, se rechaza.
+- `lineaDeLaHoja` traza la línea del brazo a 130° desde el agujero del clavo, girada con la versión. Dice cuánto pasa por encima o por debajo del eje del cuello en la AP, y por delante o por detrás en la axial.
+- `actualizarLaCefalica` mide la aguja, la medida, la cortical, el túnel y la hoja, y los dibuja.
+- `abrirElFemur` deja el túnel ámbar de la broca de 17.
+
+*La regla* (`src/lib/hojaCefalica.ts`): la TAD en AP y axial, la distancia a la articulación, la hoja aconsejada por la medida, la secuencia del cuello y su lista.
+- La aguja avanza 12 mm por segundo y llega hasta 150 mm.
+- El golpe suave mueve el clavo 4 mm.
+- A mano, el clavo se queda 25 mm antes del final.
+
+*El instrumental.* Nuevos en Blender, cargados en la base desechable (1260 a 1268) y en el catálogo base:
+- la aguja guía de 3,2 y su medidor;
+- la broca canulada de 17;
+- el brazo de puntería a 130°;
+- la broca y la fresa canuladas de 11;
+- el insertador;
+- la hoja helicoidal;
+- el clavo PFNA 10 × 240, con su agujero distal oblongo a 35 mm de la punta.
+
+Cada pieza hace su paso por su slug y, en una fila hecha a mano, por su nombre. El fémur proximal prefiere el cefalomedular (`nombreDelClavoPrevisto`).
+
+*El caso.* Del atlas, en la base desechable:
+- la preparación 1600 y el modelo 1409, una cadera derecha con fractura pertrocantérea;
+- el caso 2834, «Fractura pertrocantérea de cadera · PFNA · P-017 (prueba)».
+
+Su cuello mide 122,8° y la anteversión, −1,3°.
+
+*La consola y la fluoroscopia.*
+- El bloque del cuello lleva:
+  - el giro de versión, de ±5° y hasta ±30°, que se niega con la aguja puesta;
+  - la línea de la hoja, la aguja, la medida y la hoja;
+  - el largo de la hoja, antes de ponerla;
+  - retroceder o retirar la aguja.
+- La toma **axial** mira perpendicular al cuello, con el haz horizontal, como la lateral de mesa cruzada. Solo sale con un clavo de hoja y una cadera medida; las tres tomas de siempre no cambian.
+- **«Centrar en la cabeza»**, hallado en el navegador: sin él, el arco encuadraba el fémur entero y la cabeza salía del tamaño de una uña. Ahora lleva la cabeza al centro con el zoom de 16 cm.
+- **El brazo de carbono, radiotransparente**, también hallado en el navegador: como metal, su bloque tapaba la cabeza en la axial.
+  - Lo que pasa: el GLB marca el mango, el brazo y sus dos bloques (`radiotransparente` en los extras, que llegan a `userData`).
+  - La toma los dibuja con `DENSIDAD_RADIOTRANSPARENTE` (0,1).
+  - El perno de conexión y las camisas siguen siendo de acero.
+- **La sesión** guarda la versión, la apertura y todo lo del cuello, y lo rehace al recargar. Se probó recargando dos veces en mitad del recorrido.
+
+*Lo que se corrigió al recorrerlo.*
+- **El brazo montado hablaba del impactador** y de los tornillos proximales del tibial. Ahora dice que guía la aguja, la hoja y el perno distal, y que su escudo recibe los golpes.
+- **La broca y el perno distal decían «por el arco».** En el PFNA dicen «por el brazo» (`guiaDelClavo`).
+- **«Clavo» seguía pendiente con el clavo asomando 5 mm.** Con un cuello de 123° y un clavo de 130°, la hoja llega a la mitad inferior antes de que el extremo quede a ras. Ahora el cefalomedular se da por puesto si la hoja va a su altura y el extremo está a 10 mm o menos de la entrada (`ASIENTO_TOLERADO_DEL_CEFALOMEDULAR_MM`).
+- **La aguja retirada quedaba pendiente.** Retirarla con la hoja ya bloqueada es su último paso bien hecho, y la lista la marca hecha.
+- **«El canal está listo para el clavo» salía con el clavo puesto.** Ya no sale.
+
+*Qué se probó.*
+- Pruebas nuevas:
+  - `caderaEnLaEscena.test.ts`: 12 pruebas sobre un fémur sintético con señuelos de músculo;
+  - `hojaCefalica.test.ts`: 23 pruebas;
+  - `instrumentalDelPfna.test.ts`.
+- Lo que cubren: la medición, la entrada, la línea y la versión, la aguja con su TAD, la hoja y la sesión; el catálogo, el comportamiento, el orificio, el previsto, el martillo en el escudo, la lista del clavo, la axial, el centrado en la cabeza y el brazo de carbono en el GLB y en la toma.
+- Se actualizaron `pernoDelClavo`, `impactadorDelClavo` y `tornilloQueEntra`, cuyo botón de centrar ahora ofrece la cabeza.
+- La suite unitaria entera solo falla en las siete pruebas del entorno de siempre:
+  - `anfitrion`;
+  - `autoria` y los dos de `crearComentarioDelTaller`, por tiempo;
+  - los dos de `directorioDeRespaldos` y `respaldoEnWindows`.
+- `tsc` y el lint de lo tocado están limpios.
+- En el navegador, caso 2834, con las partes blandas apagadas:
+  1. La aguja en el borde exacto de la punta del trocánter no tocaba hueso. Un píxel adentro: «entrada en la punta del trocánter mayor y en línea con el canal». A 15,2 mm de la línea del canal, la rechaza.
+  2. La broca de 17: 80 mm abiertos por su camisa.
+  3. El PFNA 10 × 240 a mano: le faltan 25 mm, y la hoja iría 10,5 mm alta.
+  4. Brazo montado. Cinco golpes suaves en el escudo: 7,5, 4,5, 1,5, −1,5 y −4,5 mm, con «altura correcta» desde el cuarto.
+  5. La aguja por el brazo: a 79 mm, TAD de 45 mm con su aviso; a 94,9 mm, TAD de 15,9 mm, centro-centro y a 6,1 mm de la articulación.
+  6. AP y axial centradas en la cabeza, con el brazo tenue.
+  7. Medidor: 95 mm, hoja aconsejada de 95. Broca de 11, fresa a 95, la hoja de 95 (TAD 15,6 mm) y su bloqueo. Al retirar la aguja, la lista entera queda hecha salvo el bloqueo distal.
+  8. El perno distal por la camisa verde: «por el brazo», bicortical. Asomó 6 mm porque la broca se mantuvo de más y su escala leyó 30 mm. Es el error que el simulador tiene que enseñar, y lo dijo.
+
+  Las capturas y la lámina de los modelos se le mandaron al dueño.
+
+*Lo que pasó con la base 5432.* Durante esta etapa, `npx vitest run` sin `DATABASE_URI` explícito corrió también las pruebas de integración. `OMITIR_INTEGRACION=1` solo las omite si la base no contesta, y la de `.env` (127.0.0.1:5432) estaba levantada. Fallaron unas 46, entre ellas inserciones en `patologias`, y pudieron quedar filas de prueba en esa base. No se tocó para limpiarla: es del dueño. Desde entonces solo se corre `tests/unit`, o la integración contra la desechable con `DATABASE_URI` puesto a mano.
+
+*Consecuencias.*
+- (+) El residente hace el PFNA en el orden de la técnica. Lo que se juzga es lo que decide el resultado: la entrada, la altura y la versión de la línea, y la TAD con la punta subcondral.
+- (+) La axial existe y se lee, con el brazo de carbono transparente como en el pabellón.
+- (−) El clavo es recto. El PFNA de verdad tiene 6° de angulación mediolateral proximal; queda para E12.
+- (−) Hay un solo ángulo, 130°. Con un cuello de 123°, uno de 125° habría quedado más a ras; no hay 125° ni 135° en la caja.
+- (−) El bloqueo distal usa el perno de 5,0 y la broca de 4,2 del tibial. El del PFNA es de 4,9, con broca de 4,0.
+- (−) El mango se trata como radiotransparente junto con el brazo. No se confirmó de qué es el mango de inserción de cada generación.
+- (−) La punta del trocánter es el vértice lateral más alto, en el borde de la silueta: un clic justo ahí puede no tocar hueso, y basta con correrlo un píxel.
+
+### D-448 · 2026-11-26 · vigente · pedido del dueño · P-017 E12, amplía D-446 y D-447
+**Los clavos son curvos, y el clavo avanza por su curva. El tibial lleva la curva de Herzog y la distal; el femoral, su arco anterior de 1,5 m; el cefalomedular, sus 6° hacia fuera y su cuerpo de 17 mm. La guía, el canal fresado y el clavo van por un mismo trayecto, y los orificios, el arco, la línea de la hoja y la broca siguen la curva y no la recta del canal.**
+
+*Qué pasó.* Los tres clavos eran cilindros rectos, en Blender y en la escena. En la escena, el clavo era una barra por la recta del canal, de un solo calibre, y el arco se enroscaba en su eje. El tibial de verdad sale del hueso 10° inclinado hacia delante. El PFNA de verdad dobla 6° en la punta del trocánter, y por eso entra por ahí y no por la fosa piriforme.
+
+*Cómo es de verdad.* Fuentes:
+- AO Foundation, ficha del Expert Tibial Nail (Approved Solutions, 2014): la curva de Herzog de 10,5°, con radio fijo de 100 mm, que empieza a 65 mm del extremo, y una curva distal de 3°. Una página de AO la pone a 52 mm de la punta y otra a 57; se tomó 57, que es la de la versión nueva.
+- Arthrex y Stryker T2: 10° de Herzog, y 3° y 4° en la punta. Lo mismo, con otros números.
+- Clavos femorales anterógrados: radio de curvatura de 1,5 a 2 m en casi todos los diseños, cuando el fémur mide de 0,9 a 1,2 m (artículos de PMC sobre el desajuste entre el arco del clavo y el del fémur). El de 1,5 m apoya menos en la cortical anterior.
+- La técnica del PFNA de Synthes (rch.org.au) y la del PFN: el extremo proximal mide 17 mm y lleva 6° de angulación mediolateral, que es la que pide la entrada en la punta del trocánter. La hoja sale a 130° de la diáfisis.
+
+*La regla* (`src/lib/curvaDelClavo.ts`, nueva y sin three).
+- `formaDelClavo` saca la forma por el nombre:
+  - el tibial: Herzog de 10,5° desde los 65 mm, con radio de 100 mm, y 3° entre los 57 y los 47 mm de la punta, los dos hacia delante;
+  - el femoral: un arco de 1,5 m de punta a punta, hacia delante;
+  - el cefalomedular: 6° hacia fuera entre los 70 y los 100 mm, y el cuerpo de 17 mm hasta los 70, que se adelgaza al calibre de la etiqueta en 30 mm (`diametroDelClavoEn`);
+  - el clavo que no dice qué es sigue recto.
+- `trazarElClavo` integra la tangente a lo largo del clavo y lo deja en el marco de su **cuerda**: un extremo en la entrada y la punta en el fondo, sobre la recta del canal. Así lo que se mide con la recta —el largo, el fresado, la profundidad— sigue valiendo.
+- `enElTrazo` da el punto y la tangente a cualquier distancia. Más allá de los extremos sigue recto por su tangente. `sobreLaCuerda` es lo contrario.
+
+*La escena* (`enclavadoEnLaEscena.ts`).
+- **Un solo trayecto** (`enElTrayecto`). Antes de que entre el clavo, es el del clavo previsto en la bandeja (`nombreDelClavoPrevisto`, que la consola pasa al lienzo); con el clavo dentro, el del clavo puesto. La guía, el canal fresado y el clavo van todos por él.
+- **El clavo avanza como en el hueso**: lo de dentro va por el trayecto, como un clavo de titanio que la cortical va guiando, y no como uno rígido que entrara recto. Al asentar tiene exactamente su forma.
+- **El tubo del clavo** se arma por el trayecto cada 3 mm, con su calibre en cada punto y las tapas, que la fluoroscopia necesita.
+- **Cada orificio** va en su punto del trayecto y cruza el clavo perpendicular a él ahí, también en el tramo doblado.
+- **El arco** se enrosca por el eje del tramo proximal (`extremoDelClavo`), no por la recta del canal.
+- **La línea de la hoja** (`caderaEnLaEscena.ts`) sale del agujero del clavo curvo a 130° de su diáfisis. La apertura de la broca de 17 va recta por el tramo proximal, porque la broca es recta.
+- En el lienzo, la sonda de los orificios, el orificio bajo el rayo y la línea de la broca y del perno usan el trayecto.
+
+*Los modelos en Blender.*
+- `implantes.py` gana `linea_del_clavo`, con la misma forma y el mismo marco que la regla.
+- Se rehicieron el tibial 9 × 330, el femoral 11 × 380 (sin desvío mediolateral: entra por la fosa piriforme), el PFN 240 y el PFNA 240, estos dos con su cuerpo de 17 mm.
+- El **brazo de puntería del PFNA** se rehízo para el clavo curvo: su camisa de la hoja va a 130° de la diáfisis, y la verde, al D1 del clavo doblado.
+- Las copias servidas en `medios/modelos/` se reemplazaron. Las anteriores están guardadas aparte.
+
+*Qué se probó.*
+- Pruebas nuevas:
+  - `curvaDelClavo.test.ts`, con 11 pruebas: las formas, los extremos sobre la cuerda, la flecha del arco femoral, los dos doblados del tibial, los 6° del PFNA, lo que sigue recto fuera del clavo y el calibre;
+  - `clavoCurvoEnLaEscena.test.ts`, con 8 pruebas: dónde es delante, el trayecto con y sin previsto, la guía y el canal por la curva, la guía por la cánula del clavo puesto, el clavo a medio camino y asentado, los orificios perpendiculares y el arco a la curva de Herzog.
+- Se cambiaron dos pruebas que daban el clavo recto por supuesto:
+  - en `caderaEnLaEscena.test.ts`, el clavo alto pasa a 205 mm, porque con el clavo curvo la línea de la hoja cae unos 10 mm más abajo a igual profundidad; y hay una prueba nueva de la hoja a 130° de la diáfisis curva;
+  - en `sesionDeLoColocado.test.ts`, el arco se mira contra la tangente proximal, a entre 7° y 10° del canal.
+- La suite unitaria entera solo falla en las siete pruebas del entorno de siempre: `anfitrion`, `autoria`, los dos de `crearComentarioDelTaller`, los dos de `directorioDeRespaldos` y `respaldoEnWindows`.
+- En el navegador:
+  - **caso 2833** (tibia):
+    1. en la lateral, el tibial entra por delante de la meseta y dobla en Herzog dentro de la tibia;
+    2. la punta queda dentro y sobre el pilón;
+    3. P2 se brocó por el arco sobre el clavo curvo: «acierta», bicortical, 28 mm leídos en la broca y un perno de 32;
+    4. en la lateral, P2 sale lleno y P3 sigue como el círculo claro; en la AP, P1 y P2 cruzan el clavo;
+    5. la broca sobre P3 viene del lado del arco, a 90°.
+  - **caso 2834** (cadera):
+    1. en la AP, el PFNA se ve con su cuerpo de 17 mm y el doblez de 6°;
+    2. la hoja sale a 130° de la diáfisis y queda 9,1 mm bajo el eje del cuello, con la altura dada por buena y una TAD de 18,6 mm, ideal;
+    3. el perno D1 entra por la camisa verde y atraviesa el clavo.
+
+  La lámina se le mandó al dueño.
+- **Las puertas que el plan pide tras E12**, todas contra la base desechable del puerto 55436:
+  - `npm run typecheck` y `npm run lint`, sin errores (el lint deja los 15 avisos de `<img>` de siempre);
+  - la suite entera con cobertura y la integración exigida: 8041 pasan y 4 fallan, y ninguna de las cuatro es de esta etapa. Las dos de `directorioDeRespaldos` son las del entorno de siempre. La de `respaldoCifrado` («si pg_dump falla… no queda nada») solo falla con la suite entera: sola pasa, y es carga. La de `tableroDeRevision` («mide el tiempo en cola con decimales») falla porque el equipo está ahora en la hora de París y la prueba arma sus fechas con la hora local: con `TZ=America/Santiago` pasa entera;
+  - la cobertura: 86,9 % de sentencias, 79,6 % de ramas, 88 % de funciones y 88,4 % de líneas, sobre el umbral;
+  - `npm run build`, en verde.
+
+*Lo que se vio de paso y no es de esta etapa.*
+- **La banda fina que cruza el PFNA en la AP** es el trazo de la fractura pertrocantérea visto de canto, del trocánter mayor al menor. Ya salía en E11. No es un fallo.
+- **En la escena 3D, el tramo vertical del brazo de puntería no se ve**: se mete en el paño azul del quirófano, junto a la cadera. La fluoroscopia, que no dibuja la sala, sí lo enseña entero. Ya pasaba con el brazo de E11. Queda pendiente: alejar el brazo, o el paño.
+- **El destornillador del perno se presenta por el lado lateral** al pasar sobre un orificio del clavo ya brocado, cuando el perno entra por el medial. La broca sí viene del lado del arco. Está por revisar; viene de E10.
+- **Los orificios del tibial en el GLB** están a 16, 23 y 30 mm del extremo, y a 14, 26 y 38 de la punta. El simulador los usa a 15, 30 y 45 desde cada extremo (`bloqueoDelClavo`). No se cambió: el modelo es el dibujo, y la regla es la que se juzga.
+
+*Consecuencias.*
+- (+) Lo que el residente ve en la lateral de la tibia es lo que ve en el pabellón: el clavo que sale inclinado hacia delante y se endereza en la diáfisis.
+- (+) Todo lo que va por el clavo —la guía, el canal fresado, los orificios, el arco, la hoja— está de acuerdo, porque sale de un solo trayecto. Un cambio en la forma de un clavo cambia todo a la vez.
+- (+) El PFNA entra por la punta del trocánter con la angulación que lo justifica.
+- (−) Las sesiones guardadas antes de E12 se rehacen con el clavo curvo al recargar. Sus pernos se reponen por la línea nueva y aciertan. Pero la hoja del caso 2834 queda 9,1 mm bajo el eje del cuello, cuando al ponerla quedaba 4,5 mm bajo él: la altura se decidió con el clavo recto. Sigue dentro de lo bueno (TAD 18,6 mm), aunque no es la que se eligió.
+- (−) El femoral solo se probó con pruebas unitarias: no hay caso de diáfisis femoral en la base desechable.
+- (−) La curva distal de 3° del tibial apenas se distingue en la lateral. Es real, pero pequeña.
+- (−) El trayecto es el del clavo previsto. Si entra otro de forma distinta, la guía cambia de camino al entrar ese clavo, y el canal fresado sigue siendo el del previsto.
+
+### D-449 · 2026-11-26 · vigente · pedido del dueño · P-017 E13, amplía D-171 y P-003 E5
+**Las tres pinzas de reducción hacen cosas distintas. La Weber se clava a los dos lados del foco y, al cerrarla, aprieta a lo largo de la línea de sus puntas y sostiene. La de bola solo empuja hacia dentro del hueso. La Verbrugge sujeta la placa para que no se corra al perforar. Al soltar una pinza, la reducción se pierde si nada más la sostiene: una aguja de Kirschner que cruce el foco, otra pinza cerrada o la fijación. El dedo reductor se ve en el canal y en la fluoroscopia.**
+
+*Qué pasó.* Hasta E13, las tres pinzas hacían lo mismo: agarraban un trozo, lo dejaban mover con el menú o arrastrándolo y, al soltarlas, el trozo se quedaba donde estuviera. El `tipo` de cada pinza (`puntas`, `bola`, `garra`) estaba en el catálogo y nadie lo leía. La aguja de Kirschner se quedaba puesta y se juzgaba, pero no sostenía nada. El dedo reductor era un interruptor que ayudaba a la guía sin que nada se viera. Los modelos de la Weber y de la Verbrugge eran tijeras genéricas de mandíbulas rectas y cortas.
+
+*Cómo es de verdad.* Fuentes:
+- AO Surgery Reference, fractura oblicua del cúbito con tornillo de tracción y placa: la pinza con puntas va perpendicular al plano de fractura y se queda puesta mientras se pone el tornillo; se retira después.
+- Revisión de técnica (PMC11111237): la Weber es la que menos daña el periostio, puede resbalar, y una segunda pinza perpendicular a la primera asegura la reducción.
+- gSource, «Ball Spike»: la bola reparte la fuerza para no hundir una cortical fina, y la espiga evita que resbale. Empuja.
+- Patente US9642641B2 (Synthes): la pinza que sostiene la placa abraza el hueso por el lado contrario con una rama y aprieta la placa con la otra.
+- AO Surgery Reference, principios de las agujas K: la aguja no comprime. Se reduce antes de pasarla, y sostiene la reducción hasta la fijación definitiva.
+
+*La regla* (`src/lib/pinzasDeReduccion.ts`, nueva y sin three).
+- `cerrarLaWeber(residuo, haciaLaOtraPunta)` quita del desplazamiento del trozo su componente a lo largo de la línea de las puntas, **solo si el trozo se ha apartado** de la otra punta. La pinza aprieta y no separa: un trozo acabalgado no lo saca. Lo que queda fuera de su línea no lo toca, y lo dice: «póngala perpendicular al trazo o corrija el resto antes de cerrarla».
+- `empujarConLaBola(pedido, haciaDentro)` deja del movimiento pedido solo lo que empuja hacia dentro del hueso por donde apoya. No tira ni gira.
+- `alSoltarLaPinza` decide si la reducción se pierde: no se pierde si el foco está bloqueado por la fijación (`focoBloqueado`), si una aguja lo cruza o si queda otra pinza cerrada. La aguja «sostiene, no comprime», y se dice.
+- `corrimientoDeLaPlacaAlPerforar`: la placa sin sujetar y sin tornillos se corre `CORRIMIENTO_SIN_SUJETAR_MM` (2 mm) cuando la broca muerde su primer agujero. Con la Verbrugge, con un tornillo puesto o si ya se corrió una vez, no se corre.
+- `alambreCruzaElFoco`: la aguja cruza el foco si atraviesa dos trozos distintos.
+- `porQueNoSeMueve`: lo que dice la consola cuando la Weber cerrada o una aguja impiden mover un trozo.
+- `buscarLaApertura`: cuántos grados abrir una pinza para que sus puntas abarquen una distancia, por bisección sobre lo que se mide en el modelo.
+
+*Los modelos en Blender.*
+- `anillado.py` gana `muestras_distales` y `rama_b`: la rama B puede tener otra forma que la A, que es lo que pide la Verbrugge.
+- **La Weber** (`pinza_reduccion_puntas.py`, rehecha): mandíbulas curvas y lisas que abarcan el hueso y acaban en punta, pivote a 64 mm de las puntas, abre hasta 44° y lleva cremallera. Antes, la mandíbula salía facetada de una tabla por tramos: ahora sale de una función suave muestreada en 73 puntos.
+- **La Verbrugge** (`pinza_verbrugge.py`, rehecha): una rama en gancho de 19 mm de hondo que muerde con un diente, y la otra recta con una almohadilla roma para apretar la placa. Pivote a 74 mm, abre hasta 36°: las puntas quedan a 25,9 mm a 20° y a 38,6 mm a 30°.
+- Las dos llevan un nodo vacío en cada punta (`punta_a`, `punta_b`). La escena abre la pinza y la coloca mirando esos nodos, no con cuentas: si mañana cambia el dibujo, sigue valiendo.
+- Las copias servidas en `medios/modelos/` se reemplazaron. Las anteriores están guardadas aparte.
+- **La de bola no se rehízo.** Ya tenía la bola en la punta, y en la escena trabaja por esa punta, como empujador. El «ball spike» de las fuentes es de un solo vástago, no una pinza; queda por decidir con el dueño si se cambia el modelo.
+
+*La escena* (`pinzasEnLaEscena.ts`, nuevo, y el lienzo).
+- **La Weber**:
+  1. el primer clic clava una punta en un trozo; mientras está abierta, ese trozo se mueve con el menú o arrastrándolo, como antes;
+  2. el segundo clic, en el otro trozo, clava la otra punta y la cierra: el trozo del caso, o el que tenga su sitio reducido, se mueve lo que diga `cerrarLaWeber`;
+  3. la pinza se abre lo justo (`abrirHasta`) y se posa con una punta en cada clic y el mango hacia fuera (`posarEntrePuntas`);
+  4. cerrada, ni el menú ni el arrastre mueven el trozo, y la consola dice por qué.
+- **La de bola**: apoyada en un trozo, el menú y el arrastre solo trasladan, y solo lo que empuja hacia dentro; el giro se niega.
+- **La Verbrugge**: un clic en la placa la cierra con el gancho por la cortical de enfrente y la almohadilla sobre la placa (`sujetarLaPlacaBajoElCursor`). Sin placa bajo el cursor, agarra el trozo como cualquier pinza.
+- **Al perforar** por un agujero de una placa fijada que nada sujeta, la placa se corre por `ajustarPlaca`, se anota (`seCorrioAlPerforar`, que se guarda con la sesión), y la broca entra por el agujero ya corrido.
+- **La aguja de Kirschner** que atraviesa dos trozos lo dice al quedar puesta («Cruza el foco: sostiene la reducción mientras esté puesta, sin comprimir») y fija esos trozos: no se mueven hasta quitarla.
+- **Al soltar una pinza**, cada trozo que movió vuelve a donde estaba al ponerla si nada más lo sostiene. Se dice como gesto de atención.
+- **El dedo reductor**: su modelo va en el canal, con la punta 15 mm pasado el foco y la varilla hacia la entrada (`colocarElDedo`), y se quita con él o con todo el enclavado. La fluoroscopia lo ve, porque es metal en la escena.
+- La sesión guarda de cada pinza su tipo, su apoyo, si está cerrada y sobre qué, su apertura, si sujeta la placa y dónde estaban los trozos al ponerla. Al recargar, vuelve abierta como estaba.
+- La consola da la ayuda de cada pinza por separado, y una línea común: soltarla sin fijar pierde la reducción.
+- **El arco de inserción** no se tocó: quedó resuelto en E9 y E10, y en E12 se brocó P2 por él sobre el clavo curvo, con «acierta».
+
+*Lo que el recorrido encontró y se arregló en el acto.*
+- **El segundo clic de la Weber abría su menú en vez de cerrarla.** La pinza abierta está junto al foco, justo donde se apunta, y su menú ganaba al hueso. Ahora, con la Weber en la mano y una punta clavada, el clic en el otro trozo es para cerrarla.
+- **El clic de la Verbrugge sobre la placa abría el menú de la placa** («Retirar la placa»): el menú de lo puesto se decide antes que el modo. Con la Verbrugge en la mano, la placa ya no abre su menú.
+- **El dedo reductor se ponía sin entrada** y decía «puesto en el canal» sobre un hueso cerrado. Ahora pide antes la entrada con el punzón.
+- **Al recargar, el dedo no volvía a dibujarse**: la sesión guardaba `dedoPuesto` y no el modelo. Ahora guarda su dirección y sus ajustes (`dedoModelo`) y lo vuelve a poner en el canal. Una sesión de antes de E13 no los trae: el dedo sigue ayudando a la guía, pero no se ve.
+
+*Qué se probó.*
+- Pruebas nuevas:
+  - `pinzasDeReduccion.test.ts`, con 16 pruebas de la regla: la Weber cierra su línea y no separa, la bola solo empuja, qué sostiene al soltar, el corrimiento de la placa, la aguja que cruza el foco y la apertura;
+  - `pinzasEnLaEscena.test.ts`, con 5 pruebas sobre una Weber armada con los mismos nodos que escribe Blender: las puntas por su nombre, la apertura justa, la abierta del todo, la que vuelve con sus grados y la pinza posada entre dos puntos con el mango hacia fuera;
+  - `dedoEnElCanal.test.ts`, con 2 pruebas: dónde va el dedo, y que se quita con él y con todo el enclavado;
+  - en `sesionDeLoColocado.test.ts`, el dedo que vuelve con su modelo, y la sesión de antes de E13 que no lo trae.
+- En `camisaYMotor.test.ts` cambió lo que se fija del código: la trayectoria es `let` porque se rehace si la placa se corre, y las dos van por la camisa.
+- En el navegador, **caso 2833**, en práctica:
+  1. con el trozo distal a 2,7 mm de desplazamiento y 3,6 mm de diástasis, la Weber cerró 3,9 mm en su línea y dejó 1,6 y 1,6 mm; dijo que quedaban 2,3 mm fuera de su línea;
+  2. cerrada, las flechas del menú no movieron el trozo, y la consola dijo por qué;
+  3. retirada sin nada más, el trozo volvió a 2,7 y 3,6 mm, y se dijo;
+  4. puesta perpendicular al trazo, cerró 4,3 mm y dejó 1 mm y 0,6 mm;
+  5. una aguja de 1,6 mm inclinada 35° a lo largo del hueso entró por el proximal y salió por el distal: «cruza el foco»;
+  6. retirada la Weber, la aguja sostuvo la reducción: siguió en 1 mm y 0,6 mm;
+  7. la bola apoyada no angula ni rota el trozo: lo dice;
+  8. la bola hacia fuera no mueve nada; hacia dentro, cinco pasos de 1 mm dejaron 4,9 mm;
+  9. la Verbrugge se cerró sobre la placa LCP recta de 8 agujeros, con el gancho por detrás del hueso;
+  10. con ella, perforar el agujero 3 no movió ningún agujero en pantalla;
+  11. retirada, perforar el agujero 6 corrió la placa y se dijo («se corrió 2,0 mm a lo largo del hueso»);
+  12. el dedo, en la fluoroscopia AP, baja por el canal de la tibia con la punta junto al foco, y vuelve a verse al recargar la página.
+
+  La lámina se le mandó al dueño.
+- La suite unitaria entera: 7.657 pasan, 1 omitida y 6 fallan. Las 6 son del entorno de esta máquina y ya fallaban antes de E13: el comentario del taller ×2 y el pie de página (`crearComentarioDelTaller`, `autoria`) piden el SMTP y la URL del servidor vacíos; el directorio de respaldos ×2 (`directorioDeRespaldos`) corre con una cuenta que puede leer todo; y `respaldoEnWindows`, por la zona horaria. La que falló de verdad, `camisaYMotor`, miraba la línea de la trayectoria que E13 cambió, y se actualizó.
+
+*Lo que se vio de paso y queda por decidir.*
+- **El corrimiento de la placa no es un deslizamiento puro de 2 mm.** Pasa por `ajustarPlaca`, como mover la placa con el menú, y la placa se vuelve a asentar donde cae: en el caso 2833 el ajuste pasó de 0 a 2 mm a lo largo, pero los agujeros se movieron entre 1,2 y 1,7 mm en pantalla y la placa giró cerca de 2°, hasta quedar a 1,4° del eje. Se dejó así porque la placa siempre se asienta como el hueso manda y la sesión la repone por su ajuste. Si se quiere un deslizamiento limpio, hay que mover la placa sin reasentarla.
+- **Los 2 mm son un supuesto**: el orden de magnitud de un agujero oval, no una medida. Queda por validar con el equipo.
+- **La pinza de bola sigue siendo una pinza** con la bola en la punta (ver arriba).
+- La lectura de la bola dice el paso pedido («Trasladar · coronal · +1,0 mm») y no lo que de verdad empujó; las medidas sí dicen lo empujado.
+- Los ayudantes de prueba del navegador apuntaban la entrada del clavo al trozo distal y tomaban la placa por su línea de «En uso»: eran fallos de los ayudantes, no del simulador.
+
+*Consecuencias.*
+- (+) Lo que el residente aprende con cada pinza es lo que pasa en el pabellón: la Weber perpendicular al trazo cierra más que la oblicua, la bola no tira, la placa sin sujetar se corre, y soltar la pinza antes de fijar cuesta la reducción.
+- (+) La aguja de Kirschner tiene por fin su papel: sostener mientras se fija.
+- (+) La colocación de las pinzas sale del dibujo de Blender (los nodos de las puntas), no de números escritos en el código.
+- (−) **Cambia lo que pasaba al soltar una pinza**: el trozo que se movió con ella y que nada sostiene vuelve a donde estaba. Quien reducía con la pinza y la soltaba antes de fijar, ahora pierde la reducción. Es lo que se quería, pero es un cambio de comportamiento para los casos ya armados.
+- (−) Las sesiones guardadas antes de E13 traen las pinzas sin tipo ni agarre: vuelven como pinzas que agarran, y al soltarlas no se pierde nada, porque no se sabe dónde estaba el trozo.
+- (−) El corrimiento de la placa se notó en el navegador más chico y torcido de lo que dice el texto (ver arriba).
+
+### D-450 · 2026-11-26 · vigente · pedido del dueño · P-017 E14, amplía P-005 E1
+**La plantilla de aluminio copia el hueso donde se aprieta, y guía el doblado de la placa. Un clic sobre el hueso la moldea, tramo a tramo y desde el medio, como se aprieta con el pulgar. Con una placa en la mesa de modelado, la plantilla se pone a su lado y la consola dice, puente a puente, lo que le falta a la placa para calzar con ella. Picada sobre la plantilla, la placa va donde estaba ella.**
+
+*Qué pasó.* Hasta E14 la plantilla no hacía nada. La consola decía «todavía no copia el contorno del hueso», y la placa se doblaba a ojo. El modelo era una tira de pie, ya moldeada en una S para que se leyera como maleable. El simulador no podía apoyarla en el hueso como una placa ni doblarla con el contorno de la mesa, porque partía de una forma que no era la suya.
+
+*Cómo es de verdad.* Fuentes:
+- AO Surgery Reference, técnica básica de CMF, «Plate bending». El doblado se hace mejor con una plantilla, que es la referencia durante todo el doblado y además dice cuántos orificios hacen falta. Se empieza por un extremo de la placa, no por el centro, comparando con la plantilla a cada paso, y al terminar se vuelve a comparar. En las placas con bloqueo, los insertos de doblado protegen los orificios: sin ellos, el orificio se deforma y el tornillo bloqueado no asienta.
+- AO Surgery Reference, abordaje anteromedial de la diáfisis tibial: la forma sencilla de esa cara hace fácil moldear las placas convencionales, y más las premoldeadas.
+- Landanger, ficha M03520: una plantilla de doblado para placas pequeñas, de 7 orificios. Es una ficha de producto y no dice cómo se usa.
+- La plantilla de verdad es aluminio blando (1100-O), sin resorte: se queda con la forma que le dan los dedos.
+
+*El modelo en Blender* (`plantilla_aluminio.py`, rehecho). Recto y en el marco de una placa (`implantes.py`):
+- 12 orificios a 13 mm, el paso de la LCP de 3,5, en una tira de 11 × 1,6 mm con los extremos redondos;
+- los orificios en `agujeros`, como los de una placa;
+- orificios de 4,2 mm y no de 4,0: con 4,0 el borde del orificio caía sobre un anillo de la lámina, y la resta dejaba una grieta oscura de lado a lado;
+- sale del guion de doblado (`doblado_y_clavo.py`), que se queda con las grifas y el alicate.
+
+La copia servida en `medios/modelos/` se reemplazó, y la anterior está guardada aparte.
+
+*La regla* (`src/lib/plantillaDeAluminio.ts`, nueva y sin three).
+- **`tramosDeLaPlantilla`.** Se parte de las holguras que deja la plantilla recta apoyada como una placa (el asiento de P-009). Cada tramo entre dos puentes es rígido, porque el aluminio se dobla por los puentes, donde no hay orificio. Se aprieta desde el medio hacia los extremos:
+  1. El tramo más cercano al centro que tiene hueso se aprieta suelto en su centro. Se queda como estaba la recta mientras el hueso lo deje apoyar ahí; si no, se mece hasta apoyar (`pendientesQueApoyan`: la envolvente de arriba del hueso mirada en el punto donde se aprieta).
+  2. Cada tramo siguiente gira en el puente que lo une al anterior, a la altura a la que este llegó, hasta tocar el hueso. Baja si el hueso se aparta y sube si se le mete debajo. El tope es de 30° por puente, y no se miran los 4 mm junto al puente.
+  3. A lo ancho, cada tramo se mece como el primero: solo se tuerce lo que el hueso le obliga.
+  4. Sobre un hueco cruza en recta, desde el último puente que tocó hasta el tramo que vuelve a tocar.
+- **`copiarElHueso`** pone en cada puente la flexión y la torsión que cambian de un tramo al siguiente. Son el mismo contorno con que la mesa dobla las placas (`contornoDeLaPlaca.ts`): la plantilla se dibuja doblada con ese código y se compara con la placa en las mismas unidades.
+- **`compararConLaPlantilla`** cuenta cada doblez de la placa en el puente de la plantilla más cercano. Dice solo lo que pasa de `TOLERANCIA_DEL_CALCE_GRADOS` (1°), y solo en los puentes que caen sobre la placa, porque la plantilla puede ser más larga que ella.
+- **`textoDeLaDiferencia`**: «Faltan 2° de flexión (+2°) y faltan 3° de torsión (+3°) en el centro». El número con signo es el del botón de la mesa que lo dobla. Lo que la placa dobló de más hacia el mismo lado, sobra.
+
+*Lo que se intentó antes en E14 y no sirvió*, en la tibia del caso 2833.
+- **Primero, el plano de mínimos cuadrados de las celdas de cada tramo**, con el doblez como la diferencia entre dos tramos. Funcionaba sobre las caras de prueba y falló dos veces en el hueso de verdad:
+  - donde el hueso se aparta, el último tramo se inclinaba −16° desde una altura que no era la del puente, y unido a los demás se clavaba: la plantilla quedaba 1,3 mm en el aire en todo lo demás, tocando el 3 % de su cara;
+  - sobre la cresta anterior, el plano se ladeaba hacia donde caía el hueso (de 42° a −15° de un extremo al otro), y la plantilla salía torcida 102° en total.
+- **Después, cada tramo apretado suelto**, sin unirlo al de al lado. Arregló la torsión, pero el último tramo seguía clavándose (5 %).
+- **La cadena** de arriba es lo que quedó.
+
+*La escena* (`plantillaEnLaEscena.ts`, nuevo, y el lienzo y la consola).
+- La plantilla se apoya con `colocarPlaca`, en unos implantes propios: no es del paciente. Se copia el hueso, se vuelve a apoyar doblada, y se repite (dos pasadas). La fluoroscopia no la ve, y el clic la atraviesa hasta el hueso, donde se vuelve a moldear.
+- Con una placa en la mesa de modelado, una copia de la plantilla se pone a su lado dentro del grupo de la mesa (`ponerJuntoALaPlaca`): se mueve y se gira con ella, y la `s` de una es la de la otra.
+- La consola, con el alicate o la grifa, lista «Contra la plantilla, de un extremo al otro:» puente a puente, con los orificios entre los que cae cada uno. Cuando no falta nada dice: «La placa calza con la plantilla. Llévela al hueso y píquela sobre la plantilla: va donde está ella.»
+- Con la plantilla en la mano, el modo Modelar tiene su propia ayuda. Antes decía la del alicate, que empieza por llevar una placa a la mesa.
+- «Quitar la plantilla» en la consola. Al picar una placa sobre la plantilla, la placa toma su punto, su normal y su eje (`dondeEstuvoLaPlantilla`), y la plantilla se retira.
+- La sonda lee la plantilla (lo que copió y lo que midió, recta y doblada) y la mesa (`mirarLaMesa`, `sitioDeLaMesa`).
+
+*Lo que el recorrido encontró y se arregló en el acto.*
+- «a 0 mm del centro (hacia un extremo)»: el puente del medio cae a 0,07 mm del centro de la caja. Ahora dice «en el centro».
+- «Faltan 1°» ahora es «Falta 1°».
+
+*Qué se probó.*
+- Pruebas nuevas:
+  - `plantillaDeAluminio.test.ts`, con 21 pruebas: cara plana inclinada, quiebre de 10°, torsión de 8°, una cara que se curva y se tuerce (doblada, queda a menos de medio milímetro de ella), el hueco, la fila y la columna solas, una cresta que serpentea bajo el centro (no se tuerce), la cresta apartada a un lado (se vuelca hasta apoyar), la segunda pasada, la comparación y los textos. Las crestas se miden con lo más alto de cada celda, como la escena.
+  - `plantillaEnLaEscena.test.ts`, con 7 pruebas sobre un hueso de cartón quebrado 10°: copia el quiebre y toca casi entera; no la ve la fluoroscopia; la placa picada sobre ella va donde ella; se pone al lado de la placa de la mesa; dice «Faltan 10° de flexión (+10°) en el centro»; y la placa doblada como ella asienta sin huelgo, la recta no.
+- En el navegador, **caso 2833**, tibia derecha, en práctica:
+  1. Seis vistas alrededor del hueso. En las caras anchas, moldeada, la plantilla pasó del 3 % al 88 % de contacto (de 2,06 a 0,30 mm de media) mirando desde 300°, y del 13 % al 77 % (de 4,09 a 0,35 mm) desde 180°. Mirando de canto a la cresta anterior, del 32 % al 50 %: una tira plana de 11 mm no asienta sobre una arista, y la regla no lo esconde.
+  2. La LCP recta de 3,5 en la mesa, con la plantilla a su lado, y la lista de lo que faltaba en cada puente.
+  3. Doblada con el alicate y la grifa lo que pedía la lista, la consola dijo que calzaba (4 dobleces, 7° de flexión y 6° de torsión).
+  4. Llevada al hueso y picada sobre la plantilla, asentó donde estuvo ella: 93 % de su cara, a 0,3 mm.
+  5. Sobre otra plantilla, moldeada dos veces en el mismo punto, una LCP recta tocó el 24 % a 0,9 mm, y otra doblada según la consola tocó el 98 % a 0,2 mm.
+
+  La lámina se le mandó al dueño.
+- La suite unitaria entera: pasan 7677. Fallan 7, todas por el entorno y ninguna de E14:
+  - las dos del comentario del taller y la del pie de página, que vencen bajo carga;
+  - las dos del directorio de respaldos, porque Windows no niega el permiso con `chmod`;
+  - la del respaldo en Windows, por la hora de la máquina;
+  - la del dominio de las instituciones, que toma la dirección del `.env`. Sin ella, pasa.
+
+*Lo que se vio de paso y queda por decidir.*
+- **No copia la curva en el plano de la placa**, hacia un lado (la que AO dobla con las ranuras del alicate): el contorno de la mesa no la tiene. En la diáfisis de la tibia casi no hace falta; en la clavícula o la pelvis sí.
+- **No se guarda con la sesión**, como la mesa de modelado: es un paso de preparación que se rehace con un clic.
+- **Las placas premoldeadas no se comparan bien**: su contorno de la mesa parte de cero aunque el modelo ya traiga su curva.
+- **Torcer con la grifa siempre avisa de un orificio**: con 13 mm de alcance, la torsión toca siempre el orificio de al lado.
+- **Con la grifa en la mano salen también los botones de flexión** (los de doblar, antes que los de torcer). Queda por ver si es lo que se quería en P-005 E1.
+- **La mesa se pone a 280 mm de la cámara como poco.** Con la cámara a 260 mm del hueso, quedó detrás de la pierna, y hubo que alejarse para verla.
+- **Sobre la cresta, la plantilla toca poco** y la consola no lo explica. Un aviso del tipo «toca poco: búsquele la cara plana» ayudaría.
+
+*Consecuencias.*
+- (+) La plantilla hace lo que hace en el pabellón: se aprieta en el hueso, se queda con su forma y dice cómo doblar la placa. La placa doblada así asienta sin huelgo, y la recta no.
+- (+) La regla y la mesa hablan el mismo contorno, así que lo que dice la consola es exactamente lo que hay que pulsar.
+- (−) La copia es una aproximación de tramos rígidos que se doblan solo por los puentes. Donde el hueso se curva dentro de un tramo, el extremo de la plantilla queda en el aire, como quedaría una plantilla doblada solo entre orificios.
+- (−) El orden de los dobleces lo pone quien dobla: la consola lista de un extremo al otro, como pide AO, pero no obliga a seguirlo.
+
+### D-451 · 2026-11-26 · vigente, con el sangrado apagado desde D-453 · pedido del dueño · P-017 E15, amplía D-434 y D-440
+**La piel cortada sangra, y cada punto se detiene con lo suyo: el del borde con la pinza sin dientes y el electrobisturí sobre ella, el vaso de la grasa con el mosquito, la perforante con el Kelly. La aguja de la sutura va montada en el portaagujas, y sin él no se cose. Los nudos quedan con los cabos largos hasta que la tijera de hilos o la de Mayo los corta; la Metzenbaum no corta hilo, y el Kelly sostiene los cabos de reparo. Tres modelos nuevos de Blender: el Kelly, el mosquito y la tijera de hilos.**
+
+*Qué pasó.* Hasta E15 las partes blandas no tenían nada que atender:
+- la incisión no sangraba, así que el electrobisturí en coagulación no tenía qué coagular;
+- el Kelly y el mosquito no estaban en el catálogo;
+- el portaagujas estaba, pero no hacía nada: se cosía con el hilo en la mano;
+- cada nudo se dibujaba con los cabos ya cortados a 4 mm (D-434), y ninguna tijera los cortaba;
+- la pinza sin dientes hacía lo mismo que la de dientes.
+
+*Cómo es de verdad.* Fuentes:
+- **Electrocirugía y hemostasia** (las técnicas de pabellón de siempre, como las cuentan los manuales de electrocirugía de Covidien/Valleylab y los textos de técnica quirúrgica básica):
+  - el sangrado del borde de la piel se coagula tomándolo con una pinza fina sin dientes y tocando la pinza con el electrobisturí, breve. De frente sobre la dermis la quema desde abajo, y el borde cicatriza peor;
+  - el vaso de la grasa coagulado de frente se carboniza por fuera y sigue sangrando: se pinza y se coagula la pinza;
+  - la corriente de corte casi no coagula.
+- **Kelly y mosquito**: las fichas del catálogo de MSF y las de Miltex. El mosquito de Halsted mide 125 mm y tiene la mandíbula corta y fina, estriada en todo su largo, para vasos finos. El Kelly mide 140 mm y tiene la mandíbula más larga, estriada en su mitad de la punta, para vasos más gruesos y para sostener un hilo de reparo.
+- **Portaagujas**: el manual de cierre de heridas de Ethicon y la guía de agujas de AORN. La aguja curva se toma a un tercio de su largo desde el engaste, o sea a dos tercios de la punta. Tomada por el engaste se dobla o se suelta; por la punta se despunta.
+- **Cabos**: el nailon de piel se corta a unos 5 mm, para poder tomarlo al sacar los puntos; el Vicryl de los planos hondos, a 3 mm; el intradérmico absorbible, a ras.
+- **Metzenbaum**: las fichas de los fabricantes dicen que no se recomienda para cortar suturas, porque el hilo le mella el filo.
+
+*Los modelos en Blender.*
+- `hemostaticas.py` arma las dos pinzas: ramas que se cruzan en una articulación de caja, mandíbulas curvas con estrías alternadas que encajan al cerrar, trinquete y argollas. La curva va en el plano en que se abren, como la de una tijera curva, así que las dos mandíbulas comparten la línea de dentro.
+- `pinza_mosquito.py`, de 125 mm: la articulación a 28 mm de la punta, la mandíbula estriada entera y la punta de 0,9 mm.
+- `pinza_kelly.py`, de 140 mm: la articulación a 38 mm de la punta, la mandíbula estriada en sus 17 mm de la punta y la punta de 1,6 mm.
+- `tijera_hilos.py`, de 145 mm: hojas rectas y cortas, una aguda y la otra roma. La aguda entra bajo el hilo y la roma se apoya sin pinchar la piel.
+
+Los tres glb son nuevos en `medios/modelos/` y no reemplazan ninguno. Se cargaron en la base desechable (instrumental 1269 a 1271).
+
+*Las reglas*, sin three.
+- **`src/lib/sangrado.ts`** (nuevo).
+  - `puntosDeLaIncision`: un punto cada 14 mm de incisión de la piel, al menos dos, repartidos a lo largo y alternando labios. Unos dos de cada cinco son del borde y el resto vasos de la grasa. Desde 60 mm, el más cercano al medio es una perforante. Cortada con el electrobisturí en corte, sangra la mitad. Los sitios salen de una cuenta fija con el número de la incisión, no del azar: la misma incisión sangra igual al repetir el paso.
+  - `actuarSobreElPunto` dice qué hace cada cosa con cada punto:
+    - **pinza sin dientes**: toma el del borde;
+    - **electrobisturí en coagulación**: sobre la pinza puesta, coagula sin tocar el borde; de frente sobre el borde, coagula pero deja la dermis quemada; de frente sobre un vaso, no lo detiene;
+    - **mosquito**: cierra el vaso fino; en la perforante se suelta;
+    - **Kelly**: cierra la perforante; en un vaso fino también lo cierra, pero toma de más y lo dice;
+    - **pinza de dientes**: desgarra el vaso;
+    - **corte**: casi no coagula.
+  - `textoAlSangrar` lo dice al cortar: «La incisión sangra en 5 puntos: 1 del borde, 3 vasos de la grasa y una perforante…», con qué se para cada uno.
+  - `avisoAlCerrarSobreElSangrado` avisa de que queda un hematoma al cerrar sobre lo que todavía sangra. Avisa una vez por tanda de puntos, y no bloquea.
+- **`src/lib/portaagujas.ts`** (nuevo).
+  - `TOMA_DESDE_EL_ENGASTE` vale 1/3, y `anguloDeLaToma` da el punto del arco donde se toma la aguja.
+  - `avisoSinPortaagujas` y `textoDeLaAgujaMontada` son los textos.
+  - Coser sin portaagujas en la mesa se bloquea, a mano o de un clic, como el tornillo sin su destornillador (D-440). Los corchetes no llevan aguja y no lo piden. El portaagujas y la tijera de hilos viajan con la sutura como compañeros (`COMPANEROS_DE_LA_SUTURA`, en `fijacion.ts`), y al editor la consola le ofrece el del catálogo.
+- **`src/lib/cabosDeLaSutura.ts`** (nuevo).
+  - `nudosDeLaSutura` saca los nudos con las mismas reglas que el dibujo: uno por punto simple, y dos (uno en cada punta) en la línea corrida, la intradérmica y lo cosido a mano.
+  - Cada nudo está `largo` (25 mm), `cortado` (al largo de su hilo) o en `reparo`.
+  - `cortarLosCabos`: la tijera de hilos y la de Mayo los cortan; la Metzenbaum no, y se dice que se mella. Un cabo en reparo no se corta hasta quitar la pinza.
+  - `alternarElReparo`: un clic del Kelly o del mosquito pone el reparo, y otro lo quita.
+  - `avisoDeLosCabos`: «Quedan 2 nudos con los cabos largos…».
+- **`comportamientoDelInstrumento.ts`** gana tres rasgos, `hemostatica`, `cortaHilo` y `montaLaAguja`, para los slugs nuevos y para los nombres que los dicen.
+- **`exposicion.ts`**: `avisoDeLaPinzaEnLaPiel`. La sin dientes resbala en la piel, y para sostenerla hay que apretar tanto que aplasta el borde.
+
+*La escena* (`partesBlandasEnLaEscena.ts`, nuevo, y el lienzo, la consola y la sonda).
+- Cada punto es una gota en el borde de su labio y una mancha difuminada en la piel de fuera.
+  - La gota se pone en el borde del labio como está ahora (`labioEnLaPosicion`), así que sigue al separador y a la sutura.
+  - La mancha se apoya en la cara de la piel que da el rayo, alargada a lo largo de la herida.
+  - Coagulado, el punto queda chico y pardo; el del borde quemado deja la mancha negra.
+- La pinza puesta en un punto (el mosquito, el Kelly o la sin dientes) queda en la escena con la punta en la gota, y sigue al labio. Coagulada, se retira.
+- El portaagujas se monta en la aguja de la sutura de la mano: sus mandíbulas, a un tercio del engaste (0,17 mm en el navegador). La fluoroscopia no lo ve.
+- Los cabos son tubos aparte, con nombre (`cabo`), largos o cortados. La pinza de reparo cuelga de la punta del cabo.
+- La consola:
+  - pone el mosquito y el Kelly en «Pinzar», y la tijera de hilos y el portaagujas en «Coser»;
+  - dice si falta el portaagujas;
+  - con la tijera en la mano, dice los cabos por cortar.
+- La sonda lee `sangrado()`, `nudos()` y `portaagujas()`.
+
+*Decisiones de esta etapa.*
+- **Sangra solo un corte de la piel hecho en el momento.** Rehacerlo, deshacerlo o cargarlo desde la sesión no lo hace sangrar otra vez. La regla pedía sangrado al cortar el celular subcutáneo, y aquí la malla de la piel lleva la dermis y la grasa, así que su corte es ese corte.
+- **El sangrado no se guarda con la sesión.** Al volver a cargar la página, la herida está, pero sin los puntos que sangraban. Es la preparación del campo, como la mesa de modelado (D-450).
+- **El reparo tampoco se guarda.** Un cabo en reparo vuelve como `largo`, porque la pinza que lo sostenía no se guarda.
+- **Antes de E15 los cabos se veían ya cortados.** Ahora una puntada nueva nace con `cabos: 'largo'`, y lo guardado antes de E15, sin ese campo, se lee como cortado. Así no cambia una sesión vieja.
+
+*Lo que el recorrido encontró y se arregló en el acto.*
+- La gota caía casi en el medio de la herida. La apertura del labio se estimaba con la retracción en huso, y en la pierna se quedaba 2,5 mm corta frente al borde real. Ahora se lee del labio como está, y la estimación queda de reserva.
+- La mancha se veía como medio disco rojo levantado. Ahora se apoya en la cara que da el rayo, con la normal de esa cara, y se adelanta en la profundidad (`polygonOffset`).
+- La mancha era un disco de borde neto, como una pegatina. Ahora lleva un borde que se pierde, con un mapa de opacidad que se calcula sin lienzo del navegador.
+
+*Qué se probó.*
+- Pruebas nuevas:
+  - `partesBlandas.test.ts`, con 28 pruebas de las reglas: los puntos por largo, cada instrumento sobre cada punto, los textos, los nudos de cada forma de coser, las tijeras y el reparo, el portaagujas.
+  - `partesBlandasEnLaEscena.test.ts`, con 13 pruebas sobre una piel plana cortada 80 mm:
+    - la gota en el labio que le toca;
+    - no vuelve a sangrar;
+    - se esconde sin la herida;
+    - se elige en la pantalla;
+    - el rayo no la ve;
+    - el mosquito puesto y coagulado;
+    - la pinza que sigue al borde de verdad del labio cuando la herida abre más;
+    - la quemadura del borde;
+    - la sin dientes;
+    - el punto que no se detuvo;
+    - quitar;
+    - la aguja montada a un tercio del engaste, y nada sin aguja.
+- Pruebas cambiadas:
+  - `cierreDeUnClic.test.ts` y `suturaEnLaEscena.test.ts` cuentan las líneas sin los cabos, y los cabos aparte (4 por línea cosida a mano);
+  - la expresión que busca la puntada en el lienzo admite `cabos: 'largo'`;
+  - `comportamientoDelInstrumento.test.ts` prueba los tres rasgos nuevos.
+- En el navegador, **caso 2833** (la pierna con la tibia rota a la mitad), paso 1, en práctica:
+  1. Cortada la piel, 5 puntos: uno del borde, tres vasos y una perforante, cada uno en su labio.
+  2. Electrobisturí en corte y en coagulación de frente sobre un vaso: no lo para.
+  3. La sin dientes toma el del borde, y la coagulación sobre ella lo para sin tocar el borde.
+  4. El mosquito para un vaso y se suelta en la perforante. El Kelly para la perforante y, en un vaso, avisa de que toma de más.
+  5. La coagulación sobre cada pinza.
+  6. El portaagujas montado (0,17 mm), con su texto en la consola.
+  7. Cerrar con un punto sin parar avisa del hematoma.
+  8. Dos nudos con los cabos largos, y su aviso.
+  9. La Metzenbaum se mella. El Kelly de reparo queda en la punta del cabo (0 mm). La tijera sobre el reparo pide quitar la pinza. Quitado el reparo, la tijera de hilos y la de Mayo cortan a 5 mm.
+  10. La de dientes desgarra el vaso, y el par de sin dientes en la piel da su aviso.
+
+  La lámina se le mandó al dueño.
+- `npm run typecheck` y el lint de lo tocado, limpios.
+
+*Lo que se vio de paso y queda por decidir.*
+- **El bloqueo sin portaagujas no se pudo ver en el navegador**: las cinco bandejas de la base desechable son completas, y traen el portaagujas. Lo cubren el código y las pruebas de la regla.
+- **Una bandeja acotada sin ninguna sutura se queda sin cierre de un clic**: el portaagujas viaja con la sutura, y si no hay sutura no viene. Hay que decidir si el cierre de un clic trae su propio portaagujas.
+- **Al recargar la página la herida deja de sangrar**, y también tras un cambio en caliente del código durante el desarrollo: el sangrado no se guarda.
+- **El ayudante no corta**: los cabos los corta quien tiene la tijera en la mano, que en el pabellón suele ser el ayudante.
+- **No se liga**: un punto pinzado se coagula sobre la pinza. La ligadura con hilo, para un vaso que no se coagula, queda fuera.
+
+*Consecuencias.*
+- (+) Cada instrumento de la etapa hace algo que ningún otro hace: la sin dientes, el borde sin quemarlo; el mosquito, el vaso fino; el Kelly, la perforante y el reparo; el portaagujas, coser; la tijera de hilos y la de Mayo, los cabos.
+- (+) Abrir la piel enseña lo que se aprende en el pabellón: no se sigue hasta parar lo que sangra, y cada punto con lo suyo.
+- (−) El sangrado es de la escena y no de la anatomía: los puntos se reparten a lo largo del corte, no salen de los vasos de verdad del atlas.
+- (−) Una sesión recargada pierde el sangrado y los reparos.
+
+### D-452 · 2026-11-26 · vigente · pedido del dueño · P-017 E16, amplía D-434 y D-451
+**La piel se cierra con la corchetera, que dispara un corchete por clic, mide el paso entre ellos y cuenta los que le quedan. El extractor los saca uno a uno y dice el hueco que deja. El drenaje de Redon se pone en dos clics —la punta en el lecho, la salida por una contraabertura—, antes de cerrar la fascia, y ni una puntada a mano ni el cierre de un clic lo pescan sin que se diga. Tres modelos nuevos de Blender: la corchetera, el extractor y el drenaje.**
+
+*Qué pasó.* Hasta E16 la piel se cerraba con corchetes solo desde el cierre de un clic, sin instrumento:
+- la corchetera no estaba en el catálogo, y los corchetes salían de la nada;
+- un corchete puesto no se podía quitar sino deshaciendo la sutura entera;
+- no había drenaje: el lecho de una osteosíntesis se cerraba sin él.
+
+*Cómo es de verdad.* Fuentes:
+- **Corchetes de piel**:
+  - el manual MSD de reparar una laceración con grapas: el ayudante evierte los bordes con dos pinzas de dientes; un corchete cada 0,5 a 1 cm; los errores más comunes son no evertir —el corchete mete el borde hacia dentro y la cicatriz queda hundida— y dejar los bordes montados;
+  - el protocolo de la ambulancia de Queensland y AMBOSS: la corchetera perpendicular a la herida y centrada, con la flecha de la nariz sobre la línea del corte;
+  - el tamaño: la Appose ULC 35W y la MultiFire 35W de Medtronic y la de DeRoyal, 35 corchetes anchos de unos 6,5 mm cerrados por 4,1 a 4,7 de alto. La foto de producto: cuerpo blanco en cuña, gatillo gris, ventana con las marcas 5, 15 y 35.
+- **Extractor**: la ficha del reutilizable de MSF (Unicat 53651) y las instrucciones de Endure y de enfermería. La zapata con ranura entra bajo el centro del puente; al apretar, la hoja empuja ese centro por la ranura, el corchete se dobla en «M» y las patas salen solas. Se aprieta entero y sin levantar.
+- **Drenaje de Redon**:
+  - B. Braun: PVC con franjas radiopacas, 50 cm, 13,5 cm perforados en cruz;
+  - pfm medical: CH 12, 50 cm, 15 cm perforados, con la aguja ya montada; la foto: tubo transparente con una franja;
+  - MSF: CH 12, 7 a 15 cm perforados, aguja curva maciza;
+  - las guías de drenajes quirúrgicos: sale por una contraabertura aparte, a 1 cm o más de la línea de sutura (el tubo por la herida la abre y la infecta), y todos los agujeros quedan bajo la piel, o el frasco pierde el vacío;
+  - los casos publicados de drenajes cosidos al cerrar: PMC7955586, el fragmento retenido tras una prótesis de cadera (Frontiers, 2024) y PubMed 28400669. Una puntada que toma el tubo lo deja anclado: al retirarlo no sale, o se corta y queda un trozo dentro.
+
+*Los modelos en Blender.*
+- `corchetera_piel.py`, de 137 mm: cuerpo en cuña con cantos redondos, nariz con su yunque de acero y la flecha, ventana del contador en el costado con el corchete verde que sigue, gatillo en su eje (articulación «Disparo», 0 a 9°) y un corchete cerrado en la punta.
+- `extractor_corchetes.py`, de 128 mm: zapata de dos rieles con la ranura de 2,7 mm, y las ramas que se cruzan como las de un alicate. Al cerrar los mangos, la hoja baja por la ranura; con las ramas sin cruzar, cerrar los mangos abría las mandíbulas, y se rehízo.
+- `drenaje_redon.py`: el trocar curvo de acero de 140 mm con punta de lanza y el tubo de PVC translúcido que sube y hace un bucle, con la franja azul y los agujeros de a dos en los últimos 135 mm.
+
+Los guiones llevan el nombre de su `slug`, como los demás de la biblioteca: el plan los llamaba `extractor_de_corchetes.py` y `drenaje_aspirativo.py`. Los tres glb son nuevos en `medios/modelos/` y no reemplazan ninguno. Se cargaron en la base desechable (instrumental 1272 a 1274, modelos 1422 a 1424).
+
+*Las reglas*, sin three.
+- **`src/lib/corchetes.ts`** (nuevo).
+  - `CARGA_DE_LA_CORCHETERA` = 35 y `quedanEnLaCorchetera`: al acabarse una, la arsenalera abre otra y la cuenta vuelve a empezar.
+  - `juicioDelCorchete`: el primero, con la flecha sobre la línea; los siguientes, entre 5 y 10 mm del más cercano —menos estrangula el borde, más lo deja abierto—; sin pinza de dientes en la mesa, nadie evierte y la cicatriz queda hundida.
+  - `corchetesDeLaSutura`: un corchete son dos puntas seguidas de la corchetera, la primera abre línea. Los del cierre de un clic y los puestos a mano se cuentan igual.
+  - `sinElCorchete`, `textoAlQuitarElCorchete` (con el hueco que queda entre los de al lado), `avisoDelExtractor` y `avisoSinCorchetera`.
+- **`src/lib/drenaje.ts`** (nuevo).
+  - `juicioDelDrenaje`: se niega con la fascia o la piel ya cosidas, con la salida por la herida o a menos de 10 mm de ella, y con un lecho tan corto que no quedan 20 mm de tramo perforado. Si el lecho es más corto que los 135 mm perforados, se recorta la punta para que todos los agujeros queden bajo la piel, con 5 mm de margen junto a la contraabertura.
+  - `puntadasQuePescan`: las puntadas del labio que el tubo cruza, a 5 mm o menos de donde lo cruza (la mitad de la mordida y el radio del tubo). Las del labio de enfrente no lo tocan.
+  - `apartarDelDrenaje`: el cierre de un clic corre fuera de ese alcance las puntadas que caerían encima, de los dos labios a la vez, para no partir un corchete ni un punto simple.
+- **`comportamientoDelInstrumento.ts`** gana `quitaCorchetes` y `drena`, para los slugs nuevos y para los nombres que los dicen. El extractor se reconoce con el corchete o la grapa en el nombre: un «extractor» a secas es también el de tornillos.
+- **`sutura.ts`**: la corchetera cose con los corchetes de `hiloDelCierre('piel', 'corchetes')`, con su nombre, su grosor y su color, para que lo de un clic y lo puesto a mano sean una sola cosa.
+- **`fijacion.ts`**: la corchetera viaja con la pinza de dientes y el extractor (`COMPANEROS_DE_LA_SUTURA`), no con el portaagujas.
+
+*La escena.*
+- `drenajeEnLaEscena.ts` (nuevo) dibuja el tubo por el lecho hasta el labio de la salida, lo cruza 5 mm bajo la piel, hace el túnel hasta la contraabertura y sale camino del frasco. Lleva la franja radiopaca y los agujeros de a dos cada 9 mm del tramo perforado. Nada de esto se pica: el clic que cose encima pasa a través.
+- El lienzo:
+  - la corchetera, en «Coser», pone un corchete a caballo de la herida donde se pica, con la mordida del cierre de un clic, y los labios quedan apretados ahí;
+  - el extractor saca el corchete más cercano al clic, a 18 px o menos de su puente o de sus puntas;
+  - el drenaje, con dos clics: la punta en el lecho bajo la fascia (ni piel ni fascia), la salida en la piel. Si la regla no lo acepta, la punta queda marcada y se pica otra salida;
+  - después de cada puntada a mano y de cada corchete se mira si toma el drenaje;
+  - el cierre de un clic aparta sus puntadas del tubo y lo dice.
+- La consola pone el extractor y el drenaje en «Coser», no monta el portaagujas en la corchetera, pide la corchetera para cerrar la piel con corchetes de un clic, y la barra de «Coser» dice lo que hace el clic con cada uno de los tres.
+- La sonda lee `corchetes()` y `drenaje()`.
+
+*Decisiones de esta etapa.*
+- **La corchetera es un hilo de tipo corchete**, no un instrumento aparte: pasa por el mismo juicio del plano, la misma sutura y la misma medida del cierre que el nailon. Un corchete puesto a mano y uno del cierre de un clic no se distinguen.
+- **El drenaje no se guarda con la sesión**, como el sangrado de D-451: al recargar la página, o tras un cambio en caliente del código, la herida vuelve sin él, y con la fascia ya cerrada no se puede volver a poner.
+- **Un mínimo de 20 mm de tramo perforado.** Las fuentes no lo dan: es para negar el drenaje cuya punta se picó casi en el labio, que con el recorte quedaba con cero agujeros dentro y se aceptaba.
+
+*Lo que el recorrido encontró y se arregló en el acto.*
+- **El extractor decía «la herida se abre donde estaba este» y el cuadro del cierre seguía diciendo «cerrada».** La medida del cierre es de conjunto (D-171): cada cruce cierra 10 mm, sin mirar dónde está, y nueve corchetes en 75 mm sobran aunque falten dos seguidos. Ahora el extractor mide el hueco entre los corchetes de al lado y lo dice: «quedan 20 mm sin corchete: ahí los bordes se separan. Ponga otro».
+- Con el extractor sobre la piel sin corchete, hablaba de los puntos de hilo por los de la fascia, que están debajo. Ahora mira solo los de la piel.
+- La barra de «Coser» hablaba de puntadas e hilo con la corchetera, el extractor o el drenaje en la mano.
+
+*Qué se probó.*
+- Pruebas nuevas: `corchetesYDrenaje.test.ts`, con 25 pruebas:
+  - la carga y el juicio de cada corchete;
+  - qué cuenta como corchete, y quitar uno;
+  - el catálogo, los compañeros y los nombres;
+  - cada negativa del drenaje y el recorte;
+  - qué puntada pesca y cómo el cierre de un clic se aparta, de hilo y de corchetes;
+  - el tubo en la escena, con todos los agujeros antes de la contraabertura y nada que el rayo vea.
+- Pruebas cambiadas: `comportamientoDelInstrumento.test.ts` (los dos rasgos nuevos y la corchetera entre los que cosen) y `partesBlandas.test.ts` (los compañeros de la sutura).
+- En el navegador, **caso 2833**, paso 1, en práctica, con la piel cortada y la fascia crural abierta con el bisturí profundo:
+  1. El drenaje picado en la piel pide el lecho; en el sóleo marca la punta. La salida por la herida y a 2 mm se niegan; a 25 mm se acepta, con 78 mm bajo la piel y 62 recortados de la punta.
+  2. Sin piel ni fascia a la vista: el tubo por el lecho, el codo bajo el labio y el túnel, con los agujeros solo dentro.
+  3. Un Vicryl a mano en el cruce: «Esa puntada tomó el drenaje».
+  4. El cierre de un clic de la fascia y después el de la piel con corchetes: los dos corren las puntadas del tubo, y ninguna lo pesca. Con la fascia cerrada, el drenaje se niega.
+  5. Corchetes a mano: el primero, uno a 3 mm («demasiado juntos»), los siguientes a 5 y 6 mm, y la cuenta de 34 a 27. Uno junto al cruce de la piel: lo pesca, y se dice.
+  6. El extractor fuera de un corchete lo dice; saca el que pescaba y el de 3 mm; en el cierre de un clic saca dos vecinos («14 mm» y «20 mm sin corchete») y el de la punta («Quedan 8 en la herida»).
+
+  La lámina se le mandó al dueño.
+- `npm run typecheck` y el lint de lo tocado, limpios.
+
+*Lo que se vio de paso y queda por decidir.*
+- **La medida del cierre no ve los huecos**: el cuadro dice «cerrada» con dos corchetes seguidos menos. Lo dice el extractor, pero la nota y el cuadro siguen contando el conjunto. Medir el cierre por tramos es cambiar D-171 para todos los hilos.
+- **La incisión de la pierna no se abre**: la herida está en 0 mm de apertura, así que quitar un corchete no se ve; se dice.
+- **La corchetera sin pinza de dientes no se vio en el navegador**: las bandejas de la base desechable son completas. Lo cubren las pruebas de la regla.
+- **El drenaje no va al frasco ni se fija con un punto**: el texto lo dice, y el tubo se dibuja cortado a 6 cm de la piel.
+- **La pesca es una distancia a lo largo de la herida**, no de profundidad: un corchete de la piel, que entra 4 mm, se trata igual que la aguja que toma el celular.
+
+*Consecuencias.*
+- (+) Cerrar la piel con corchetes pide la corchetera y la pinza de dientes, y se puede rehacer un tramo sin deshacer todo.
+- (+) El drenaje enseña su orden: antes de cerrar la fascia, por una contraabertura, y sin coserlo.
+- (−) El drenaje y su lugar se pierden al recargar la página.
+- (−) El cierre de un clic deja un hueco de unos 12 mm donde cruza el tubo, mayor que lo que pide el juicio del corchete a mano.
+
+### D-453 · 2026-11-26 · vigente · pedido del dueño · apaga el sangrado de D-451
+**La piel cortada ya no sangra. Al dueño no le gusta cómo se ve la sangre —las gotas en el labio y la mancha que se pierde, de D-451— y la quiere fuera por ahora, para rehacerla después. Se apaga con un interruptor y no se borra nada.**
+
+*Qué se hizo.*
+- `LA_PIEL_SANGRA = false` en `src/lib/sangrado.ts`, y el lienzo lo mira antes de crear los puntos que sangran al cortar la piel. Es el único sitio donde nacen: sin ellos no hay gotas, ni manchas, ni nada que pinzar o coagular, ni aviso al cerrar encima.
+- Lo demás queda como estaba y probado: las reglas de `sangrado.ts`, la escena de `partesBlandasEnLaEscena.ts`, la pinza en el punto y la coagulación sobre ella. Sus pruebas llaman a esas funciones directamente, y siguen pasando.
+
+*Cómo se vio.* En el caso 2833 la piel cortada no tiene puntos (`sangrado()` vacío) ni aviso de sangrado. El drenaje, la puntada que lo pesca, el cierre de un clic y el extractor de D-452 se repitieron así, para la lámina.
+
+*Para volver a encenderlo.* `LA_PIEL_SANGRA = true` lo trae entero. Antes, lo que el dueño no quiso ver: la gota y la mancha.
+
+*Lo que queda raro mientras está apagado.*
+- Las guías del mosquito, del Kelly y de la pinza sin dientes siguen hablando de los puntos que sangran, y el clic del mosquito fuera de un nudo pide «un punto que sangra», que ya no hay.
+- El electrobisturí en coagulación no tiene nada que coagular en la piel.
+
+*Consecuencias.*
+- (+) La escena del corte queda limpia, como la quiere el dueño, sin perder el trabajo de E15.
+- (−) E15 queda a medias en lo que se ve: la hemostasia no se practica hasta encenderla otra vez.
+
+### D-454 · 2026-11-26 · vigente · pedido del dueño · P-017 E17, amplía D-427
+**La placa en gancho de la clavícula juzga su gancho contra el acromion. La caja trae tres —12, 15 y 18 mm—, y al apoyar, mover o fijar la placa el simulador mide dónde queda la punta: si no tiene hueso encima, si queda bajo la propia clavícula, o bajo el acromion y a cuánto de su cara de abajo. De ahí dice si reduce, si deja la clavícula alta o si la baja de más, y qué gancho probar. Modelo nuevo en Blender para las tres, y un hombro del atlas para probarlas.**
+
+*Qué pasó.* Hasta E17 la placa en gancho era una placa más:
+- un solo modelo, de 3 agujeros, con el gancho que subía un escalón y bajaba hasta una punta, sin parte plana que apoyara bajo el acromion;
+- nada miraba el gancho: apoyada en cualquier hueso, se fijaba igual;
+- su nombre no decía el tornillo, y `diametroDelTornilloDeLaPlaca` le daba 4,5 cuando lleva corticales de 3,5;
+- no había caso con hombro: los de clavícula eran de diáfisis.
+
+*Cómo es de verdad.* Fuentes:
+- **La técnica** (AO Surgery Reference, «ORIF – hook plate»): se reduce la acromioclavicular y se sostiene; el gancho entra por detrás de la articulación y pasa bajo el acromion; el cuerpo va sobre la cara de arriba de la clavícula distal. Antes de elegir se prueba la profundidad. Con los tornillos apretados, la clavícula queda a la profundidad del gancho por encima de la cara de abajo del acromion: el gancho es una palanca que la sostiene abajo.
+- **Las profundidades**: la caja trae 12, 15 y 18 mm. Se empieza por la de 15.
+- **Lo que sale mal** (J Orthop Surg Res 2022, s13018-022-03338-4; PMC7944884; PMC3922330):
+  - un gancho hondo de más deja hueco bajo el acromion: la clavícula sube hasta tocarlo y la reducción queda corta;
+  - uno corto obliga a bajar la clavícula por debajo del acromion para pasarlo: sobrerreducción, con el gancho apretado contra el acromion;
+  - el pinzamiento subacromial y la erosión del acromion se ven al retirar la placa.
+
+  Al cerrar esta etapa no se pudieron volver a abrir los dos primeros artículos para citar sus números: uno pide iniciar sesión y el otro, un captcha.
+
+*El modelo en Blender.* `placa_gancho` de `scripts/instrumental/implantes.py`, rehecho:
+- el cuerpo, de 4 agujeros redondos de 3,5 a 12 mm, 11 de ancho y 3 de grueso, como la de la caja;
+- el gancho baja en vertical desde 5 mm pasado el extremo, se dobla y sigue en una punta plana de 13 mm que se afina de 7,2 a 5,6. La cara de arriba de esa punta es la que apoya contra el acromion, y está justo a la profundidad del gancho bajo la cara de abajo del cuerpo;
+- el modelo declara su gancho en el meta (`gancho`: la profundidad, dónde empieza, y tres puntos de la cara de arriba de la punta), con `meta_raiz` de `lib.py`. Sin eso, el simulador no sabría dónde está la punta.
+
+Tres guiones, uno por profundidad: `placa_gancho_clavicular_12.py`, `placa_gancho_clavicular.py` (15 mm, el `slug` de siempre) y `placa_gancho_clavicular_18.py`. El glb de la de 15 **reemplaza** al de antes en `medios/modelos/`, con el mismo nombre; el anterior quedó respaldado en el scratchpad de la etapa.
+
+*La regla*, sin three: **`src/lib/placaEnGancho.ts`** (nuevo).
+- `PROFUNDIDADES_DEL_GANCHO_MM` = 12, 15, 18 y `TOLERANCIA_DE_LA_REDUCCION_MM` = 2. El ±2 no lo dan las fuentes: es lo que se ve como una acromioclavicular alineada en la radiografía.
+- `juicioDelGancho`, con la holgura entre la cara de arriba de la punta y la de abajo del acromion:
+  - con el cuerpo fuera de la clavícula, o con la punta sin hueso encima o bajo la propia clavícula, no se juzga la profundidad: se dice adónde llevar la placa;
+  - dentro de ±2, reduce: «Es la profundidad que pide este hombro», con lo que le queda o lo que se mete en el acromion;
+  - más de 2 de hueco: hondo, y la clavícula quedará alta eso;
+  - más de 2 dentro del acromion: corto, y sobrerreducción.
+- `profundidadSugerida`: la de la caja más cercana a la que lo dejaría en su sitio (la de este gancho menos su holgura). Entre dos a la misma distancia, la más honda: un poco de clavícula alta se tolera mejor que un gancho apretado contra el acromion. En los extremos de la caja se dice que no hay otro.
+
+*La escena.*
+- **`src/components/simulador/ganchoEnLaEscena.ts`** (nuevo). Por cada punto que el modelo declara traza la recta de la normal de la placa, desde arriba y desde abajo, y empareja los cruces de cada hueso en tramos: el primero que queda encima de la punta, o que la contiene, es lo que tiene encima. Si es la escápula, mide la holgura y el grosor del acromion en esa recta. Bajo el acromion el gancho apoya donde menos holgura queda, así que manda el punto de menor holgura. Una placa en gancho sin el meta nuevo no se juzga: es mejor callar que juzgar a ciegas.
+- **El asiento no mira el gancho** (`sinElGancho`, en `implantesEnLaEscena.ts`). El asiento levanta la placa hasta que ningún hueso queda por encima del metal, celda por celda. Con la punta bajo el acromion, el acromion queda encima del gancho por definición, y la placa entera subía su grosor. Las celdas pasado el comienzo del gancho no cuentan.
+- **El lienzo** dice el juicio del gancho al apoyar la placa, al moverla con los botones o arrastrándola, y al fijarla. Al fijarla, el aviso pasa a «atención» si el gancho no reduce: es lo último que se oye antes de perforar.
+- **La sonda** lee `gancho()` y `pantallaDe()`.
+
+*El catálogo y la caja.*
+- Tres placas: `placa-gancho-clavicular-12`, `placa-gancho-clavicular` y `placa-gancho-clavicular-18`. Se llaman «Placa en gancho 3,5 mm para clavícula (gancho de N mm)»: el «3,5» del nombre arregla el diámetro de sus tornillos.
+- `fijacion.ts` las trata como placa de 3,5, con sus compañeros, y `tests/tornillosDeCadaImplante.ts` les da el cortical de 3,5.
+
+*El caso.* Ningún caso tenía hombro, así que se armó en la base desechable desde el atlas:
+- **La preparación 1602**, «Hombro derecho con luxación acromioclavicular (P-017)»: clavícula y escápula enteras, el húmero proximal, el deltoides, el trapecio, el supraespinoso, el infraespinoso y el redondo menor, el pectoral que llega a la clavícula, el subclavio y la piel. Va recortada bajo el cuello quirúrgico, sobre el cuello y en la línea media. La 1601 se borró: llevaba el subescapular, que el atlas tiene por «skeletal», y entraba como hueso bajo la placa.
+- **El modelo 1425**, exportado de esa preparación, con la clavícula, la escápula y el húmero como huesos.
+- **El caso 2835**, «Luxación acromioclavicular · placa en gancho · P-017 (prueba)», con la clavícula como hueso del caso y el eje largo en x. Tres pasos; el tercero, «Placa en gancho: probar la profundidad del gancho bajo el acromion y fijar».
+- La clavícula está donde la pone el atlas, sin mover: es la luxación ya reducida y sostenida, que es como se prueba el gancho.
+- En la base desechable: instrumental 1001 renombrado con su modelo 1083 rehecho, y los nuevos 1275 y 1276 con los modelos 1426 y 1427.
+
+*Lo que el recorrido encontró y se arregló en el acto.*
+- **El pinzamiento se quitó de la regla.** La primera versión avisaba de que el gancho rozaba el manguito cuando su profundidad pasaba en más de 6 mm el grosor del acromion sobre la punta. Daba por hecho que la clavícula queda a ras de la cara de arriba del acromion justo sobre la punta. En el hombro del atlas no es así: el acromion baja hacia fuera, y la clavícula queda unos 10 mm por encima de él donde apoya el gancho. Allí marcaba como pinzamiento justo el gancho que reduce, y también al corto, al que en la misma frase le pedía uno más hondo. Con los tornillos apretados, la punta termina siempre contra la cara de abajo del acromion, sea cual sea su profundidad: lo que ocupa del espacio subacromial depende del grosor del gancho y de dónde apoya, y eso no se mide. El porqué queda en la cabecera de `placaEnGancho.ts`.
+- **«(a 0,8 mm)» no decía hacia dónde.** Con el de 18, la punta se metía 0,8 mm en el acromion y el texto se leía como un hueco. Ahora dice «le queda» o «se mete … en él».
+
+*Qué se probó.*
+- Pruebas nuevas: `placaEnGancho.test.ts`, con 16 pruebas:
+  - la regla: la caja y el margen, la sugerida, reduce y sus bordes, hondo, corto, los extremos de la caja, que la profundidad sola no habla del manguito, y los estados sin profundidad;
+  - el meta del modelo;
+  - las placas de verdad, con su glb, sobre un hombro de cartón: el gancho a su profundidad bajo el cuerpo, el cuerpo apoyado en la clavícula, el que reduce, el hondo y el corto con su sugerida, el acromion delgado que pide el de 12, la punta sin acromion o bajo la clavícula, y una LCP recta que no se juzga.
+- Pruebas cambiadas: `implantesReales.test.ts` (4 agujeros, y las tres en la lista de placas).
+- En el navegador, **caso 2835**, «De pie», mirando desde arriba:
+  1. Recién apoyada, el gancho mira hacia medial: «La punta del gancho no queda bajo el acromion».
+  2. Girada 180°, la punta pasa por detrás de la articulación y entra bajo el acromion, que mide 7,3 mm sobre ella.
+  3. En el mismo punto de la clavícula, retirando una y poniendo la otra:
+     - el de 12 se mete 6,8 mm en el acromion: corto, «Pruebe el de 18 mm»;
+     - el de 15 se mete 3,8 mm: corto, «Pruebe el de 18 mm»;
+     - el de 18 se mete 0,8 mm: reduce, «Es la profundidad que pide este hombro».
+
+     Cada milímetro de gancho mueve la punta un milímetro, como debe.
+  4. Fijada la de 15, el aviso repite «Gancho corto…» junto al del periostio, y queda en «atención».
+
+  La lámina se le mandó al dueño.
+
+*Lo que se vio de paso y queda por decidir.*
+- **El gancho sale en línea con el cuerpo.** En las placas de verdad sale desviado hacia atrás, para pasar por detrás de la articulación, y por eso hay derecha e izquierda. Aquí, con la placa alineada con la clavícula (girada 150°: 8,5° del eje y los 4 agujeros sobre hueso), el gancho entra recto en la articulación, donde el acromion está a la altura de la clavícula, y se mete unos 10 mm: pediría uno de 25, que la caja no tiene. Para que la punta pase por detrás hay que girar el cuerpo unos 38° fuera del eje, y un agujero queda sin hueso. Arreglarlo es un modelo derecho y uno izquierdo por profundidad: seis placas.
+- **La clavícula no se mueve.** El juicio dice dónde quedará al soltar la reducción o al apretar, pero ningún paso la sube ni la baja, y el caso no empieza luxado.
+- **La placa sale orientada por el eje del caso**, no por la clavícula: en este hombro el gancho mira hacia medial al apoyarla, y hay que girarla 180° para que mire al acromion.
+- **La fluoroscopia no apunta a la acromioclavicular**: apunta al centro del caso, y el gancho queda al borde de la imagen. Es la proyección con que se controla esta placa.
+
+*Para llevarlo a producción.* La de 15 ya está en la base con su nombre de antes, su modelo de 3 agujeros y el `slug` de siempre:
+- se le cambian el nombre, la descripción y las especificaciones;
+- se reemplaza su glb por el nuevo, con el mismo nombre;
+- se cargan la de 12 y la de 18 con sus modelos.
+
+Una sesión de antes que tenga la vieja puesta no se juzga, porque su modelo no declara el gancho. El caso del hombro no existe allí: hay que armarlo desde el atlas.
+
+*Consecuencias.*
+- (+) Elegir el gancho se practica como en el pabellón: se prueba el de 15, se lee, se cambia, y el simulador dice por qué.
+- (+) Lo que el gancho tiene encima lo dice el hueso, no la placa: sirve para cualquier hombro del atlas.
+- (−) Con el gancho en línea, la placa que mejor juzga el gancho no es la que mejor asienta en la clavícula.
+- (−) El pinzamiento y la erosión no se juzgan: solo los nombra la cabecera de la regla.
+
 ### O-014 · 2026-09-06 · alta · resuelta
 **Anotar el último acceso dejaba el inicio de sesión colgado varios minutos.**
 El gancho `afterLogin` escribía la fecha con `payload.update` sin pasarle el
@@ -20095,6 +21855,372 @@ E2 va después de E1, para copiar una base ya limpia. E5 necesita el comodín de
 - Los instrumentos sin modelo de ved: quedan fuera de la limpieza de E3, y se revisan con el dueño en el servidor.
 - Un contenedor propio para la institución que lo exija por contrato (D-371).
 - Las medidas descartadas por ahora contra las cuentas compartidas: equipos registrados y marca de agua (D-374).
+
+### P-017 · 2026-11-25 · hecho el 2026-11-26: E1 a E18 (D-435 a D-454; la sangre de E15, apagada en D-453), sin commit hasta el OK del dueño
+**Cada instrumento que hoy no cumple su función real, uno por uno: cómo se usa de verdad, su modelo en Blender, su regla, sus pruebas y su recorrido en el navegador, con capturas para el dueño.**
+
+#### De dónde sale
+
+Pedido del dueño, 2026-11-25, sobre el listado de herramientas que no cumplen su función, que se le dio al cerrar D-428 a D-434:
+
+> quiero que contruyas en belnder los modelos que faltan y quiero que vayas uno por uno, creadnolo, probando sus funcionalidades y confirmar que funcione como deberia, para esto quieroq ue busques imagenes en internet de cada una de las herramientas, entiendas como deberian funcionar y luego crear las funciones correspondientes, y comprobar que interactuen como deberian con mi modelo
+
+Y sobre cómo trabajar:
+- «quieroq ue hagas un plan extremandamente detallado y profesional para cumplir con todo, lo coloques en la bitacora y comiences paso a paso»;
+- «no quiero que pares hasta que todo este resuelto peroanda por partes y si completas una pasas a la otra»;
+- «anda dejandome imagenes de evidencia de lo que vayas creando y comprobando»;
+- «todo probado en el navegador».
+
+#### El punto de partida
+
+El listado salió de leer el código, y solo el avellanador y el machuelo se comprobaron a mano. Por eso cada etapa empieza volviendo a mirar su diagnóstico: si no se sostiene, se dice en su decisión y la etapa se ajusta.
+
+| Instrumento | Lo que hace hoy, según el listado | Etapa |
+|---|---|---|
+| Avellanador 6,0 y machuelo 3,5 | Son brocas: vuelven a perforar el agujero y borran la medida | E1 |
+| Brocas 4,3, 4,2 y 1,1 | No están, y las reglas de D-300 las piden | E2 |
+| Tornillo de esponjosa 6,5 | Pediría una broca de 6,5 que no existe (la tabla dice 3,2: verificar) | E2 |
+| Destornillador Stardrive | Solo hay T15: no calza la volar 2,4 (T8) ni el perno del clavo (T25) | E3 |
+| Limitador de torque | Solo hay de 1,5 N·m | E3 |
+| Destornillador | No mete el tornillo: entra con el arrastre | E4 |
+| Tornillo bloqueado | Nada comprueba que vaya en un agujero roscado | E5 |
+| Guía de broca doble DCP | Decorativa: no centra ni descentra | E6 |
+| Guía roscada LCP | Decorativa: no fija el ángulo del bloqueado | E7 |
+| Camisa con trocar y motor | Decorativos: la camisa no protege y la broca no necesita motor | E8 |
+| Martillo | No hay impactador con el que golpear el clavo | E9 |
+| Tornillo de bloqueo del clavo | Entra sin brocar ni medir | E10 |
+| Clavo PFN | No hay tornillo cefálico: no se fija en el cuello | E11 |
+| Clavos | Son rectos | E12 |
+| Pinzas de reducción (puntas, bola, Verbrugge) | Las tres son iguales: se ven, pero no juntan dos fragmentos ni sostienen la reducción | E13 |
+| Agujas de Kirschner | No sostienen la reducción | E13 |
+| Dedo reductor y arco (como pieza de la mesa) | Solo dejan una marca | E13 |
+| Plantilla de aluminio | Sin comportamiento | E14 |
+| Pinza de disección sin dientes | Hace lo mismo que la que tiene dientes | E15 |
+| Portaagujas | No participa en la sutura | E15 |
+| Tijera de Mayo | No corta hilos; no hay tijera de hilos | E15 |
+| Electrobisturí en coagulación | No hay sangrado que coagular | E15 |
+| Pinzas Kelly y mosquito | No están | E15 |
+| Corchetera, extractor de corchetes y drenaje | No están | E16 |
+| Placa en gancho para clavícula | Sin lógica de gancho | E17 |
+
+#### Cómo quedó (E18, 2026-11-26)
+
+La misma tabla, con lo que hace cada instrumento al cerrar la vuelta. Cada fila se recorrió en el navegador, sobre el caso que se nombra, y su lámina se le dio al dueño. El caso 2833 es la pierna con la tibia partida a la mitad; el 2834, la cadera del PFNA; el 2835, el hombro de la placa en gancho.
+
+| Instrumento | Lo que hace ahora | Decisión | Caso |
+|---|---|---|---|
+| Avellanador 6,0 y machuelo 3,5 | Tallan el agujero que ya existe sin cambiar su calibre: el avellanador, el asiento de la cabeza; el machuelo, la rosca de su piloto | D-435, con D-436 y D-437 | 2833 |
+| Brocas 4,3, 4,2 y 1,1 | Están, cada una con sus tornillos, y la secuencia da el tornillo que entra en lo perforado | D-438 | 2833 |
+| Tornillo de esponjosa 6,5 | Va con la broca de 3,2 (la tabla tenía razón); se elige con rosca de 16, de 32 o completa, y la parcial comprime | D-438 | 2833 |
+| Destornillador Stardrive | T8, T15 y T25, y el hexagonal de 3,5: cada tornillo pide la cabeza que tiene | D-439 | 2833 |
+| Limitador de torque | De 0,8, 1,5 y 4,0 N·m, cada uno con sus bloqueados | D-439 | 2833 |
+| Destornillador | El tornillo entra en su punta, girando, y el apriete se juzga al asentar; sin uno que calce, no entra | D-440 | 2833 |
+| Tornillo bloqueado | Se traba solo en una rosca; en una placa lisa o en la parte oval del combinado queda suelto | D-441 | 2833 |
+| Guía de broca doble DCP | La neutra centra la broca; la de carga la corre 1 mm y el tornillo comprime 1 mm | D-442 | 2833 |
+| Guía roscada LCP | Lleva la broca por el eje de la rosca; sin ella, pasados 5°, el bloqueado no se traba | D-443 | 2833 |
+| Camisa con trocar y motor | La camisa, para perforar a través de la piel cerrada; la broca, montada en el motor; a mano avanza a un cuarto | D-444 | 2833 |
+| Martillo | Golpea solo la cabeza del impactador enroscado en el arco | D-445 | 2833 |
+| Tornillo de bloqueo del clavo | Se broca con la de 4,2, se mide y se pone; la broca acierta el orificio o choca con el clavo, y se ve en la fluoroscopia | D-446 | 2833 |
+| Clavo PFN | El PFNA entero, de la entrada a la hoja y su bloqueo, con la TAD medida en la AP y en la axial | D-447 | 2834 |
+| Clavos | Curvos, y avanzan por su curva: la guía, el fresado, los orificios y la broca la siguen | D-448 | 2833 y 2834; el femoral, solo en pruebas |
+| Pinzas de reducción | La Weber aprieta entre sus puntas y sostiene; la de bola empuja; la Verbrugge sujeta la placa | D-449 | 2833 |
+| Agujas de Kirschner | Sostienen la reducción al soltar la pinza, si cruzan el foco | D-449 | 2833 |
+| Dedo reductor y arco | El dedo se ve en el canal y en la fluoroscopia, y vuelve al recargar; el arco quedó en E9 y E10 | D-449 | 2833 |
+| Plantilla de aluminio | Copia el hueso donde se aprieta, y guía el doblado de la placa puente a puente | D-450 | 2833 |
+| Pinza de disección sin dientes | Toma el punto del borde para coagular sobre ella; en la piel avisa de que resbala | D-451 | 2833 |
+| Portaagujas | Lleva la aguja: sin él no se cose | D-451 | 2833 |
+| Tijera de Mayo | Corta los cabos, como la de hilos, que llega; la Metzenbaum no corta hilo | D-451 | 2833 |
+| Electrobisturí en coagulación | Coagula sobre la pinza; con el sangrado apagado (D-453) no tiene qué coagular | D-451 y D-453 | 2833 |
+| Pinzas Kelly y mosquito | Están, con su modelo: el mosquito, el vaso de la grasa; el Kelly, la perforante y los cabos de reparo | D-451 | 2833 |
+| Corchetera, extractor de corchetes y drenaje | Un corchete por clic, con su paso; el extractor saca uno y dice el hueco; el Redon, antes de la fascia y por contraabertura, sin que se pesque | D-452 | 2833 |
+| Placa en gancho para clavícula | Tres profundidades, y la punta se juzga contra el acromion | D-454 | 2835 |
+
+#### Lo que quedó abierto
+
+Lo que cada decisión dejó dicho y conviene tener a la vista junto. El detalle, en cada una.
+
+- **La sangre está apagada** (D-453), a pedido del dueño. La hemostasia de E15 no se practica hasta encenderla, y las guías del mosquito, del Kelly y de la pinza sin dientes siguen hablando de los puntos que sangran.
+- **Lo que no vuelve al recargar la página**: la guía DCP y la roscada puestas (D-442, D-443), la camisa (D-444), el drenaje (D-452) y la plantilla (D-450).
+- **La placa en gancho** (D-454): el gancho sale en línea con el cuerpo, y las de verdad son derecha e izquierda, con el gancho desviado hacia atrás. La clavícula no se mueve: el juicio dice dónde quedará, pero nada la sube ni la baja. La de verdad es LCP con combinados, y aquí es lisa (D-441).
+- **La medida del cierre no ve los huecos** (D-452): dos corchetes seguidos menos y el cuadro sigue diciendo «cerrada». Arreglarlo es cambiar D-171 para todos los hilos.
+- **Lo que no se vio en el navegador y cubren solo las pruebas**:
+  - el clavo femoral (no hay caso de diáfisis femoral);
+  - el portaagujas que falta y la corchetera sin pinza de dientes (las bandejas de la base desechable son completas);
+  - el clavo que olvida lo brocado al avanzar.
+- **El PFNA** (D-447): un solo ángulo, de 130°; y el bloqueo distal usa el perno de 5,0 y la broca de 4,2 del tibial, cuando el suyo es de 4,9 con la de 4,0.
+- **Números de la escena, no de una fuente**:
+  - el largo de la broca de 4,2;
+  - el tope de 15° de la broca sin guía;
+  - el cuarto de avance de la broca a mano;
+  - los 20 mm mínimos de tramo perforado del drenaje;
+  - los ±2 mm del gancho.
+- **Producción no tiene nada de esto.**
+  - Lo nuevo del catálogo y sus modelos se cargaron solo en la base desechable.
+  - Varios modelos de `medios/modelos/` se rehicieron con su mismo nombre: el avellanador y el machuelo (E1), la guía doble (E6), la guía roscada de 2,8 (E7), la camisa y el motor (E8), los clavos y el brazo del PFNA (E12), la Weber y la Verbrugge (E13), la plantilla (E14) y la placa en gancho de 15 (E17).
+  - La placa en gancho de 15 de producción, además, se renombra (D-454).
+  - Fusionar las trece filas antiguas de D-428 sigue fuera, como se dijo.
+
+#### El ciclo de cada instrumento
+
+Cada instrumento pasa por los diez pasos, en este orden. Un paso que no aplica se dice en la decisión, con su porqué.
+
+1. **El diagnóstico, comprobado.** Qué hace hoy, con el archivo y la línea, y si se puede, visto en el navegador antes de tocar nada.
+2. **Cómo se usa de verdad.** Imágenes del instrumento y su técnica: la AO Surgery Reference, las guías de técnica del fabricante (LCP, DCP, PFNA, clavos tibiales y femorales) y los catálogos. Qué es cada pieza, en qué orden se usa, qué pasa si se usa mal, y sus medidas. Las fuentes quedan enlazadas en la decisión; no se copian textos.
+3. **El modelo en Blender.** Un guion en `scripts/instrumental/<slug>.py`, sobre `lib.py` y sus ayudantes, con las convenciones de siempre:
+   - modelado en mm, exportado en m;
+   - el eje largo hacia arriba (+Z en Blender, +Y en glTF);
+   - la punta de trabajo en el origen;
+   - las piezas móviles colgadas de un «pivote», con su articulación en los extras `th`.
+   Se genera con `scripts/instrumental/generar-todo.sh <nombre>`, y su lámina `.png` se pone junto a las fotos para compararla. Si el modelo ya existe, se compara igual y se rehace solo si no se parece.
+4. **El catálogo.** La fila en `INSTRUMENTAL_BASE`, con nombre, categoría, icono, descripción y ficha. Su comportamiento en `comportamientoDelInstrumento.ts` y, si acompaña a una placa o a un clavo, su lugar entre los compañeros (`COMPANEROS_DE_LA_PLACA`).
+5. **La regla.** Una función pura en `src/lib/<tema>.ts`: qué pasa, qué se anota y qué se le dice al residente. Las medidas sin confirmar van a una lista «por confirmar», como `BROCAS_POR_CONFIRMAR`, para que las valide Cristóbal.
+6. **El cableado.** El lienzo hace lo que la regla dice, y la consola lo cuenta y lo guarda.
+7. **Las pruebas unitarias.** La regla, con sus casos buenos y sus usos equivocados, y el cableado que se rompe sin que falle nada.
+8. **La carga en la base desechable.** El `.glb` con `instrumental-a-sql.ts`, y la fila nueva del catálogo con «añadir los que faltan» del panel (`acciones/instrumental.ts`).
+9. **El recorrido en el navegador.** Sobre un caso de la base desechable, el uso bueno y al menos un uso equivocado. Cada recorrido deja capturas, que se le dan al dueño en la conversación y no se guardan en el repositorio, como en P-013:
+   - el modelo en la vista del instrumento;
+   - la acción sobre el hueso o la herida;
+   - lo que dice la consola.
+10. **La decisión.** Una entrada D (desde D-435, en orden), con lo verificado, lo hecho, las fuentes, las pruebas y lo que quedó pendiente. La casilla de su etapa se marca aquí.
+
+#### Reglas de la vuelta
+
+- **Nada se exige sin ofrecerlo.** Si una función pasa a necesitar un instrumento (el motor, el destornillador, el portaagujas, la corchetera), la consola lo ofrece como ofrece hoy los compañeros de una placa. Un caso viejo cuya bandeja no lo trae no se queda trabado.
+- **Lo que ya funciona no se rompe.** Esto incluye:
+  - la evaluación sin ayudas;
+  - las demostraciones grabadas;
+  - el avance guardado de un recorrido;
+  - el editor de casos.
+  Lo que se anota de un tornillo o de un cierre conserva su forma. Lo nuevo se suma a lo que ya hay.
+- **Las medidas salen de la ficha, no de la memoria.** Lo que no se encuentre en una fuente se marca por confirmar.
+- **Solo la base desechable** (55436). Nunca la de 5432 ni la de producción. Fusionar en la base las trece filas antiguas de D-428 queda fuera: se hace con la base de producción a la vista.
+- **Sin commit ni despliegue** hasta que el dueño lo pida.
+- **Las puertas parciales en cada etapa** (`typecheck`, `lint` y las pruebas del tema), y **las completas al cerrar cada tres etapas** y al final: `test:coverage`, `test:integration` y `build`.
+
+#### Entorno
+
+- **Base desechable:** el clúster de la carpeta de trabajo de la sesión, en 55436, con las bases `limpia` (sembrada) e `integracion`.
+- **Vista previa:** `dev-mirar` en `.claude/launch.json`, en 3105, con el prefijo `/simulaciones` y la ventana emulada a 1280 × 800. La sonda `window.__sondaDelLienzo` da dónde pinchar. Al terminar se quita la entrada y se para el clúster.
+- **Blender:** 5.2, en segundo plano y con `--factory-startup`. Los `.glb` salen a `ejemplos/instrumental/`, que no se sube.
+- **Casos de prueba:**
+  - el 2 (tibia con clavo, sin piel);
+  - el 271 (piel sin fascia);
+  - el 2833, la pierna de prueba de todas las etapas que no piden otro hueso: del taller (preparación 1599, modelo 1393), con la tibia partida a la mitad por un trazo oblicuo (D-435).
+  Se crean los que falten, en la base desechable:
+  - una pierna con piel y fascia, para la sutura y el sangrado;
+  - un fémur proximal, para el PFN;
+  - una clavícula con su acromion, para el gancho, si hay modelo del hombro.
+  Cada uno se nombra «… P-017 (prueba)».
+
+#### Etapas
+
+- [x] **E1 · Avellanador y machuelo.** Hecha: D-435, con D-436 y D-437 de paso.
+  - **Hoy:** están declarados como brocas (`perfora` con 6,0 y 3,5 mm). `terminarPerforacion` reescribe el agujero con ese calibre y `medido: null`, y el tornillo avisa después de un calibre equivocado.
+  - **De verdad:** el tornillo de tracción sin placa, según la técnica AO, sigue este orden: brocar, avellanar, medir, roscar con el machuelo y poner el tornillo.
+    - El **avellanador** talla en la cortical cercana el asiento cónico de la cabeza. Reparte la presión, evita que la cabeza sobresalga y que la cortical se raje. No se usa a través de una placa, que trae su propio asiento.
+    - El **machuelo** talla la rosca en el agujero piloto (2,5 mm para el tornillo de 3,5), en la cortical densa y cuando el tornillo no es autorroscante. Va a mano, con mango en T, y atraviesa las dos corticales.
+  - **Modelo:** comparar `avellanador.py` y `machuelo_3_5.py` con las fotos. El avellanador lleva cabeza cónica con filos y su guía; el machuelo, estrías, punta y acople. Rehacerlos solo si no se parecen.
+  - **Regla y cableado:**
+    - un comportamiento propio que no sea `perfora` y que **no cambie el calibre** del agujero;
+    - el agujero gana `avellanado` y `roscado`;
+    - avellanar después de medir invalida la medida, con su porqué: el asiento baja la cabeza;
+    - avellanar un agujero de placa: aviso, y no hace nada;
+    - el machuelo en un agujero que no es su piloto, o sin perforar: aviso;
+    - un tornillo libre sin avellanar: aviso de cabeza prominente;
+    - si el cortical de 3,5 del catálogo es autorroscante (lo dice su guía), el machuelo es optativo y solo se anota. Si no lo es, el tornillo sin rosca tallada avisa.
+  - **Navegador:** un tornillo de tracción libre sobre un hueso expuesto, con la secuencia entera. Después, el avellanador sobre una placa y el machuelo sobre un agujero de 2,8.
+  - **Se da por hecha cuando:** el agujero conserva su calibre, la secuencia entera no da avisos falsos, y cada uso equivocado da su aviso.
+
+- [x] **E2 · Las brocas que faltan, y la broca del 6,5.** Hecha: D-438.
+  - **Hoy:**
+    - no hay brocas de 4,3 (bloqueado de 5,0), 4,2 (perno de clavo de 5,0) ni 1,1 (cortical de 1,5), aunque `BROCA_DEL_TORNILLO` las pide;
+    - el listado dice que el esponjosa de 6,5 pide una broca de 6,5, pero la tabla dice 3,2: mirar qué ofrece la secuencia de verdad y qué reconoce `tipoDelTornillo`;
+    - mirar también si la bandeja da el cortical de 4,5 y el bloqueado de 5,0 desde los modelos de 3,5. Si no los da, faltan esos dos tornillos.
+  - **De verdad:** cada broca tiene su diámetro grabado, su largo y su acople de anclaje rápido. La de 4,2 del clavo va calibrada, para leer el largo en la camisa.
+  - **Modelo:** `broca_4_3.py`, `broca_4_2.py` y `broca_1_1.py`, a partir de la broca AO que ya existe. Los tornillos que falten, si faltan.
+  - **Regla y cableado:** el comportamiento de cada broca y sus compañeros:
+    - la LCP de 4,5/5,0, con la de 4,3;
+    - el clavo, con la de 4,2;
+    - los minifragmentos de 1,5, con la de 1,1.
+  - **Navegador:** la LCP de 4,5 sobre la tibia. El bloqueado de 5,0 con la de 4,3, sin aviso; con la de 3,2, el aviso de agujero estrecho.
+  - **Se da por hecha cuando:** cada tornillo del catálogo tiene su broca en la bandeja, y la consola la propone en la secuencia.
+
+- [x] **E3 · Destornilladores T8 y T25, y limitadores de 0,8 y 4,0 N·m.** Hecha: D-439.
+  - **Hoy:** la regla ya existe. `juzgarElApriete` pide la talla Stardrive (T8 hasta 2,4, T15 hasta 3,5, T25 en 5,0) y el limitador (0,8, 1,5 o 4,0 N·m). Pero el catálogo solo tiene el T15 y el de 1,5, así que la volar de 2,4 y la LCP de 5,0 nunca se aprietan bien. El hexagonal no mira su talla: el de 2,5 es el del cortical de 3,5, y el de 3,5 el del cortical de 4,5 y el esponjosa de 6,5.
+  - **De verdad:** la punta Stardrive es una estrella de seis lóbulos, de una talla por tornillo. El limitador se pone entre el mango y la punta, y salta con un clic al llegar a su torque.
+  - **Modelo:**
+    - `destornillador_stardrive_t8.py` y `destornillador_stardrive_t25.py`;
+    - `limitador_torque_0_8.py` y `limitador_torque_4_0.py`, con el anillo de color de cada torque;
+    - `destornillador_hexagonal_3_5.py`, si la regla del hexagonal lo pide.
+  - **Regla y cableado:** la talla del hexagonal en `juzgarElApriete`, y los compañeros:
+    - la volar de 2,4, con el T8 y el limitador de 0,8;
+    - la LCP de 4,5/5,0, con el T25 y el de 4,0;
+    - el clavo, con el T25;
+    - las placas de 4,5, con el hexagonal de 3,5.
+  - **Navegador:** la volar de 2,4 con el T8 y el limitador de 0,8 da «apretado con Stardrive T8 y limitador de 0,8 N·m». Con el T15, el aviso de que no calza.
+  - **Se da por hecha cuando:** cada tornillo tiene en la bandeja un destornillador que le calza y, si es bloqueado de placa, su limitador.
+
+- [x] **E4 · El destornillador mete el tornillo.** Hecha: D-440.
+  - **Hoy:** el tornillo en la mano entra con el arrastre, sin destornillador. El destornillador solo aprieta lo ya puesto.
+  - **De verdad:** el tornillo se carga en la punta del destornillador (con vaina de sujeción o punta que retiene), se lleva al agujero y se gira. En los bloqueados, el último giro se da con el limitador.
+  - **Regla y cableado:**
+    - el tornillo elegido se carga en el destornillador de la mesa que le calza, y se ve en su punta;
+    - sin destornillador que calce: aviso, y la consola lo ofrece;
+    - la rueda gira el destornillador y el tornillo con él;
+    - al asentarse, el apriete se juzga solo con `juzgarElApriete`, sin un segundo clic. El clic sobre un tornillo puesto sigue sirviendo para reapretar.
+  - **Riesgo:** los pasos que esperan «tornillo», la evaluación y las demostraciones. Lo que se anota del tornillo no cambia, solo quién lo mete.
+  - **Navegador:** el tornillo en la punta del destornillador, entrando, y el aviso sin el destornillador que calza.
+  - **Se da por hecha cuando:** no hay tornillo que entre sin un destornillador que le calce, y la secuencia rápida de D-430 sigue igual de rápida.
+
+- [x] **E5 · El bloqueado solo se traba en un agujero roscado.** Hecha: D-441.
+  - **Hoy:** nada lo comprueba, y un bloqueado puesto en una DCP queda «bloqueado».
+  - **De verdad:** la cabeza del bloqueado solo se traba en una rosca: el agujero roscado o la parte roscada del combinado de una LCP. La DCP, la LC-DCP, el tercio de caña y la reconstrucción no la tienen, y la cabeza queda suelta.
+  - **Regla y cableado:**
+    - el tipo de cada agujero por placa (`liso`, `combinado` o `roscado`), leído de los extras del modelo o de una tabla por `slug`;
+    - `seTraba(tornillo, agujero)`;
+    - en el combinado, la parte que se pinchó, si se puede saber; si no, la roscada.
+  - **Navegador:** un bloqueado en la DCP da el aviso «no se traba: esta placa no tiene rosca». En la LCP queda bloqueado.
+  - **Se da por hecha cuando:** ningún bloqueado aparece trabado en un agujero sin rosca.
+
+- [x] **E6 · La guía de broca DCP: neutra y de carga.** Hecha: D-442.
+  - **Hoy:** es decorativa.
+  - **De verdad:** es una guía de dos extremos.
+    - El **neutro** (verde) centra la broca en el agujero oval, y el tornillo no comprime.
+    - El **de carga** (amarillo) la descentra alrededor de 1 mm, lejos del foco. Al apretar, la cabeza baja por la rampa del oval y empuja el fragmento hacia el foco, alrededor de 1 mm por tornillo. Lo habitual es un tornillo de carga por fragmento, como mucho dos.
+  - **Modelo:** comparar `guia_broca_doble_dcp.py` con las fotos: los dos colores, y el lado excéntrico con su flecha.
+  - **Regla y cableado:**
+    - con la guía en la mano, el agujero oval recuerda dónde se perforó: neutro, carga o libre. El extremo se elige con un botón de la consola;
+    - al apretar un tornillo de carga, la diástasis del foco baja hasta 1 mm, con la regla de reducción que ya existe, y se anota «compresión»;
+    - perforar el oval sin guía: aviso de que la broca queda donde cae, sin control de la compresión.
+  - **Navegador:** la DCP de 4,5 sobre una tibia con diástasis, antes y después del tornillo de carga.
+  - **Se da por hecha cuando:** el tornillo de carga cierra el foco lo que debe, el neutro no lo mueve, y la consola lo dice.
+
+- [x] **E7 · La guía roscada LCP fija el ángulo del bloqueado.** Hecha: D-443.
+  - **Hoy:** es decorativa.
+  - **De verdad:** se enrosca en el agujero y obliga a la broca de 2,8 a seguir el eje de la rosca. Sin ella, una desviación de pocos grados hace que la cabeza cruce la rosca y no se trabe.
+  - **Regla y cableado:**
+    - al perforar un agujero roscado, con la guía el ángulo es 0. Sin ella, es el ángulo entre la mirada y el eje del agujero;
+    - el agujero gana `anguloGrados`;
+    - un bloqueado en un agujero con más desviación de la que admite: no se traba, y la consola dice por qué;
+    - el umbral sale de la guía de técnica, o queda por confirmar.
+  - **Navegador:** el mismo agujero perforado con la guía y sin ella, de lado.
+  - **Se da por hecha cuando:** sin guía y de lado, el bloqueado no se traba; con guía, siempre.
+
+- [x] **E8 · La camisa con trocar y el motor.** Hecha: D-444.
+  - **Camisa:**
+    - **De verdad:** protege las partes blandas en una perforación percutánea, como el bloqueo a pulso o la placa por mínima incisión. El trocar atraviesa el tejido, se retira, y la broca pasa por la camisa.
+    - **Regla:** perforar donde hay partes blandas sin abrir entre la piel y el hueso, y sin la camisa, da el aviso de que la broca enrolla el tejido. Con la camisa, no. En abierto no hace falta.
+  - **Motor:**
+    - **De verdad:** la broca, la aguja de Kirschner y la fresa van montadas en el motor. A mano, con mango en T, la broca avanza mucho más lento y se desvía más.
+    - **Regla:** el motor es el portabrocas, la consola lo ofrece con cualquier broca, y se dibuja la broca en su mandril. Sin motor, a mano: más lento, y se anota.
+  - **Navegador:** el motor con la broca puesta, y el perno a pulso sin la camisa.
+  - **Se da por hecha cuando:** la camisa cambia lo que se le dice al residente, y el motor se ve y cambia el avance.
+
+- [x] **E9 · El impactador, y la cadena del martillo al clavo.** Hecha: D-445.
+  - **Hoy:** `impactador-clavo` está en `POR_SLUG`, pero no en el catálogo ni tiene modelo, así que el martillo no tiene qué golpear.
+  - **De verdad:** el impactador se enrosca al arco de inserción o al clavo. El martillo golpea el impactador, nunca el arco ni el clavo. Se dan golpes medidos, mirando con el arco en C que el clavo avanza.
+  - **Modelo:** `impactador_clavo.py`: barra, cabeza de impacto y rosca al arco.
+  - **Regla y cableado:** con el impactador montado, cada golpe del martillo avanza el clavo. Sin él, el aviso de que se golpea el impactador.
+  - **Navegador:** el caso 2 (tibia con clavo).
+  - **Se da por hecha cuando:** el clavo solo avanza a golpes con el impactador puesto.
+
+- [x] **E10 · El perno de bloqueo del clavo: brocar 4,2, medir y T25.** Hecha: D-446.
+  - **Hoy:** el perno entra sin brocar ni medir.
+  - **De verdad:** el proximal se pone por la camisa del arco; el distal, a pulso con el arco en C, buscando los círculos perfectos. Se broca con 4,2 las dos corticales a través del clavo, se mide (o se lee en la broca calibrada) y se pone el perno de 5,0 con el T25.
+  - **Regla y cableado:** el mismo ciclo que en la placa, con el estado del agujero por orificio del clavo. `loQueFaltaPara` vale para el orificio, y la secuencia rápida también.
+  - **Navegador:** el caso 2: un perno distal brocado, medido y puesto.
+  - **Se da por hecha cuando:** el perno pide su broca y su medida, como un tornillo de placa.
+
+- [x] **E11 · El PFN y su tornillo cefálico.** Hecha: D-447.
+  - **Hoy:** el clavo entra, pero no se puede fijar en el cuello.
+  - **De verdad:**
+    1. una aguja guía por el arco, al ángulo del clavo (130° en el PFNA), al centro o centro-inferior de la cabeza en la AP y centrada en la axial;
+    2. se mide la guía, se fresa, y se pone la hoja helicoidal o el tornillo cefálico;
+    3. la distancia punta-ápice (TAD) debe quedar bajo 25 mm;
+    4. después, el bloqueo distal.
+  - **Modelo:** la hoja (`hoja_helicoidal_pfna.py`) o el tornillo cefálico, según el sistema que se elija, y la aguja guía de 3,2 si no existe.
+  - **Regla y cableado:** `distanciaPuntaApice` y la secuencia guía → medir → fresar → hoja.
+  - **Caso:** un fémur proximal en la base desechable. Si no hay modelo de hueso para él, se dice y se decide con el dueño.
+  - **Navegador:** el arco en C en AP y en axial, con la TAD.
+  - **Se da por hecha cuando:** el PFN se fija en el cuello, y la TAD se mide y se juzga.
+
+- [x] **E12 · Los clavos curvos.** Hecha: D-448.
+  - **Hoy:** son rectos.
+  - **De verdad:**
+    - el tibial lleva la curva de Herzog proximal, de unos 10° cerca del extremo, y una curva distal leve;
+    - el femoral tiene el arco anterior, de radio cercano a 1,5 m;
+    - el PFN tiene su angulación mediolateral proximal.
+  - **Modelo:** rehacer `clavo_tibial_9x330.py`, `clavo_femoral_11x380.py` y `clavo_pfn_240.py` con sus medidas.
+  - **Regla y cableado:** el clavo avanza siguiendo su curva y no una recta, y sus orificios con ella.
+  - **Navegador:** el clavo curvo dentro del hueso, en el arco en C.
+  - **Se da por hecha cuando:** las curvas se ven, y el bloqueo sigue acertando con el arco.
+
+- [x] **E13 · La reducción: las pinzas, las agujas de Kirschner, el dedo reductor y el arco.** Hecha: D-449.
+  - **De verdad:**
+    - la **pinza con puntas (Weber)** pone una punta a cada lado del trazo, de través. Al cerrar comprime el foco, y la cremallera lo sostiene;
+    - la **de bola** empuja o traslada un fragmento, por ejemplo para corregir un escalón;
+    - la **Verbrugge** sujeta la placa al hueso mientras se perfora;
+    - las **agujas de Kirschner** que cruzan el foco sostienen la reducción de forma provisional.
+  - **Regla y cableado:**
+    - la Weber toma dos fragmentos, reduce la diástasis y el desplazamiento de través, y lo sostiene mientras está puesta. Quitarla sin fijación pierde lo ganado;
+    - la de bola traslada el fragmento hacia donde empuja;
+    - con la Verbrugge, la placa no se corre al perforar. Sin ella, se corre lo que diga la regla, y se anota;
+    - con una aguja cruzando el foco, el fragmento queda fijo hasta sacarla;
+    - el dedo reductor y el arco: primero se mira qué hacen hoy, en la mesa y en el lienzo, y se completa lo que falte.
+  - **Navegador:** la reducción con la Weber, antes y después, y la aguja que la sostiene.
+  - **Se da por hecha cuando:** las tres pinzas hacen cosas distintas, y la reducción se sostiene o se pierde como en el pabellón.
+
+- [x] **E14 · La plantilla de aluminio.** Hecha: D-450.
+  - **De verdad:** se moldea a mano sobre el hueso, donde irá la placa. Después se dobla la placa hasta que calza con ella.
+  - **Regla y cableado:**
+    - la plantilla puesta sobre el hueso copia su contorno;
+    - al modelar la placa, la consola dice la diferencia por tramo («faltan 6° de flexión a 40 mm»), y el contorno de la plantilla se dibuja junto a la placa.
+  - **Navegador:** la plantilla sobre la tibia, y la placa doblada hasta calzar.
+  - **Se da por hecha cuando:** la plantilla guía el doblado, y la placa que calza con ella asienta sin huelgo.
+
+- [x] **E15 · Las partes blandas: pinzas, portaagujas, tijeras, sangrado, coagulación y Kelly.** Hecha: D-451.
+  - **Pinza sin dientes:** es para el tejido delicado. Sobre la piel aplasta el borde, porque hay que apretar más para sostenerla: el aviso lo dice. La de dientes es la de la piel.
+  - **Portaagujas:**
+    - **De verdad:** sostiene la aguja a dos tercios de su punta.
+    - **Regla:** suturar, a mano o de un clic, pide el portaagujas, y la consola lo ofrece. Se dibuja la aguja montada en él.
+  - **Tijeras:** la de Mayo, y una tijera de hilos nueva (`tijera_hilos.py`), cortan los cabos. El cierre deja los cabos largos hasta cortarlos. La Metzenbaum no corta hilo: se mella, y el aviso lo dice.
+  - **Sangrado:**
+    - al incidir el celular subcutáneo aparecen puntos que sangran;
+    - el electrobisturí en coagulación los detiene;
+    - el Kelly y el mosquito los pinzan, y además sirven de reparo de los hilos. Llevan modelos nuevos: `pinza_kelly.py` y `pinza_mosquito.py`.
+  - **Navegador:** la pierna P-017 con piel y fascia: el sangrado, la coagulación, el pinzamiento, la sutura con el portaagujas y el corte de los cabos.
+  - **Se da por hecha cuando:** cada instrumento de esta lista hace algo que ningún otro hace.
+
+- [x] **E16 · El cierre: corchetera, extractor de corchetes y drenaje.** Hecha: D-452.
+  - **Corchetera** (`corchetera_piel.py`): cerrar con corchetes pide la corchetera, con los bordes evertidos por la pinza.
+  - **Extractor** (`extractor_de_corchetes.py`): retira los corchetes uno a uno, para rehacer el cierre.
+  - **Drenaje** (`drenaje_aspirativo.py`, el tubo multiperforado con su trocar): se pone antes de cerrar la fascia, sale por una contraabertura, y se cierra sobre él sin pescarlo.
+  - **Navegador:** el cierre con corchetes, la retirada de uno, y el drenaje bajo la fascia.
+  - **Se da por hecha cuando:** los tres están en el catálogo, con su modelo, y hacen lo suyo.
+
+- [x] **E17 · La placa en gancho para la clavícula.** Hecha: D-454, con el gancho en línea con el cuerpo y la clavícula sin mover, dichos allí.
+  - **De verdad:** el gancho entra bajo el acromion, por detrás de la articulación acromioclavicular. Al apoyar la placa sobre la clavícula, el gancho la baja y reduce la luxación. La profundidad del gancho se elige entre 12, 15 y 18 mm.
+  - **Regla y cableado:** el gancho debe quedar bajo el acromion y la placa apoyada en la clavícula, y se juzga la profundidad.
+  - **Caso:** necesita un hombro con clavícula y acromion. Si no hay modelo, la regla queda pura y probada, y se le pregunta al dueño.
+  - **Se da por hecha cuando:** el gancho se juzga contra el acromion, o queda dicho por qué todavía no.
+
+- [x] **E18 · El cierre de la vuelta.** Hecha el 2026-11-26.
+  - La tabla del punto de partida, repetida con el estado final: cada fila con su decisión y su recorrido en el navegador. Está arriba, en «Cómo quedó (E18)», con «Lo que quedó abierto».
+  - Las puertas completas, la bitácora y la memoria al día. Las puertas, contra la base desechable (55436):
+    - `typecheck`, limpio;
+    - `lint`, sin errores; los 15 avisos de `<img>` son de archivos que esta vuelta no tocó;
+    - la suite entera con cobertura: 8171 pasan, 1 omitida y 3 fallan, las tres del entorno, que ya fallaban antes de esta vuelta. Son `directorioDeRespaldos` ×2 y «deja base y medios…» de `respaldoEnWindows`, que sale corrida según la zona horaria: 4 h con la de la máquina y 1 h con UTC. La cobertura, 87 % de sentencias, 80 % de ramas, 88 % de funciones y 89 % de líneas, sobre un umbral de 58;
+    - `test:integration`, con la integración exigida: 406 de 406;
+    - `build`, compilado; sus 8 avisos de Turbopack son de los respaldos y las subidas, que no se tocaron.
+  - Sin commit hasta el OK del dueño.
+
+#### Riesgos y cómo se cubren
+
+- **Una regla nueva que traba un caso viejo:** los compañeros que la consola ofrece sola, y una prueba que abre los casos sembrados.
+- **Una medida inventada:** cada número lleva su fuente en la decisión, o va a la lista por confirmar.
+- **Un modelo que no se parece:** su lámina se pone junto a las fotos antes de cargarlo, y se le da al dueño.
+- **El lienzo, de más de doce mil líneas:** las reglas nuevas van a `src/lib`, puras y probadas. En el lienzo queda solo el cableado.
+- **El tamaño de la vuelta:** se avanza por etapas cerradas. Cada una queda hecha, probada y anotada antes de pasar a la siguiente. Si la conversación se corta, esta lista dice dónde se quedó.
 
 ---
 

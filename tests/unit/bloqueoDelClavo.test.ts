@@ -98,7 +98,12 @@ describe('el bloqueo del clavo', () => {
 
 describe('los destornilladores', () => {
   it('se reconocen por su nombre', () => {
-    expect(destornilladorDelNombre('Destornillador hexagonal 2,5 con mango en T')).toEqual({ tipo: 'hexagonal', talla: null })
+    // El hexagonal dice su talla desde D-439: el de 2,5 y el de 3,5 no calzan en las mismas cabezas.
+    expect(destornilladorDelNombre('Destornillador hexagonal 2,5 con mango en T')).toEqual({ tipo: 'hexagonal', talla: 2.5 })
+    expect(destornilladorDelNombre('Destornillador hexagonal 3,5 con mango en T')).toEqual({ tipo: 'hexagonal', talla: 3.5 })
+    expect(destornilladorDelNombre('Destornillador hexagonal')).toEqual({ tipo: 'hexagonal', talla: null })
+    expect(destornilladorDelNombre('Destornillador Stardrive T8')).toEqual({ tipo: 'stardrive', talla: 8 })
+    expect(destornilladorDelNombre('Destornillador Stardrive T25')).toEqual({ tipo: 'stardrive', talla: 25 })
     expect(destornilladorDelNombre('Destornillador Stardrive T15')).toEqual({ tipo: 'stardrive', talla: 15 })
     expect(destornilladorDelNombre('Atornillador de bloqueo')).toEqual({ tipo: 'stardrive', talla: null })
   })

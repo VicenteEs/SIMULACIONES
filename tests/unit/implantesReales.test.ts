@@ -82,7 +82,9 @@ describe('los modelos de implantes, abiertos como los abre el lienzo', () => {
       'placa-reconstruccion-3-5',
       'placa-t-3-5',
       'placa-l-3-5',
+      'placa-gancho-clavicular-12',
       'placa-gancho-clavicular',
+      'placa-gancho-clavicular-18',
       'placa-volar-radio-distal-2-4',
       'placa-volar-radio-distal-2-4-izquierda',
     ]) {
@@ -276,14 +278,16 @@ describe('los modelos de implantes, abiertos como los abre el lienzo', () => {
     if (!r) return
     const { meta, placa } = r
     expect(meta.grosor).toBe(3)
+    // Cuatro agujeros desde E17: la de la caja empieza en cuatro, y la AO pide tres tornillos medialmente.
     expect(meta.alturas).toEqual([
       [0, 3],
       [0, 3],
       [0, 3],
+      [0, 3],
     ])
-    expect(meta.formas).toEqual(['redondo', 'redondo', 'redondo'])
+    expect(meta.formas).toEqual(['redondo', 'redondo', 'redondo', 'redondo'])
     // Con la caja, el fondo era la punta del gancho: el cuerpo quedaba 15,6 mm por encima del hueso.
-    for (const k of [0, 1, 2]) {
+    for (const k of [0, 1, 2, 3]) {
       expect(medirBajoElAgujero(placa, k, [hueso])!.distanciaAlHuesoMm, `agujero ${k}`).toBeLessThan(0.3)
       expect(grosorEnElAgujero(placa, k)).toBeCloseTo(3, 3)
     }

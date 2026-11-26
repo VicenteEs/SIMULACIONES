@@ -21,7 +21,7 @@ Convenios que difieren de los instrumentos, y por qué:
 """
 
 import random
-from math import tan
+from math import tan, ceil, degrees
 
 from lib import *
 from detalles import *
@@ -383,12 +383,21 @@ def placa_con_cabeza(slug, nombre, forma, medidas, largo_cuerpo, paso, ancho_cue
 # Placa en gancho (clavícula)
 # --------------------------------------------------------------------------
 
-def placa_gancho(slug, nombre, medidas, n=3, paso=12.0, ancho=11.0, grosor=3.0, mat='titanio'):
+def placa_gancho(slug, nombre, medidas, n=4, paso=12.0, ancho=11.0, grosor=3.0, profundidad=15.0, mat='titanio'):
     """
-    Placa en gancho para la clavícula: un cuerpo con unos agujeros, un escalón de
-    tres milímetros y, en el extremo lateral, un gancho que pasa por debajo del
-    acromion. El gancho se barre sobre un camino curvo; el cuerpo, como cualquier
-    lámina.
+    Placa en gancho para la clavícula (P-017 E17): un cuerpo recto con sus agujeros, que va sobre la cara de arriba
+    de la clavícula, y en el extremo lateral un gancho que baja por detrás de la articulación acromioclavicular y
+    vuelve hacia fuera, plano, para pasar bajo el acromion.
+
+    `profundidad` es lo que se elige en la caja —12, 15 o 18 mm— y se mide de la cara de abajo del cuerpo a la cara
+    de arriba de la punta del gancho. Se mide ahí y no hasta su cara de abajo porque es lo que manda en la reducción:
+    con los tornillos apretados, la cara de abajo de la placa queda sobre la clavícula y la de arriba del gancho,
+    contra la cara de abajo del acromion, así que la clavícula queda esa distancia por encima de la cara de abajo del
+    acromion. Un gancho más hondo que esa distancia la deja alta; uno más corto la baja de más.
+
+    Antes (hasta D-427) el gancho bajaba en curva hasta una punta a 15 mm, sin tramo plano: no había cara que apoyar
+    bajo el acromion, y la profundidad era la de la punta, que no es la que se elige. El cuerpo tenía 3 agujeros; la
+    de la caja empieza en 4, y la AO pide al menos 3 tornillos medialmente.
     """
     raiz = vacio('implante')
     largo = n * paso + 8.0
@@ -396,16 +405,34 @@ def placa_gancho(slug, nombre, medidas, n=3, paso=12.0, ancho=11.0, grosor=3.0, 
     lamina(bm, 'y', largo, ancho, grosor, radio_extremo=ancho * 0.5, centro=(0.0, -6.0))
     ob = objeto_desde('placa', bm, mat, raiz)
 
-    # El gancho: sale del extremo lateral (+Y), da un paso hacia arriba y baja.
+    # El gancho, más angosto que el cuerpo y algo más delgado. Su eje sale del medio de la chapa, dobla hacia abajo
+    # en 5 mm (el tramo que pasa por detrás de la articulación), baja derecho y vuelve hacia fuera en la punta plana.
     y_fin = -6.0 + largo / 2
-    camino = [tuple(p) for p in curva_bezier((0, y_fin - 4.0, grosor / 2), (0, y_fin + 6.0, grosor / 2),
-                                            (0, y_fin + 14.0, grosor / 2 + 2.0), (0, y_fin + 14.0, -4.0), 14)]
-    camino += [tuple(p) for p in curva_bezier((0, y_fin + 14.0, -4.0), (0, y_fin + 14.0, -9.0),
-                                              (0, y_fin + 13.0, -13.0), (0, y_fin + 12.0, -15.0), 8)[1:]]
-    seccion = [(grosor / 2, ancho * 0.32), (grosor / 2, -ancho * 0.32), (-grosor / 2, -ancho * 0.32), (-grosor / 2, ancho * 0.32)]
+    grueso = 2.8
+    medio_ancho = 3.6
+    largo_de_la_punta = 13.0
+    z_punta = -profundidad - grueso / 2
+    y_bajada = y_fin + 5.0
+    camino = [tuple(p) for p in curva_bezier((0, y_fin - 6.0, grosor / 2), (0, y_fin + 2.0, grosor / 2),
+                                            (0, y_bajada, grosor / 2 - 0.5), (0, y_bajada, -3.0), 14)]
+    camino += [tuple(p) for p in curva_bezier((0, y_bajada, -3.0), (0, y_bajada, -3.0 - 0.3 * (profundidad - 6.0)),
+                                              (0, y_bajada, z_punta + 3.5 + 0.3 * (profundidad - 6.0)),
+                                              (0, y_bajada, z_punta + 3.5), 8)[1:]]
+    camino += [tuple(p) for p in curva_bezier((0, y_bajada, z_punta + 3.5), (0, y_bajada, z_punta + 1.0),
+                                              (0, y_bajada + 1.0, z_punta), (0, y_bajada + 3.5, z_punta), 10)[1:]]
+    seccion = [(grueso / 2, medio_ancho), (grueso / 2, -medio_ancho), (-grueso / 2, -medio_ancho), (-grueso / 2, medio_ancho)]
     gancho = bmesh.new()
-    barrido(gancho, camino, seccion, escala=lambda t: 1.0 - 0.28 * t)
+    barrido(gancho, camino, seccion)
     unir(ob, gancho)
+
+    # La punta plana, de la vuelta hacia fuera: una lámina con su cara de arriba a `profundidad` bajo el cuerpo, que se
+    # angosta hacia el extremo y termina en filo redondeado, como la de verdad, para deslizarse bajo el acromion.
+    y0 = y_bajada + 0.5
+    y1 = y_bajada + 3.5 + largo_de_la_punta
+    punta = bmesh.new()
+    lamina(punta, 'y', y1 - y0, 2 * medio_ancho, grueso, radio_extremo=2.6, centro=(0.0, (y0 + y1) / 2),
+           ancho_fn=lambda v: 2 * medio_ancho - 1.6 * max(0.0, v / (y1 - y0) + 0.5), elevacion=lambda v: z_punta - grueso / 2)
+    unir(ob, punta)
 
     c = bmesh.new()
     posiciones = []
@@ -415,10 +442,16 @@ def placa_gancho(slug, nombre, medidas, n=3, paso=12.0, ancho=11.0, grosor=3.0, 
         posiciones.append((0.0, y_agujero))
     restar(ob, c)
     suavizar(ob, 38)
-    # Lo que la caja no dice (D-427): su fondo es la punta del gancho, 15 mm por debajo del cuerpo, y el simulador leía
+    # Lo que la caja no dice (D-427): su fondo es la punta del gancho, muy por debajo del cuerpo, y el simulador leía
     # ahí la cara de abajo de los agujeros. Todos están en el cuerpo, con su chapa entera.
+    # Y lo del gancho (P-017 E17): desde dónde deja de ser cuerpo —el asiento no lo cuenta como cara que apoya, porque
+    # va bajo el acromion y no sobre la clavícula—, su profundidad y tres puntos de la cara de arriba de su punta, del
+    # codo al filo, donde se mide contra el acromion.
+    apoyo_y = [y_bajada + 3.0, y_bajada + 3.0 + largo_de_la_punta * 0.45, y1 - 3.2]
     meta_raiz(raiz, slug, nombre, medidas, agujeros=posiciones, grosor=grosor, alturas=[(0.0, grosor)] * n,
-              formas=['redondo'] * n)
+              formas=['redondo'] * n,
+              gancho={'profundidad': profundidad, 'desde': y_fin - 4.0,
+                      'apoyo': [(0.0, y, -profundidad) for y in apoyo_y]})
     return raiz
 
 
@@ -487,16 +520,20 @@ def barrer_clavo(bm, camino, r, punta_largo=14.0, largo=None, n_seg=24, proximal
     Un clavo macizo: sección circular a lo largo del camino, con la punta
     redondeada (el radio baja en los últimos milímetros) y un chaflán proximal.
     `proximal=(z, radio)` lo ensancha desde esa altura hacia arriba: el PFN es
-    más grueso donde pasa el canal del tornillo cefálico.
+    más grueso donde pasa el canal del tornillo cefálico. Con un tercer valor,
+    `(z, radio, transicion)`, se ensancha en esos milímetros y no en 14: el
+    cuerpo del cefalomedular se adelgaza a lo largo de su curva (P-017 E12),
+    como lo dibuja la escena (`diametroDelClavoEn`).
     """
     total = largo or (camino[-1] - camino[0]).length
     seccion = _seccion_circular(1.0, n_seg)
+    transicion = proximal[2] if proximal and len(proximal) > 2 else 14.0
 
     def escala(t):
         z = t * total
         rr = r
         if proximal and z > proximal[0]:
-            u = min(1.0, (z - proximal[0]) / 14.0)
+            u = min(1.0, (z - proximal[0]) / transicion)
             rr = r + (proximal[1] - r) * (0.5 - 0.5 * cos(pi * u))
         if z < punta_largo:
             u = z / punta_largo
@@ -529,12 +566,15 @@ def clavo(slug, nombre, largo, d, curva_fn, medidas, agujeros_proximales, agujer
     """
     Un clavo endomedular de pie, con la punta en el origen y el extremo proximal
     arriba. `curva_fn(z)` da el punto del eje a la altura z (el arco anterior del
-    fémur, la curva proximal de la tibia). Los agujeros son listas de
-    `(z, dirección, diámetro, oval)`; `extras(raiz)` agrega piezas aparte (los
-    tornillos cefálicos del PFN, que van como nodos hijos y se pueden ocultar).
+    fémur, la curva proximal de la tibia); la de `linea_del_clavo` trae además
+    su altura (`alto`), algo menor que el largo porque el clavo se dobla. Los
+    agujeros son listas de `(z, dirección, diámetro, oval)`; `extras(raiz)`
+    agrega piezas aparte (los tornillos cefálicos del PFN, que van como nodos
+    hijos y se pueden ocultar).
     """
     raiz = vacio('implante')
-    camino = _camino_del_clavo(largo, curva_fn)
+    alto = getattr(curva_fn, 'alto', largo)
+    camino = _camino_del_clavo(alto, curva_fn)
     bm = bmesh.new()
     barrer_clavo(bm, camino, d / 2, 14.0, proximal=proximal)
     ob = objeto_desde('clavo', bm, mat, raiz)
@@ -548,7 +588,13 @@ def clavo(slug, nombre, largo, d, curva_fn, medidas, agujeros_proximales, agujer
         barrido(c, [tuple(p) for p in ext], _seccion_circular(canulado / 2, 16))
     for z, direccion, dd, oval in list(agujeros_proximales) + list(agujeros_distales):
         centro = Vector(curva_fn(z))
-        agujero_transversal(c, centro, direccion, dd, largo=(proximal[1] if proximal else d / 2) * 3.0 + 4.0, oval=oval)
+        dv = Vector(direccion)
+        if abs(dv.z) < 1e-9:
+            # Un agujero transversal cruza el clavo perpendicular a él donde está, también en un tramo doblado (P-017 E12): el AP
+            # del tramo proximal del tibial va 10,5° inclinado, como ese tramo.
+            t = (Vector(curva_fn(min(alto, z + 1.0))) - Vector(curva_fn(max(0.0, z - 1.0)))).normalized()
+            dv = (dv - t * dv.dot(t)).normalized()
+        agujero_transversal(c, centro, tuple(dv), dd, largo=(proximal[1] if proximal else d / 2) * 3.0 + 4.0, oval=oval)
     restar(ob, c)
     suavizar(ob, 45)
     if extras:
@@ -557,16 +603,109 @@ def clavo(slug, nombre, largo, d, curva_fn, medidas, agujeros_proximales, agujer
     return raiz
 
 
+# --------------------------------------------------------------------------
+# La curva de los clavos (P-017 E12)
+# --------------------------------------------------------------------------
+
+# Las mismas curvas que la escena (`src/lib/curvaDelClavo.ts`): si se cambia una, se cambia la otra, o el clavo de
+# la bandeja y el que entra en el hueso serán distintos. Cada doblado es (desde, hasta, grados, hacia), en mm
+# desde el extremo proximal: gira `grados` hacia `hacia` —'delante' es +Y, 'fuera' es +X, lateral— yendo hacia
+# la punta, a ritmo constante (un arco).
+
+def doblados_del_tibial(largo):
+    """
+    El Expert tibial de AO: la curva de Herzog, 10,5° con radio fijo de 100 mm desde los 65 mm del extremo, y la
+    distal de 3°, entre los 57 y los 47 mm de la punta (AO la da a 52 en una página y a 57 en otra).
+    """
+    return [(65.0, 65.0 + 100.0 * radians(10.5), 10.5, 'delante'), (largo - 57.0, largo - 47.0, 3.0, 'delante')]
+
+
+def doblados_del_femoral(largo, radio=1500.0):
+    """El arco anterior de 1,5 m de punta a punta: yendo hacia la punta gira hacia atrás, y el centro queda delante."""
+    return [(0.0, largo, -degrees(largo / radio), 'delante')]
+
+
+# El PFN y el PFNA: 6° hacia fuera entre los 70 y los 100 mm del extremo, donde el cuerpo de 17 se adelgaza.
+DOBLADOS_DEL_CEFALOMEDULAR = [(70.0, 100.0, 6.0, 'fuera')]
+
+
+def linea_del_clavo(largo, doblados, eje_en=None, paso=0.5):
+    """
+    La línea media de un clavo curvo como `curva_fn` para `clavo()`: el punto del eje a la altura z, con la punta en
+    el origen y +Z hacia el extremo proximal. Se integra la tangente como en la escena. El eje Z es el del clavo a
+    `eje_en` mm de su extremo —la diáfisis del cefalomedular, el cuerpo del tibial, el tramo proximal para el brazo
+    de puntería— o, sin él, la cuerda. La función trae `alto`, la altura del extremo, y `en(s)`, el punto y la
+    tangente hacia la punta a `s` mm del extremo siguiendo el clavo, en el mismo marco.
+    """
+    n = max(1, int(ceil(largo / paso)))
+    h = largo / n
+
+    def giro(s):
+        d = f = 0.0
+        for desde, hasta, grados, hacia in doblados:
+            if hasta > desde:
+                x = min(1.0, max(0.0, (s - desde) / (hasta - desde)))
+            else:
+                x = 1.0 if s >= desde else 0.0
+            if hacia == 'delante':
+                d += radians(grados) * x
+            else:
+                f += radians(grados) * x
+        return d, f
+
+    def tangente(s):
+        d, f = giro(s)
+        # (hacia la punta, delante, fuera)
+        return Vector((1.0, tan(d), tan(f))).normalized()
+
+    crudos = [Vector((0.0, 0.0, 0.0))]
+    for i in range(1, n + 1):
+        crudos.append(crudos[-1] + tangente((i - 0.5) * h) * h)
+    ref = tangente(eje_en) if eje_en is not None else (crudos[-1] - crudos[0]).normalized()
+    Z = -ref
+    Y = Vector((0.0, 1.0, 0.0))
+    Y = (Y - Z * Y.dot(Z)).normalized()
+    X = Y.cross(Z)
+    punta = crudos[-1]
+    marco = [Vector(((p - punta).dot(X), (p - punta).dot(Y), (p - punta).dot(Z))) for p in crudos]
+
+    def curva(z):
+        # La altura baja del extremo (i = 0) a la punta (i = n): se busca el tramo y se interpola.
+        if z >= marco[0].z:
+            return tuple(marco[0])
+        if z <= 0.0:
+            return tuple(marco[-1])
+        bajo, alto_i = 0, n
+        while alto_i - bajo > 1:
+            medio = (bajo + alto_i) // 2
+            if marco[medio].z >= z:
+                bajo = medio
+            else:
+                alto_i = medio
+        a, b = marco[bajo], marco[alto_i]
+        w = (a.z - z) / (a.z - b.z) if a.z != b.z else 0.0
+        return tuple(a.lerp(b, w))
+
+    def en(s):
+        i = min(n - 1, max(0, int(s / h)))
+        w = min(1.0, max(0.0, s / h - i))
+        t = tangente(s)
+        return marco[i].lerp(marco[i + 1], w), Vector((t.dot(X), t.dot(Y), t.dot(Z)))
+
+    curva.alto = marco[0].z
+    curva.en = en
+    return curva
+
+
 def clavo_pfn(slug, nombre, medidas):
     """
     Clavo cefalomedular (PFN) de 10 × 240 mm: desvío proximal de 6°, un canal a 130° para el
     tornillo cefálico y otro, más arriba, para el antirrotatorio. Los dos tornillos
-    van como nodos aparte, para poder ocultarlos desde el taller.
+    van como nodos aparte, para poder ocultarlos desde el taller. La diáfisis va por
+    +Z y el desvío es un arco entre los 70 y los 100 mm del extremo (P-017 E12).
     """
     L, d = 240.0, 10.0
-    z_desvio = 170.0
-    t6 = tan(radians(6.0))
-    curva = lambda z: (max(0.0, z - z_desvio) * t6, 0.0, z)
+    curva = linea_del_clavo(L, DOBLADOS_DEL_CEFALOMEDULAR, eje_en=L - 20.0)
     cuello = Vector((sin(radians(130.0)), 0.0, -cos(radians(130.0)))).normalized()
     z_cef, z_anti = 176.0, 198.0
 
@@ -588,7 +727,7 @@ def clavo_pfn(slug, nombre, medidas):
     return clavo(slug, nombre, L, d, curva, medidas,
                  [(z_cef, tuple(cuello), 11.2, 0.0), (z_anti, tuple(cuello), 7.0, 0.0), (140.0, (1, 0, 0), 5.0, 0.0)],
                  [(30.0, (1, 0, 0), 5.0, 8.0), (16.0, (1, 0, 0), 5.0, 0.0)],
-                 mat='titanio', extras=extras, proximal=(z_desvio - 18.0, 8.5))
+                 mat='titanio', extras=extras, proximal=(L - 100.0, 8.5, 30.0))
 
 
 # --------------------------------------------------------------------------

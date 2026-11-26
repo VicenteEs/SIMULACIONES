@@ -20,6 +20,7 @@
  */
 
 import type { ReduccionDelFoco } from './enclavado'
+import type { ComoSePerforoElOval } from './guiaDeBrocaDcp'
 import { sistemaDelSlug } from './placasRectas'
 // Solo el tipo: `tornillos.ts` importa este módulo, y un `import` de valor en sentido contrario sería un ciclo.
 import type { TipoDeTornillo } from './tornillos'
@@ -51,7 +52,9 @@ const COLOCA_POR_SLUG: Readonly<Record<string, QueColoca>> = {
   'placa-reconstruccion-3-5': { tipo: 'placa' },
   'placa-t-3-5': { tipo: 'placa' },
   'placa-l-3-5': { tipo: 'placa' },
+  'placa-gancho-clavicular-12': { tipo: 'placa' },
   'placa-gancho-clavicular': { tipo: 'placa' },
+  'placa-gancho-clavicular-18': { tipo: 'placa' },
   'placa-volar-radio-distal-2-4': { tipo: 'placa' },
   'placa-volar-radio-distal-2-4-izquierda': { tipo: 'placa' },
   'tornillo-cortical-3-5': { tipo: 'tornillo', diametroMm: 3.5, largoDelModeloMm: 24, bloqueado: false },
@@ -68,20 +71,30 @@ const COLOCA_POR_SLUG: Readonly<Record<string, QueColoca>> = {
 const PARA_3_5 = ['tornillo-cortical-3-5', 'broca-2-5', 'medidor-profundidad', 'destornillador-hexagonal']
 // La broca de 2,8 es la del bloqueado de 3,5 (D-300): hasta entonces la placa LCP se ofrecía sin ella, y su tornillo solo se podía
 // perforar con la de 2,5 del cortical, que deja el agujero estrecho.
-const PARA_LCP = ['tornillo-bloqueado-lcp-3-5', 'broca-2-8', 'guia-broca-roscada-lcp', 'destornillador-stardrive']
-const PARA_4_5 = ['tornillo-esponjosa-6-5', 'broca-3-2', 'broca-4-5', 'medidor-profundidad', 'destornillador-hexagonal']
+// Con su limitador de 1,5 N·m desde D-439: un bloqueado de placa se aprieta con el limitador de su torque, y la placa LCP llegaba sin él.
+const PARA_LCP = ['tornillo-bloqueado-lcp-3-5', 'broca-2-8', 'guia-broca-roscada-lcp', 'destornillador-stardrive', 'limitador-torque']
+// El cortical de 4,5 es el modelo de 3,5 con el diámetro elegido en la bandeja, como el del sistema 2,4. Hasta D-438 no venía con
+// las placas de 4,5: una DCP 4,5 en una bandeja acotada traía como único tornillo el esponjosa de 6,5. El destornillador es el
+// hexagonal de 3,5, el de la cabeza del cortical de 4,5 y del esponjosa de 6,5 (D-439): el de 2,5 gira en falso en ellas.
+const PARA_4_5 = ['tornillo-cortical-3-5', 'tornillo-esponjosa-6-5', 'broca-3-2', 'broca-4-5', 'medidor-profundidad', 'destornillador-hexagonal-3-5']
+// El bloqueado de 5,0 es el modelo bloqueado de 3,5 con el diámetro elegido, y lleva la broca de 4,3 (D-300), que llegó en D-438,
+// el Stardrive T25 y el limitador de 4,0 N·m (D-439).
+// Con su guía roscada de 4,3 desde P-017 E7: la de 2,8 no se enrosca en el agujero de 5,0.
+const PARA_LCP_5_0 = ['broca-4-3', 'guia-broca-roscada-lcp-4-3', 'destornillador-stardrive-t25', 'limitador-torque-4-0']
 // El sistema 2,4 no tiene tornillos propios en el catálogo: son los mismos modelos, con el diámetro que se elige en la bandeja
 // (el bloqueado de 2,4, y el cortical de 2,4 o de 2,7, que también entran en la parte oval de un combinado de 2,4; el de 2,4
 // está en la bandeja desde D-426). Con ellos, la broca de cada uno según D-300: 1,8 para los de 2,4 y 2,0 para el de 2,7. La de
 // 1,8 es además la que pide la consola al fijar la placa (`preferenciasDeLaPlacaFijada` propone el cortical de 2,4): sin ella en
-// la bandeja, ofrecía la primera broca que hubiera. El destornillador es el Stardrive, en el T8 que su ficha da para el 2,4.
+// la bandeja, ofrecía la primera broca que hubiera. El destornillador es el Stardrive T8, que calza en los bloqueados y en los
+// corticales de esta bandeja, con el limitador de 0,8 N·m (D-439). Hasta entonces era el T15, que no calza en ninguno de los dos.
 const PARA_2_4 = [
   'tornillo-bloqueado-lcp-3-5',
   'tornillo-cortical-3-5',
   'broca-1-8',
   'broca-2-0',
   'medidor-profundidad',
-  'destornillador-stardrive',
+  'destornillador-stardrive-t8',
+  'limitador-torque-0-8',
 ]
 
 /**
@@ -93,23 +106,71 @@ const PARA_2_4 = [
  */
 export const COMPANEROS_DE_LA_PLACA: Readonly<Record<string, readonly string[]>> = {
   'placa-lcp-recta-3-5': [...PARA_3_5, ...PARA_LCP],
-  'placa-lcp-recta-4-5': [...PARA_4_5, ...PARA_LCP],
-  'placa-lcp-anatomica-tibia-proximal': [...PARA_3_5, ...PARA_LCP, 'tornillo-esponjosa-6-5', 'broca-3-2'],
+  'placa-lcp-recta-4-5': [...PARA_4_5, ...PARA_LCP, ...PARA_LCP_5_0],
+  'placa-lcp-anatomica-tibia-proximal': [...PARA_3_5, ...PARA_LCP, 'tornillo-esponjosa-6-5', 'broca-3-2', 'destornillador-hexagonal-3-5'],
   'placa-lc-dcp-3-5': [...PARA_3_5, 'guia-broca-doble-dcp'],
-  'placa-dcp-4-5': [...PARA_4_5, 'guia-broca-doble-dcp'],
+  // La DCP 4,5 se perfora con la de 3,2, que no pasa por la guía de 2,5 (D-442).
+  'placa-dcp-4-5': [...PARA_4_5, 'guia-broca-doble-dcp-3-2'],
   'placa-reconstruccion-3-5': PARA_3_5,
   'placa-t-3-5': PARA_3_5,
   'placa-l-3-5': PARA_3_5,
   'placa-tercio-de-cana': PARA_3_5,
+  'placa-gancho-clavicular-12': PARA_3_5,
   'placa-gancho-clavicular': PARA_3_5,
+  'placa-gancho-clavicular-18': PARA_3_5,
   'placa-volar-radio-distal-2-4': PARA_2_4,
   'placa-volar-radio-distal-2-4-izquierda': PARA_2_4,
 }
 
-/** Los `slug` de lo que acompaña a estas placas, sin repetir y sin las propias placas. Una placa que no se conoce no suma nada. */
+/**
+ * Lo que necesita cada clavo para bloquearse (D-438): su perno de 5,0, la broca de 4,2 calibrada, que es la suya y no la de 4,3
+ * del bloqueado de placa (D-300), y el Stardrive T25 de su cabeza (D-439). El perno no lleva limitador: no se traba en una placa.
+ * El PFN no está: sus pernos distales y su tornillo cefálico son otros (E10 y E11 de P-017).
+ */
+export const COMPANEROS_DEL_CLAVO: Readonly<Record<string, readonly string[]>> = {
+  'clavo-tibial-9x330': ['tornillo-bloqueo-clavo-5-0', 'broca-4-2', 'destornillador-stardrive-t25'],
+  'clavo-femoral-11x380': ['tornillo-bloqueo-clavo-5-0', 'broca-4-2', 'destornillador-stardrive-t25'],
+}
+
+/**
+ * El destornillador con que se mete cada tornillo del catálogo, en el diámetro de su modelo, y el limitador del bloqueado de placa
+ * (D-440). Desde entonces un tornillo solo entra en la punta de un destornillador que le calce, y un tornillo suelto en una bandeja
+ * acotada —un tornillo de tracción sin placa— llegaba sin él: la mesa lo ofrecía y no se podía meter. Es la tabla de
+ * `slugDelDestornilladorQuePide` y `slugDelLimitadorQuePide` en el diámetro del modelo, y una prueba lo comprueba.
+ */
+export const COMPANEROS_DEL_TORNILLO: Readonly<Record<string, readonly string[]>> = {
+  'tornillo-cortical-3-5': ['destornillador-hexagonal'],
+  'tornillo-esponjosa-6-5': ['destornillador-hexagonal-3-5'],
+  'tornillo-bloqueado-lcp-3-5': ['destornillador-stardrive', 'limitador-torque'],
+  'tornillo-bloqueo-clavo-5-0': ['destornillador-stardrive-t25'],
+}
+
+/**
+ * Lo que viaja con cada hilo (P-017 E15, D-451): el portaagujas, sin el que no se cose desde E15, y la tijera de hilos que corta
+ * sus cabos. Es lo de «nada se exige sin ofrecerlo» de P-017: un caso de bandeja acotada que trae el hilo trae con qué usarlo,
+ * como una placa trae sus tornillos.
+ *
+ * La corchetera (E16, D-452) no lleva aguja ni deja cabos: trae la pinza de dientes con que el ayudante evierte los bordes antes
+ * de cada disparo —sin ella el juicio del corchete avisa que la cicatriz queda hundida— y el extractor, para rehacer un tramo.
+ */
+export const COMPANEROS_DE_LA_SUTURA: Readonly<Record<string, readonly string[]>> = {
+  'sutura-nylon-3-0': ['portaagujas-mayo-hegar', 'tijera-hilos'],
+  'sutura-vicryl-3-0': ['portaagujas-mayo-hegar', 'tijera-hilos'],
+  'sutura-vicryl-2-0': ['portaagujas-mayo-hegar', 'tijera-hilos'],
+  'sutura-monocryl-5-0': ['portaagujas-mayo-hegar', 'tijera-hilos'],
+  'corchetera-piel': ['pinza-diseccion-con-dientes', 'extractor-corchetes'],
+}
+
+/**
+ * Los `slug` de lo que acompaña a estas placas o clavos, sin repetir y sin los propios implantes. Uno que no se conoce no suma
+ * nada. Los clavos van por aquí desde D-438, con el mismo trato que una placa: traen lo que piden. Y los tornillos desde D-440:
+ * traen su destornillador.
+ */
 export function companerosDeLasPlacas(slugsDePlacas: readonly (string | null | undefined)[]): string[] {
   const salida = new Set<string>()
-  for (const placa of slugsDePlacas) for (const c of (placa && COMPANEROS_DE_LA_PLACA[placa]) || []) salida.add(c)
+  for (const placa of slugsDePlacas) {
+    for (const c of (placa && (COMPANEROS_DE_LA_PLACA[placa] ?? COMPANEROS_DEL_CLAVO[placa] ?? COMPANEROS_DEL_TORNILLO[placa] ?? COMPANEROS_DE_LA_SUTURA[placa])) || []) salida.add(c)
+  }
   return [...salida]
 }
 
@@ -217,6 +278,31 @@ export interface EstadoDelAgujero {
    * orificio redondo o donde no se eligió: es la perforación céntrica.
    */
   desviacionMm?: number
+  /**
+   * Se talló con el avellanador el asiento de la cabeza en la cortical cercana (P-017 E1, D-435). No cambia el calibre: el
+   * agujero sigue siendo el de la broca. Lo que cambia es dónde apoya la cabeza, y por eso deja la medida sin valor.
+   */
+  avellanado?: boolean
+  /** Se talló la rosca con el machuelo: hasta la cortical lejana o solo en la cercana (P-017 E1, D-435). */
+  roscado?: 'bicortical' | 'cercana'
+  /**
+   * Cómo se perforó el óvalo de una DCP (P-017 E6, D-442): por el extremo neutro o el de carga de la guía doble, o sin ella. Lo
+   * mira el tornillo al asentar: por la neutra no comprime aunque la broca haya quedado corrida, y por la de carga lo dice.
+   */
+  guia?: ComoSePerforoElOval
+  /**
+   * A cuántos grados del eje de la rosca entró la broca (P-017 E7): 0 por la guía roscada; a pulso, los de la mirada, con un tope.
+   * Solo en los agujeros con rosca. Lo mira el bloqueado al asentar: pasados 5° cruza la rosca y no se traba (`seTraba`).
+   */
+  anguloGrados?: number
+  /** Se perforó por la guía roscada enroscada en el agujero (P-017 E7). */
+  conGuiaRoscada?: boolean
+  /**
+   * Hacia dónde va el túnel de la broca, hacia fuera del hueso y en el marco de la placa: a lo largo, a lo ancho y en la normal
+   * (P-017 E7). Solo si se torció: el tornillo que no se traba entra por él, torcido como él. En el marco de la placa y no de la
+   * escena, para que siga valiendo con la placa guardada en la sesión.
+   */
+  tunel?: [number, number, number]
 }
 
 export const AGUJERO_VIRGEN: EstadoDelAgujero = { perforado: null, medido: null }
@@ -324,6 +410,16 @@ export function largoDeLaSerie(mm: number, serie: SerieDeLargos): number {
   // Una millonésima de paso de margen: un espesor de 20 mm que llega como 20,000000001 no tiene que pedir el tornillo siguiente.
   const pasos = Math.ceil((mm - serie.minimoMm) / serie.pasoMm - 1e-6)
   return Math.min(serie.maximoMm, Math.max(serie.minimoMm, serie.minimoMm + pasos * serie.pasoMm))
+}
+
+/**
+ * El largo que se ofrece al coger un tornillo o elegirle otro diámetro (D-438): el que pidió el medidor, si se midió el orificio en
+ * curso, llevado a la serie de ese tornillo; si no, el que había, llevado igual. Se partía siempre del que había: el cortical de 3,5
+ * recortaba los 66 mm que pedía el medidor en la tibia a 60, el más largo de su serie, y el de 4,5 que la secuencia ponía en la mano
+ * después —el mismo modelo con otro diámetro, de la serie que llega a 110—, o el esponjosa que se cogía a mano, heredaban esos 60.
+ */
+export function largoQueSeOfrece(delMedidorMm: number | null, elQueHabiaMm: number, serie: SerieDeLargos): number {
+  return largoDeLaSerie(delMedidorMm ?? elQueHabiaMm, serie)
 }
 
 /** Lo que tiene que medir el tornillo para un espesor medido: el espesor, la placa y la holgura, y dos milímetros de punta. */
@@ -434,6 +530,22 @@ export interface TornilloPuesto {
   puntaFueraMm: number
   espesorMm: number
   bloqueado: boolean
+  /**
+   * Si el bloqueado de placa se trabó en la rosca del agujero (D-441). Solo lo llevan los bloqueados de placa puestos desde
+   * D-441: `false` es uno que entró en un agujero sin rosca y quedó con la cabeza suelta, y no cuenta como bloqueado. Sin el
+   * dato —los de antes, guardados en la sesión— se da por trabado, que es lo que se suponía.
+   */
+  trabado?: boolean
+  /**
+   * Comprimió al asentar en un óvalo (P-017 E6, D-442): es un tornillo de carga. Mientras siga apretado, otro de carga en el
+   * mismo fragmento no comprime, porque su cabeza sujeta la placa. Sin el dato —los de antes de D-442— no cuenta.
+   */
+  carga?: boolean
+  /**
+   * El bloqueado que no se trabó porque su agujero se perforó torcido (P-017 E7): los grados del túnel respecto del eje de la rosca.
+   * Sin él, un `trabado: false` es uno que entró donde no había rosca.
+   */
+  cruzadoGrados?: number
   aviso: string | null
   /** Pasa por este orificio del clavo («P1», «D2»…): es un tornillo de bloqueo (P-005 E6). */
   deClavo?: string
@@ -608,6 +720,11 @@ export interface EstadoDeLaFijacion {
    * ella, que es lo mismo que se anota en un agujero de placa.
    */
   trayectoria?: { largoMm: number; anguloConElEje: number; perforado: EstadoDelAgujero['perforado']; medido: EstadoDelAgujero['medido'] } | null
+  /**
+   * Lo brocado y medido en cada orificio del clavo (P-017 E10), por su nombre: la secuencia encadenada sigue por ellos como por los
+   * agujeros de la placa.
+   */
+  orificios?: { id: string; perforado: EstadoDelAgujero['perforado']; medido: EstadoDelAgujero['medido'] }[]
   /** Cuánto se ha comprimido la fractura con los tornillos puestos y con qué técnicas (P-004 E10); `null` si nada. */
   compresion?: { mm: number; tecnicas: ('excentrico' | 'deslizamiento' | 'rosca-parcial')[] } | null
 }
@@ -639,7 +756,8 @@ function tornillosPorFragmento(estado: EstadoDeLaFijacion, opciones: OpcionesDel
     .slice(0, 2)
     .map((t) => {
       const suyos = estado.tornillos.filter((s) => deLaPlaca(s) && porAgujero[s.agujero] === t.nodo)
-      return { nodo: t.nodo, nombre: nombreDe(t.nodo), tornillos: suyos.length, bloqueados: suyos.filter((s) => s.bloqueado).length }
+      // Un bloqueado sin trabar (D-441) es un tornillo con la cabeza suelta: cuenta como tornillo, no como bloqueado.
+      return { nodo: t.nodo, nombre: nombreDe(t.nodo), tornillos: suyos.length, bloqueados: suyos.filter((s) => s.bloqueado && s.trabado !== false).length }
     })
 }
 

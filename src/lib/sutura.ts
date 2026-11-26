@@ -16,6 +16,7 @@
  * acerca los bordes.
  */
 
+import type { EstadoDelCabo } from './cabosDeLaSutura'
 import type { PlanoBlando } from './planosBlandos'
 
 export type Vec3 = [number, number, number]
@@ -44,6 +45,12 @@ export interface PuntoDeSutura {
   hilo?: HiloDeSutura
   /** La puso «Cerrar el plano», de un clic, y no quien cose (P-013, pedido 16): su separación no se juzga una a una. */
   asistida?: boolean
+  /**
+   * Cómo están los cabos del nudo que tiene esta puntada, si tiene uno (P-017 E15, `cabosDeLaSutura.ts`): largos hasta que una
+   * tijera los corta, o en reparo con una pinza. Lo pone quien cose en cada puntada nueva, y viaja con ella en la sesión.
+   * Ausente en lo guardado antes de E15: cortados, que es como se dibujaban entonces.
+   */
+  cabos?: EstadoDelCabo
   /**
    * Dónde se picó. `punto` es dónde está **ahora**: al tirar del hilo el labio de la herida se mueve y se
    * lleva la puntada con él (D-171), y las medidas de la sutura se hacen con el sitio donde se picó, no con
@@ -273,7 +280,22 @@ export interface HiloDeSutura {
    * cae, y se dibuja como una grapa de acero. Ausente, hilo, que es lo que había.
    */
   tipo?: 'hilo' | 'corchete'
+  /**
+   * Cómo va el hilo en el cierre de un clic (D-434): corrido, simple o intradérmico. Decide dónde van las puntadas y cómo se
+   * dibujan. Ausente en lo cosido a mano y en lo guardado antes: una línea corrida, que es lo que se dibujaba.
+   */
+  punto?: TipoDePunto
 }
+
+/**
+ * El punto con que se cierra un plano (D-434). «Podrías ofrecerme el tipo de punto, plano a suturar y material», pidió el
+ * traumatólogo que lo probó, con su ejemplo: fascia, Vicryl 2-0, corrido; piel, nailon 3-0, simple, o corchetes.
+ *
+ * - **Corrido**: una sola hebra de punta a punta, que cruza la herida en cada pasada y se anuda en los dos extremos.
+ * - **Simple**: un punto por cruce, cada uno con su nudo a un lado de la herida y sus dos cabos cortos.
+ * - **Intradérmico**: la hebra va por dentro de la dermis, de un labio al otro; por fuera solo asoman los dos extremos.
+ */
+export type TipoDePunto = 'corrido' | 'simple' | 'intradermico'
 
 const HILOS: Readonly<Record<string, HiloDeSutura>> = {
   // Las suturas absorbibles van a lo profundo; la de 3-0 también al subcutáneo, que cae en el plano de la piel abierta. Las de
@@ -282,12 +304,18 @@ const HILOS: Readonly<Record<string, HiloDeSutura>> = {
   'sutura-vicryl-3-0': { grosorMm: 0.75, color: 0x7b5fc4, nombre: 'Vicryl 3-0', planos: ['fascia', 'piel'] },
   'sutura-nylon-3-0': { grosorMm: 0.7, color: 0x14141a, nombre: 'Nylon 3-0', planos: ['piel'] },
   'sutura-monocryl-5-0': { grosorMm: 0.5, color: 0xd8c9a0, nombre: 'Monocryl 5-0', planos: ['piel'] },
+  // La corchetera de piel (P-017 E16) cose con corchetes: los mismos que pone el cierre de un clic (`hiloDelCierre`, con su
+  // nombre, su grosor y su color), para que lo de un clic y lo puesto a mano sean una sola cosa.
+  'corchetera-piel': { grosorMm: 0.7, color: 0xb9bec6, nombre: 'Corchetes', planos: ['piel'], tipo: 'corchete' },
 }
 
 /** Qué hilo es un instrumento, o `null` si no es una sutura. */
 export function hiloDelInstrumento(i: { slug?: string | null; nombre: string }): HiloDeSutura | null {
   const conocido = i.slug ? HILOS[i.slug] : undefined
   if (conocido) return conocido
+  // Una corchetera creada a mano (P-017 E16): cose con corchetes. El extractor, que también los nombra, se reconoce antes
+  // (`comportamientoDelInstrumento`) y no llega aquí.
+  if (/corchetera|grapadora/i.test(i.nombre)) return HILOS['corchetera-piel']
   // Una sutura creada a mano: se reconoce por el nombre y se pinta con lo que diga.
   if (!/sutura|hilo|nylon|vicryl|monocryl|prolene|seda/i.test(i.nombre)) return null
   const oscuro = /nylon|prolene|seda/i.test(i.nombre)

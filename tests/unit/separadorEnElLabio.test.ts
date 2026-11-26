@@ -4,6 +4,7 @@ import { cortarCapa, sitioEnLaHerida, type HeridaEnCapa } from '@/components/sim
 import { prepararHerramienta } from '@/instrumental/herramienta3d'
 import {
   aplicarSeparadoresALasHeridas,
+  deLadoDeLaHerida,
   labioDelSeparador,
   labioEnLaPosicion,
   posarSeparador,
@@ -434,6 +435,43 @@ describe('el Hohmann apoyado en el hueso', () => {
     const grados = (mango.angleTo(mango0) * 180) / Math.PI
     expect(grados).toBeCloseTo(35, 0)
     expect(mango.dot(s.direccion)).toBeGreaterThan(0)
+  })
+
+  // D-432: «No he podido utilizar nunca el hohman». Solo se fijaba el mango y el giro alrededor de él quedaba al azar: la
+  // pala salía hacia cualquier lado, a menudo cruzada sobre la herida, y la punta no abrazaba el hueso.
+  it('la pala va hacia el labio que aparta, cerrado y abierto', () => {
+    const { piel } = pielYFascia()
+    for (const lado of [1, -1] as const) {
+      const s = enLaEscena(farabeuf({ tipo: 'palanca', plano: 'hueso', incision: undefined, aperturaMm: 0, lado }), piel)
+      s.direccion.multiplyScalar(lado)
+      for (const apertura of [0, s.datos.maximoMm]) {
+        s.datos.aperturaMm = apertura
+        posarSeparador(s, 1)
+        // El modelo lleva la pala hacia −Z, con el origen en la punta, en ángulo recto con el vástago.
+        const pala = new THREE.Vector3(0, 0, -1).applyQuaternion(s.instrumento.grupo.quaternion)
+        const mango = new THREE.Vector3(0, 1, 0).applyQuaternion(s.instrumento.grupo.quaternion)
+        expect(pala.dot(mango)).toBeCloseTo(0, 6)
+        // En el plano de la normal y del lado que aparta: ni cruzada sobre la herida ni a lo largo de ella.
+        expect(pala.dot(new THREE.Vector3().crossVectors(s.normal, s.direccion).normalize())).toBeCloseTo(0, 6)
+        // Hacia el labio que aparta y, cerrado, hacia abajo: rodea el borde del hueso. Abierto, la báscula de 35° la acerca a la
+        // normal, pero sigue del lado que aparta.
+        expect(pala.dot(s.direccion)).toBeGreaterThan(apertura === 0 ? 0.5 : 0.1)
+        if (apertura === 0) expect(pala.dot(s.normal)).toBeLessThan(0)
+      }
+    }
+  })
+
+  it('el hueso hondo bajo el abordaje se reconoce por lo que se aparta de lado, no por lo hondo', () => {
+    const { piel } = pielYFascia()
+    // Nueve centímetros bajo la piel, como el fémur de un muslo grueso: más de lo que `posicionBajoLaHerida` admite.
+    const hueso = new THREE.Vector3(5, 8, -HONDURA_PARA_CAMBIAR_DE_PLANO_MM - 10)
+    expect(posicionBajoLaHerida(piel, hueso, 1)).toBeNull()
+    const bajo = deLadoDeLaHerida(piel, hueso, 1)!
+    expect(bajo.t).toBeCloseTo(25 / 40, 2)
+    // El trazo va por y = 0,3.
+    expect(bajo.deLadoMm).toBeCloseTo(7.7, 1)
+    expect(bajo.deLadoMm).toBeLessThan(LIMITE_PARA_COLOCAR_MM)
+    expect(deLadoDeLaHerida(piel, new THREE.Vector3(5, 40, -HONDURA_PARA_CAMBIAR_DE_PLANO_MM - 10), 1)!.deLadoMm).toBeGreaterThan(LIMITE_PARA_COLOCAR_MM)
   })
 })
 

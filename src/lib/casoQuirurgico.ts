@@ -9,7 +9,7 @@ import type { PiezaDelCaso } from '@/components/simulador/LienzoQuirurgico'
 import type { Encuadre } from '@/lib/aritmeticaDelEncuadre'
 import { ajustesValidos, type AjustesDeInstrumento } from '@/instrumental/modelo'
 import type { EjeLargo } from '@/lib/reduccion'
-import { companerosDeLasPlacas, quePuedeColocar } from '@/lib/fijacion'
+import { COMPANEROS_DE_LA_SUTURA, COMPANEROS_DEL_CLAVO, COMPANEROS_DEL_TORNILLO, companerosDeLasPlacas, quePuedeColocar } from '@/lib/fijacion'
 import { categoriaDelInstrumento } from '@/lib/instrumental'
 import { objetivoDelPaso, type Objetivo } from '@/lib/simulador'
 import { transformacionValida } from '@/lib/reduccionAutomatica'
@@ -223,10 +223,15 @@ function instrumentoDeBandeja(bruto: unknown): InstrumentoDeBandeja | null {
     // `categoriaDelInstrumento` aquí, donde el documento se vuelve instrumento de
     // la consola, y no en cada sitio que la lee: la mesa, los insumos y «Añadir a
     // la bandeja» tienen que poner el bisturí en el mismo sitio (D-270).
-    categoria: categoriaDelInstrumento({ categoria: texto(doc.categoria), slug: texto(doc.slug), nombre }),
+    categoria: categoriaDelInstrumento({ categoria: texto(doc.categoria), slug: texto(doc.slug) ?? texto(doc.__slugEquivalente), nombre }),
     // El identificador con que se reconoce qué hace en la escena (corta,
-    // separa, perfora): ver `comportamientoDelInstrumento`.
-    slug: texto(doc.slug),
+    // separa, perfora): ver `comportamientoDelInstrumento`. Un instrumento viejo
+    // sin `slug` lleva el de su equivalente de la base (D-428,
+    // `equivalenteEnLaBase.ts`): hace lo mismo que él, y no lo que adivinaba su
+    // nombre.
+    slug: texto(doc.slug) ?? texto(doc.__slugEquivalente),
+    // Para no tomarlo por la fila de la base al quitar repetidos de la mesa.
+    slugPrestado: !texto(doc.slug) && texto(doc.__slugEquivalente) ? true : undefined,
     // Lo que el editor escribió en el instrumento y el modelo no dice (P-004 E6): los orificios de una placa y el largo de un tornillo.
     orificios: typeof doc.orificios === 'number' ? doc.orificios : null,
     largoMm: typeof doc.largoMm === 'number' ? doc.largoMm : null,
@@ -306,7 +311,29 @@ function bandejaDelCaso(pasos: Documento[], declarado: unknown): InstrumentoDeBa
   for (const bruto of Array.isArray(declarado) ? declarado : []) agregar(bruto)
   for (const crudo of pasos) agregar((crudo as Documento)?.instrumento)
 
-  return [...porId.values()].sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'))
+  return sinRepetidosDeLaMesa([...porId.values()]).sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'))
+}
+
+/**
+ * Lo que la mesa completa trae dos veces (D-428): un instrumento viejo sin `slug` y la fila de la base a la que equivale
+ * («Pinza de reducción» y «Pinza de reducción con puntas») hacen lo mismo y se ven igual, y el residente no tiene cómo
+ * saber cuál es «el bueno». Se queda uno.
+ *
+ * Manda lo que el caso pide: si un paso o la bandeja declarada nombran la fila vieja, se queda esa y sale la de la base
+ * que trajo la mesa por omisión, porque el paso se califica por su `id` y la otra se daría por equivocada. Si los dos
+ * llegaron por omisión, se queda la de la base. Si el caso pide los dos, se quedan los dos: lo decidió su autor.
+ */
+function sinRepetidosDeLaMesa(lista: InstrumentoDeBandeja[]): InstrumentoDeBandeja[] {
+  const porSlug = new Map<string, InstrumentoDeBandeja[]>()
+  for (const i of lista) if (i.slug) porSlug.set(i.slug, [...(porSlug.get(i.slug) ?? []), i])
+  const fuera = new Set<string>()
+  for (const grupo of porSlug.values()) {
+    if (grupo.length < 2) continue
+    const pedidos = grupo.filter((i) => !i.porOmision)
+    const quedan = pedidos.length > 0 ? pedidos : [grupo.find((i) => !i.slugPrestado) ?? grupo[0]]
+    for (const i of grupo) if (!quedan.includes(i)) fuera.add(i.id)
+  }
+  return fuera.size === 0 ? lista : lista.filter((i) => !fuera.has(i.id))
 }
 
 /** Lo que hay en la bandeja de un caso, declarado o pedido por un paso: los documentos de instrumento que llegaron poblados. */
@@ -341,7 +368,13 @@ export function companerosQueFaltan(documento: Documento): string[] {
       .map((b) => (b && typeof b === 'object' ? texto((b as Documento).slug) : null))
       .filter((x): x is string => Boolean(x)),
   )
-  return companerosDeLasPlacas(slugsDePlacasDelCaso(documento)).filter((c) => !yaEstan.has(c))
+  // Y los de sus clavos (D-438): el perno y la broca de 4,2. Y los de sus tornillos sueltos (D-440): el destornillador que les
+  // calza, sin el que no entran.
+  const clavos = [...yaEstan].filter((s) => s in COMPANEROS_DEL_CLAVO)
+  const tornillos = [...yaEstan].filter((s) => s in COMPANEROS_DEL_TORNILLO)
+  // Y los de sus hilos (P-017 E15): el portaagujas y la tijera de hilos, sin los que el hilo no se usa.
+  const hilos = [...yaEstan].filter((s) => s in COMPANEROS_DE_LA_SUTURA)
+  return companerosDeLasPlacas([...slugsDePlacasDelCaso(documento), ...clavos, ...tornillos, ...hilos]).filter((c) => !yaEstan.has(c))
 }
 
 /** El documento del caso con los compañeros de su placa añadidos a la bandeja, marcados como tales. */

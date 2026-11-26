@@ -3,12 +3,16 @@ import { aplicarEntorno, prepararHerramienta, type HerramientaCargada } from '@/
 import { cargarModeloDelInstrumento } from '@/instrumental/cargarModelo'
 import type { EjeLargo } from '@/lib/reduccion'
 import type { EstadoDelAgujero, TornilloPuesto } from '@/lib/fijacion'
+import type { EstadoDelOrificio } from '@/lib/pernoDelClavo'
 import type { ContornoDeLaPlaca } from '@/lib/contornoDeLaPlaca'
 import type { RangosDelAjuste } from '@/lib/ejesAnatomicos'
 import type { Huella } from '@/lib/periostio'
+import type { AjustesDeInstrumento } from '@/instrumental/modelo'
 import type { PerforacionDeLaTrayectoria, CompresionTotal } from '@/lib/compresion'
 import { ajustarPlaca, clonarConRecursos, colocarPlaca, crearImplantes } from './implantesEnLaEscena'
-import { cambiarLaGuia, colocarElClavo, colocarLaGuia, crearEnclavado, istmoDelHueso, medirElCanal, ponerElCanal, ponerLaEntrada } from './enclavadoEnLaEscena'
+import { cambiarLaGuia, colocarElClavo, colocarElDedo, colocarLaGuia, crearEnclavado, istmoDelHueso, medirElCanal, ponerElCanal, ponerLaEntrada } from './enclavadoEnLaEscena'
+import { colocarInstrumento } from './exposicionEnLaEscena'
+import { abrirElFemur, actualizarLaCefalica, crearLaGuiaCefalica, crearLaHoja, medirLaEntradaEnElFemur } from './caderaEnLaEscena'
 import { colocarBloque, crearInjerto, MAXIMO_DE_TROZOS } from './injertoEnLaEscena'
 import { reponerHuellas, crearPeriostio } from './periostioEnLaEscena'
 import type { Taller } from './LienzoQuirurgico'
@@ -56,6 +60,8 @@ export interface LoColocadoGuardado {
     contorno?: ContornoDeLaPlaca
     ajuste: { largoMm: number; ladoMm: number; giroGrados: number }
     fijada: boolean
+    /** Si ya se corrió al perforar sin sujetarla (P-017 E13): sin esto, al recargar se volvería a correr con la broca siguiente. */
+    seCorrioAlPerforar?: boolean
     rangos?: RangosDelAjuste
     sentidoDelLado?: 1 | -1 | 0
     agujeros: [number, EstadoDelAgujero][]
@@ -71,6 +77,8 @@ export interface LoColocadoGuardado {
     largoMm: number
     anguloConElEje: number
     perforaciones: PerforacionDeLaTrayectoria[]
+    /** Ya recibió su tornillo (D-437): sin esto, la secuencia restaurada volvía a pedir el tornillo que ya estaba puesto. */
+    atornillada?: boolean
   }
   periostio?: Huella[]
   enclavado?: {
@@ -78,10 +86,30 @@ export interface LoColocadoGuardado {
     guia?: { avanceMm: number; atascada: boolean; aviso: string | null }
     cabezasMm: number[]
     dedoPuesto: boolean
+    /** El modelo del dedo puesto (P-017 E13). Las sesiones de antes no lo traen: el dedo ayuda a la guía, pero no se ve. */
+    dedoModelo?: { url: string; ajustes: AjustesDeInstrumento | null }
     guiaCambiada: boolean
     arcoMontado: boolean
+    /** El impactador enroscado en el arco (P-017 E9). Las sesiones de antes no lo traen: sin él, no está. */
+    impactadorMontado?: boolean
+    /** Lo brocado y medido en cada orificio del clavo (P-017 E10), por su nombre. */
+    orificios?: [string, EstadoDelOrificio][]
     clavo?: { diametroMm: number; largoMm: number; nombre: string; avanceMm: number; golpes: number; avisoDelGolpe: string | null }
     bloqueos: { orificio: string; zona: 'proximal' | 'distal'; tornilloId: number; punteria: 'acierta' | 'roza' | 'falla'; bloquea: boolean }[]
+    /**
+     * Lo del PFNA (P-017 E11): el giro del clavo, el fémur abierto con la de 17 y lo del cuello. Las sesiones de antes no lo traen,
+     * y sin ello el clavo queda sin girar y sin nada en el cuello.
+     */
+    versionGrados?: number
+    apertura?: boolean
+    cefalica?: {
+      guiaMm: number | null
+      lecturaMm: number | null
+      corticalAbierta: boolean
+      fresadoMm: number | null
+      hoja: { largoMm: number; bloqueada: boolean } | null
+      guiaRetirada: boolean
+    }
   }
   injerto?: {
     esponjosoCc: number
@@ -162,6 +190,7 @@ export function serializarLoColocado(t: Taller): string {
       contorno: placa.contorno?.contorno,
       ajuste: { ...placa.ajuste },
       fijada: placa.fijada,
+      ...(placa.seCorrioAlPerforar ? { seCorrioAlPerforar: true } : {}),
       rangos: placa.rangos,
       sentidoDelLado: placa.sentidoDelLado,
       agujeros: [...placa.agujeros.entries()],
@@ -186,6 +215,7 @@ export function serializarLoColocado(t: Taller): string {
       largoMm: tray.largoMm,
       anguloConElEje: tray.anguloConElEje,
       perforaciones: [...tray.perforaciones],
+      ...(tray.atornillada ? { atornillada: true } : {}),
     }
   }
   if (periostio) {
@@ -202,12 +232,29 @@ export function serializarLoColocado(t: Taller): string {
       guia: e.guia ? { avanceMm: e.guia.avanceMm, atascada: e.guia.atascada, aviso: e.guia.aviso } : undefined,
       cabezasMm: [...e.cabezasMm],
       dedoPuesto: e.dedoPuesto,
+      ...(e.dedoPuesto && e.dedoModelo ? { dedoModelo: { url: e.dedoModelo.url, ajustes: e.dedoModelo.ajustes } } : {}),
       guiaCambiada: e.guiaCambiada,
       arcoMontado: e.arcoMontado,
+      ...(e.impactadorMontado ? { impactadorMontado: true } : {}),
+      ...(e.orificios.size ? { orificios: [...e.orificios] } : {}),
       clavo: e.clavo
         ? { diametroMm: e.clavo.diametroMm, largoMm: e.clavo.largoMm, nombre: e.clavo.nombre, avanceMm: e.clavo.avanceMm, golpes: e.clavo.golpes, avisoDelGolpe: e.clavo.avisoDelGolpe }
         : undefined,
       bloqueos: e.bloqueos.map((b) => ({ ...b })),
+      ...(e.versionGrados ? { versionGrados: e.versionGrados } : {}),
+      ...(e.apertura ? { apertura: true } : {}),
+      ...(e.cefalica.guia || e.cefalica.hoja || e.cefalica.medida
+        ? {
+            cefalica: {
+              guiaMm: e.cefalica.guia?.avanceMm ?? null,
+              lecturaMm: e.cefalica.medida?.lecturaMm ?? null,
+              corticalAbierta: e.cefalica.corticalAbierta,
+              fresadoMm: e.cefalica.fresadoMm,
+              hoja: e.cefalica.hoja ? { largoMm: e.cefalica.hoja.largoMm, bloqueada: e.cefalica.hoja.bloqueada } : null,
+              guiaRetirada: e.cefalica.guiaRetirada,
+            },
+          }
+        : {}),
     }
   }
   if (inj) {
@@ -329,6 +376,7 @@ export async function restaurarLoColocado(texto: string, c: ContextoDeLaRestaura
       largoMm: q.largoMm,
       anguloConElEje: q.anguloConElEje,
       perforaciones: [...q.perforaciones],
+      ...(q.atornillada ? { atornillada: true } : {}),
     }
   }
 
@@ -359,15 +407,23 @@ export async function restaurarLoColocado(texto: string, c: ContextoDeLaRestaura
       const distal = q.entrada.distal ? buscar(q.entrada.distal) : null
       if (proximal) {
         const punto = vector(q.entrada.punto)
-        const canal = medirElCanal({
-          entrada: punto,
-          cajaProximal: new THREE.Box3().setFromObject(proximal),
-          cajaDistal: distal ? new THREE.Box3().setFromObject(distal) : null,
-          eje: c.ejeLargo,
-          milimetrosPorUnidad: mm,
-          istmoMm: istmoDelHueso(proximal),
-        })
-        ponerLaEntrada(escena, e, punto, vector(q.entrada.normal), canal, mm, { proximal, distal })
+        // En el fémur (P-017 E11) se vuelve a medir como se midió: por el eje de la diáfisis y juzgada en la punta del trocánter.
+        const enElFemur = medirLaEntradaEnElFemur({ punto, pieza: proximal, huesos: c.huesos(), eje: c.ejeLargo, milimetrosPorUnidad: mm, istmoMm: istmoDelHueso(proximal) })
+        if (enElFemur) {
+          ponerLaEntrada(escena, e, punto, vector(q.entrada.normal), enElFemur.canal, mm, { proximal, distal, ejeDelCanal: enElFemur.ejeDelCanal }, enElFemur.juicio)
+        } else {
+          const canal = medirElCanal({
+            entrada: punto,
+            cajaProximal: new THREE.Box3().setFromObject(proximal),
+            cajaDistal: distal ? new THREE.Box3().setFromObject(distal) : null,
+            eje: c.ejeLargo,
+            milimetrosPorUnidad: mm,
+            istmoMm: istmoDelHueso(proximal),
+          })
+          ponerLaEntrada(escena, e, punto, vector(q.entrada.normal), canal, mm, { proximal, distal })
+        }
+        if (q.apertura) abrirElFemur(escena, e, mm)
+        e.versionGrados = q.versionGrados ?? 0
         if (q.guia) {
           colocarLaGuia(escena, e, q.guia.avanceMm, mm)
           if (e.guia) {
@@ -388,8 +444,28 @@ export async function restaurarLoColocado(texto: string, c: ContextoDeLaRestaura
       }
     }
     e.dedoPuesto = q.dedoPuesto
+    // El dedo vuelve al canal con su modelo (P-017 E13), por la entrada que se acaba de reponer: sin ella no hay canal donde ponerlo.
+    if (q.dedoPuesto && q.dedoModelo && e.entrada) {
+      e.dedoModelo = { url: q.dedoModelo.url, ajustes: q.dedoModelo.ajustes }
+      colocarElDedo(e, colocarInstrumento(escena, q.dedoModelo.url, q.dedoModelo.ajustes, t.entorno ?? null, 1000 / mm).grupo, mm)
+    }
     e.arcoMontado = q.arcoMontado
+    // Sin arco no hay dónde enroscarlo: una sesión que lo diga igual no lo pone.
+    e.impactadorMontado = !!q.impactadorMontado && q.arcoMontado
     e.bloqueos = q.bloqueos.map((b) => ({ ...b }))
+    // Lo brocado y medido en los orificios (P-017 E10), solo con el clavo puesto: sin él no hay orificios.
+    e.orificios = new Map(e.clavo ? (q.orificios ?? []).map(([id, o]) => [id, { ...o }] as const) : [])
+    // Lo del cuello (P-017 E11), con el clavo puesto: se rehace por la línea del brazo, que sale del clavo y de la cadera medida.
+    if (q.cefalica && e.clavo) {
+      const k = e.cefalica
+      k.guia = q.cefalica.guiaMm !== null ? { avanceMm: q.cefalica.guiaMm, malla: crearLaGuiaCefalica() } : null
+      k.medida = q.cefalica.lecturaMm !== null ? { lecturaMm: q.cefalica.lecturaMm } : null
+      k.corticalAbierta = q.cefalica.corticalAbierta
+      k.fresadoMm = q.cefalica.fresadoMm
+      k.hoja = q.cefalica.hoja ? { ...q.cefalica.hoja, malla: crearLaHoja() } : null
+      k.guiaRetirada = q.cefalica.guiaRetirada
+    }
+    if (e.clavo) actualizarLaCefalica(escena, e, c.huesos(), c.ejeLargo, mm)
   }
 
   // --- la placa y los tornillos: esperan a sus modelos ------------------------------------------------------------------
@@ -428,6 +504,7 @@ export async function restaurarLoColocado(texto: string, c: ContextoDeLaRestaura
           const a = g.placa.ajuste
           if (a.largoMm !== 0 || a.ladoMm !== 0 || a.giroGrados !== 0) ajustarPlaca(placa, c.huesos(), a)
           placa.fijada = g.placa.fijada
+          if (g.placa.seCorrioAlPerforar) placa.seCorrioAlPerforar = true
           placa.rangos = g.placa.rangos
           placa.sentidoDelLado = g.placa.sentidoDelLado
           placa.agujeros = new Map(g.placa.agujeros)

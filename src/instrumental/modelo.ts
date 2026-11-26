@@ -57,6 +57,18 @@ export interface MetaDeRaiz {
   alturas: [number, number][]
   formas: FormaDeclaradaDelAgujero[]
   largoDelOval?: number
+  /**
+   * El gancho de una placa de clavícula (P-017 E17), en mm y en el marco de Blender: lo que mide de hondo (de la cara de
+   * abajo del cuerpo a la de arriba de su punta), desde qué Y deja de ser cuerpo y unos puntos de la cara de arriba de su
+   * punta, donde se mide contra el acromion. Solo lo trae la placa en gancho.
+   */
+  gancho?: GanchoDeclarado
+}
+
+export interface GanchoDeclarado {
+  profundidad: number
+  desde: number
+  apoyo: [number, number, number][]
 }
 
 /** Las formas de agujero que puede declarar un modelo: las mismas que `FormaDelAgujero` de `src/lib/compresion.ts`. */
@@ -133,7 +145,24 @@ export function metaDeRaiz(extras: unknown): MetaDeRaiz | null {
     alturas,
     formas,
     largoDelOval: positivo(th.largo_del_oval),
+    gancho: ganchoDeclarado(th.gancho),
   }
+}
+
+/**
+ * El gancho, si viene entero: una profundidad positiva, un `desde` y al menos un punto de apoyo. Uno a medias no se
+ * usa: sin profundidad no hay qué juzgar, y sin puntos no se sabe dónde queda su punta.
+ */
+function ganchoDeclarado(v: unknown): GanchoDeclarado | undefined {
+  if (!v || typeof v !== 'object' || Array.isArray(v)) return undefined
+  const g = v as Record<string, unknown>
+  const finito = (n: unknown): n is number => typeof n === 'number' && Number.isFinite(n)
+  if (!finito(g.profundidad) || g.profundidad <= 0 || !finito(g.desde)) return undefined
+  const apoyo = (Array.isArray(g.apoyo) ? g.apoyo : []).flatMap((p): [number, number, number][] =>
+    Array.isArray(p) && p.length === 3 && p.every(finito) ? [[p[0] as number, p[1] as number, p[2] as number]] : [],
+  )
+  if (apoyo.length === 0) return undefined
+  return { profundidad: g.profundidad, desde: g.desde, apoyo }
 }
 
 /** Un par de números finitos, como lo escribe `meta_raiz`: o el par o nada. */

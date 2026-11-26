@@ -55,10 +55,12 @@ describe('el hilo en la escena', () => {
     const sutura = crearSutura(taller.escena!, HILO)
     sutura.puntos.push(punto(-10, 5, 1, true), punto(-10, -5, -1), punto(0, -5, -1))
     reconstruirHilo(sutura, mallasVisibles(taller.raiz!), 1)
-    const tubos = sutura.hechos.filter((o) => (o as THREE.Mesh).geometry instanceof THREE.TubeGeometry)
+    const tubos = sutura.hechos.filter((o) => (o as THREE.Mesh).geometry instanceof THREE.TubeGeometry && o.name !== 'cabo')
     const nudos = sutura.hechos.filter((o) => (o as THREE.Mesh).geometry instanceof THREE.SphereGeometry)
     expect(tubos).toHaveLength(1)
     expect(nudos).toHaveLength(3)
+    // Y anudada en sus dos puntas, con dos cabos en cada nudo (P-017 E15).
+    expect(sutura.hechos.filter((o) => o.name === 'cabo')).toHaveLength(4)
     // El hilo no es del modelo: el rayo del lienzo no lo toca.
     expect(sutura.grupo.parent).toBe(taller.escena)
     expect(taller.raiz!.getObjectByName('sutura')).toBeUndefined()
@@ -71,7 +73,7 @@ describe('el hilo en la escena', () => {
     const sutura = crearSutura(taller.escena!, HILO)
     sutura.puntos.push(punto(-10, 5, 1, true), punto(-10, -5, -1), punto(10, 5, 1, true), punto(10, -5, -1))
     reconstruirHilo(sutura, mallasVisibles(taller.raiz!), 1)
-    expect(sutura.hechos.filter((o) => (o as THREE.Mesh).geometry instanceof THREE.TubeGeometry)).toHaveLength(2)
+    expect(sutura.hechos.filter((o) => (o as THREE.Mesh).geometry instanceof THREE.TubeGeometry && o.name !== 'cabo')).toHaveLength(2)
   })
 
   it('reconstruir no acumula tubos: los de antes se sueltan', () => {
@@ -80,7 +82,9 @@ describe('el hilo en la escena', () => {
     sutura.puntos.push(punto(-10, 5, 1, true), punto(-10, -5, -1))
     reconstruirHilo(sutura, mallasVisibles(taller.raiz!), 1)
     reconstruirHilo(sutura, mallasVisibles(taller.raiz!), 1)
-    expect(sutura.grupo.children).toHaveLength(3)
+    // El tubo, las dos bolas y los cuatro cabos de los dos nudos de las puntas (P-017 E15).
+    expect(sutura.grupo.children.filter((o) => o.name !== 'cabo')).toHaveLength(3)
+    expect(sutura.grupo.children.filter((o) => o.name === 'cabo')).toHaveLength(4)
   })
 })
 

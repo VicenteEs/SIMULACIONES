@@ -85,7 +85,7 @@ import { MenuDeMovimiento, type SeleccionDeMovimiento } from './MenuDeMovimiento
 import { CuadroDeReduccion, type EleccionDeLaReduccion } from './CuadroDeReduccion'
 import { CuadroDelCierre, type EstadoDelPlanoQueSeCierra } from './CuadroDelCierre'
 import { DemostracionDelPaso } from './DemostracionDelPaso'
-import { EL_PLANO, type PlanoQueSeCierra } from '@/lib/cierreDeUnClic'
+import { EL_PLANO, textoDelSubcutaneo, type PlanoQueSeCierra } from '@/lib/cierreDeUnClic'
 import { textoDeLaHeridaCerrada } from '@/lib/planosDeLaSutura'
 import type { HiloDeSutura } from '@/lib/sutura'
 import { MenuDelObjeto } from './MenuDelObjeto'
@@ -102,8 +102,11 @@ import { ACCIONES_DE_LA_PLACA, ajusteDeLaPlacaPorPaso, lecturaDelMovimiento } fr
 import { acotar, giroEnvuelto } from '@/lib/ejesAnatomicos'
 import { textoDelDesplazamiento } from '@/lib/ejesAnatomicos'
 import { textoDeLaBroca } from '@/lib/profundidadDeLaBroca'
+import { nombreDeLaTalla, textoDelAvellanado } from '@/lib/tallaDelAgujero'
 import { textoDelTornilloQueEntra } from '@/lib/tornilloQueEntra'
 import { diametroDelTornilloDeLaPlaca, NOMBRE_DE_LA_TECNICA } from '@/lib/compresion'
+import type { ExtremoDeLaGuia } from '@/lib/guiaDeBrocaDcp'
+import { textoAMano, textoDeLaProteccion, vaEnElMotor } from '@/lib/camisaYMotor'
 import { PanelDeCompresion } from './PanelDeCompresion'
 import { ElegirPlacaRecta } from './ElegirPlacaRecta'
 import {
@@ -121,6 +124,7 @@ import {
 import { RadiografiaPostoperatoria } from './RadiografiaPostoperatoria'
 import { AsaDeAncho } from './AsaDeAncho'
 import type { EstadoDeLaMesa } from './mesaDeModelado'
+import type { EstadoDeLaPlantilla } from './plantillaEnLaEscena'
 import type { EstadoDelPeriostio } from './periostioEnLaEscena'
 import type { EstadoDeLosAlambres } from '@/lib/alambreDeKirschner'
 import { textoDeLaExposicion } from '@/lib/periostio'
@@ -132,9 +136,11 @@ import {
   loQueFaltaParaElClavo,
   clavoPrevisto as elClavoPrevisto,
   medidasDelClavoEnElNombre,
+  nombreDelClavoPrevisto,
   siguienteCabeza,
   type EstadoDelEnclavado,
 } from '@/lib/enclavado'
+import { LARGOS_DE_LA_HOJA_MM, PASO_DE_LA_VERSION_GRADOS, esClavoCefalomedular, llevaHoja } from '@/lib/hojaCefalica'
 import { intervencionPropuesta, type DatosDeLaLamina } from '@/lib/laminaPostoperatoria'
 import {
   MANGUITO_DESINFLADO,
@@ -161,14 +167,20 @@ import {
 import { RelojesDeLaConsola } from './RelojesDeLaConsola'
 import {
   ETAPAS_DE_FIJACION,
-  diametrosDelTipo,
+  diametroQueEntra,
+  diametrosDelTornillo,
+  esAgujeroDeDeslizamiento,
   instrumentoDeLaEtapa,
+  nombreDeLaRosca,
   preferenciasDeLaPlacaFijada,
+  roscaDelTornillo,
+  roscasDelTornillo,
   siguienteDeLaSecuencia,
   TIPOS_DE_TORNILLO,
   definicionDelTipo,
   textoDeLaSecuencia,
   tipoDelTornillo,
+  tornilloDelDeslizamiento,
   type EtapaDeFijacion,
 } from '@/lib/tornillos'
 import type { EstadoDeLaBroca, EstadoDeLaTrayectoria, EstadoDelCampo, EstadoDelTornilloQueEntra, SucesoDeFijacion } from './LienzoQuirurgico'
@@ -256,6 +268,10 @@ import { instrumentosParaActuar } from '@/lib/abordajeDelMusculo'
 import { agruparInsumos, anotarUso, filasParaLaBandeja, resumenDeInsumos, type RegistroDeInsumos } from '@/lib/insumos'
 import type { AjustesDeInstrumento, ArticulacionDeclarada } from '@/instrumental/modelo'
 import { comportamientoDelInstrumento, guiaDelInstrumento } from '@/lib/comportamientoDelInstrumento'
+import { avisoDeLosCabos, type TijeraDelHilo } from '@/lib/cabosDeLaSutura'
+import { avisoSinPortaagujas, textoDeLaAgujaMontada } from '@/lib/portaagujas'
+import { avisoSinCorchetera } from '@/lib/corchetes'
+import { avisoSinDestornillador, conQueSeMete, slugDelDestornilladorQuePide, textoDeConQueSeMete } from '@/lib/destornilladorDelTornillo'
 import { InstrumentoArticulado } from './InstrumentoArticulado'
 import { PanelDeFluoroscopia } from './PanelDeFluoroscopia'
 import {
@@ -276,7 +292,6 @@ import {
   type ModoDeEscopia,
 } from './ajustesDeLaImagen'
 import {
-  PROYECCIONES_DE_FLUOROSCOPIA,
   SEGUNDOS_DE_ESCOPIA_ALTOS,
   SIN_DESPLAZAMIENTO,
   ladoDeLaImagen,
@@ -286,6 +301,7 @@ import {
   type AjustesDeLaImagen,
   type DesplazamientoDeLaImagen,
   type ProyeccionDeFluoroscopia,
+  proyeccionesDisponibles,
 } from '@/lib/radiografia'
 import {
   adviertePorLaTension,
@@ -323,9 +339,11 @@ import {
   claseDelTornillo,
   focoBloqueado,
   largoDeLaSerie,
+  largoQueSeOfrece,
   resumenDeLaFijacion,
   serieDelTornillo,
   type EstadoDeLaFijacion,
+  type EstadoDelAgujero,
 } from '@/lib/fijacion'
 import { paraComparar } from '@/lib/catalogosAmpliables'
 import { claveDeLaConsolaDelEditor, guardarEnsayoDeLaConsola, leerEnsayoDeLaConsola } from '@/lib/ensayoDelEditor'
@@ -414,6 +432,8 @@ export interface InstrumentoDeBandeja {
   categoria?: string | null
   /** Con qué identificador se reconoce qué hace en la escena (corta, separa, perfora). */
   slug?: string | null
+  /** El `slug` no es suyo: es una fila vieja que toma el de su equivalente de la base (D-428, `equivalenteEnLaBase.ts`). */
+  slugPrestado?: boolean
   /** Lo trajo la placa de la bandeja y no el caso: tornillo, broca, medidor o destornillador de esa placa (P-003 E6). */
   paraLaPlaca?: boolean
   /** Está porque la mesa es completa y no porque el caso lo pida (P-004 E3): no se precarga hasta abrir su categoría. */
@@ -700,6 +720,16 @@ const MODO_MODELAR: { valor: Modo; etiqueta: string; ayuda: string; icono: Lucid
 }
 
 /**
+ * El mismo modo con la plantilla de aluminio en la mano (P-017 E14): no dobla una placa de la mesa, sino que se aprieta contra el hueso. Con la ayuda
+ * del alicate, quien tenía la plantilla leía que había que llevar una placa a la mesa para empezar, y la plantilla se moldea antes que la placa.
+ */
+const MODO_MODELAR_CON_LA_PLANTILLA: typeof MODO_MODELAR = {
+  ...MODO_MODELAR,
+  ayuda:
+    'Modelar: un clic sobre el hueso, donde irá la placa, aprieta la plantilla contra él y copia su forma; otro clic la vuelve a moldear. Con una placa en la mesa de modelado, la plantilla se pone a su lado y la consola dice lo que le falta a la placa en cada puente.',
+}
+
+/**
  * El modo del Freer y los periostótomos (P-005 E2): se despega el periostio de la cortical donde irá la placa. Mantener pulsado y arrastrar deja una franja de
  * hueso expuesto del ancho de la hoja.
  */
@@ -750,7 +780,7 @@ const TODOS_LOS_MODOS = [
 
 const NOMBRE_DEL_MODO_DE_JUEGO: Record<ModoDeJuego, string> = { practica: 'práctica', evaluacion: 'evaluación' }
 
-const NOMBRE_DE_LA_PROYECCION: Record<ProyeccionDeFluoroscopia, string> = { ap: 'AP', lateral: 'lateral', oblicua: 'oblicua' }
+const NOMBRE_DE_LA_PROYECCION: Record<ProyeccionDeFluoroscopia, string> = { ap: 'AP', lateral: 'lateral', oblicua: 'oblicua', axial: 'axial de la cadera' }
 
 /**
  * La cuenta del recorrido que se guarda con el avance (P-009): lo que decide lo que vale cada paso. El recorrido de la
@@ -855,6 +885,16 @@ type LecturaDeMedida = {
  */
 function enfocarDespues(boton: RefObject<HTMLButtonElement | null>) {
   requestAnimationFrame(() => boton.current?.focus())
+}
+
+/**
+ * Con qué tijera corta los cabos el instrumento de la mano (P-017 E15): la que también corta tejido es la de Mayo, y la que solo
+ * corta hilo, la de hilos. La Metzenbaum no los corta: se mella.
+ */
+function tijeraDelHilo(que: { cortaHilo: 'corta' | 'se-mella' | null; corta: unknown }): TijeraDelHilo | null {
+  if (que.cortaHilo === 'se-mella') return 'metzenbaum'
+  if (que.cortaHilo === 'corta') return que.corta ? 'mayo' : 'hilos'
+  return null
 }
 
 function instrumentoPorId(bandeja: readonly InstrumentoDeBandeja[], id: string | null): InstrumentoDeBandeja | null {
@@ -1035,6 +1075,8 @@ export function ConsolaQuirurgica({
   const [claveDelLienzo, setClaveDelLienzo] = useState(0)
   // La placa que está en la mesa de modelado, si hay una (P-005 E1): la dice el lienzo cada vez que cambia.
   const [mesaDeModelado, setMesaDeModelado] = useState<EstadoDeLaMesa | null>(null)
+  /** La plantilla de aluminio moldeada en el hueso (P-017 E14): lo que copió. */
+  const [plantillaMoldeada, setPlantillaMoldeada] = useState<EstadoDeLaPlantilla | null>(null)
   // El periostio despegado (P-005 E2): lo dice el lienzo al soltar cada pasada. Y qué hoja del instrumento está elegida (`null`: la primera).
   const [periostioDespegado, setPeriostioDespegado] = useState<EstadoDelPeriostio | null>(null)
   const [anchoDeLaHoja, setAnchoDeLaHoja] = useState<number | null>(null)
@@ -1043,6 +1085,8 @@ export function ConsolaQuirurgica({
   // El enclavado endomedular (P-005 E4): lo dice el lienzo tras cada paso. Y qué cabeza de fresa está elegida (`null`: la que sigue).
   const [enclavado, setEnclavado] = useState<EstadoDelEnclavado | null>(null)
   const [cabezaDeFresa, setCabezaDeFresa] = useState<number | null>(null)
+  /** El largo de la hoja del PFNA elegido (P-017 E11); sin elegir, el que aconseja la medida. */
+  const [largoDeHoja, setLargoDeHoja] = useState<number | null>(null)
   // Los N·m del limitador de torque montado en el destornillador (P-005 E6), o `null`.
   const [limitadorMontadoNm, setLimitadorMontadoNm] = useState<number | null>(null)
   // Los injertos óseos puestos (P-005 E7): lo dice el lienzo sin juzgar. Y el largo del bloque estructural elegido (`null`: el que corresponde al defecto de ahora).
@@ -1066,6 +1110,7 @@ export function ConsolaQuirurgica({
         setLimitadorMontadoNm(null)
         setInjerto(null)
         setMesaDeModelado(null)
+        setPlantillaMoldeada(null)
       }, cuantoFaltaParaRemontarse(estadoDelContexto, performance.now()) ?? 0)
       return () => {
         window.clearInterval(reloj)
@@ -1136,6 +1181,10 @@ export function ConsolaQuirurgica({
   const [moverTodoElegido, setMoverTodoElegido] = useState<boolean | null>(null)
   // El electrobisturí: modo (amarillo CUT / azul COAG) y potencia, en vatios de 0 a 100.
   const [modoElectro, setModoElectro] = useState<ModoDelElectrobisturi>('corte')
+  // El extremo de la guía doble de la DCP con que se va a poner (D-442): el neutro, que es el de los más de los tornillos, de entrada.
+  const [extremoDeLaGuia, setExtremoDeLaGuia] = useState<ExtremoDeLaGuia>('neutro')
+  // La broca va montada en el motor (P-017 E8), como la da la arsenalera: desmontarla es perforar a mano. Se queda al cambiar de broca.
+  const [brocaEnElMotor, setBrocaEnElMotor] = useState(true)
   const [potenciaW, setPotenciaW] = useState(POTENCIA_INICIAL_W)
   // Lo que hay puesto en el campo: separadores en la herida y pinzas que sostienen la piel.
   const [separadores, setSeparadores] = useState<EstadoDeLosSeparadores | null>(null)
@@ -1199,12 +1248,22 @@ export function ConsolaQuirurgica({
   // marcando, qué tiempo de la secuencia brocar · medir · atornillar toca, si el siguiente instrumento pasa solo a la mano y cuál
   // es el último tornillo que se usó (el siguiente tornillo, y la broca que le corresponde, se eligen a partir de él).
   const [diametroDeTornillo, setDiametroDeTornillo] = useState<number | null>(null)
+  // La rosca elegida del tornillo en la mano (D-438): `undefined` es la de por omisión de su lista, `null` la completa.
+  const [roscaElegida, setRoscaElegida] = useState<number | null | undefined>(undefined)
+  // Lo perforado en el orificio en curso, para que la frase de la secuencia sepa si es un agujero de deslizamiento (D-438).
+  const [perforadoDeLaSecuencia, setPerforadoDeLaSecuencia] = useState<EstadoDelAgujero['perforado']>(null)
+  // El largo que pidió el medidor en el orificio en curso (D-438): cada tornillo que se coge, y cada diámetro que se elige, lo lleva
+  // a su serie desde aquí (`largoQueSeOfrece`). Una referencia y no un estado: se escribe y se lee en el mismo suceso del lienzo
+  // —el medidor mide y la secuencia pone el tornillo en la mano—, antes de que React vuelva a pintar.
+  const largoDelMedidor = useRef<number | null>(null)
   const [marcandoLaTrayectoria, setMarcandoLaTrayectoria] = useState(false)
   const [trayectoria, setTrayectoria] = useState<EstadoDeLaTrayectoria | null>(null)
   const [etapaDeFijacion, setEtapaDeFijacion] = useState<EtapaDeFijacion>('brocar')
   const [siguienteAutomatico, setSiguienteAutomatico] = useState(true)
   const [siguienteEnLaBandeja, setSiguienteEnLaBandeja] = useState<string | null>(null)
   const [ultimoTornillo, setUltimoTornillo] = useState<string | null>(null)
+  // El agujero de la placa que está a medio hacer —perforado, o perforado y medido— (D-430): a él van los botones de la secuencia.
+  const [agujeroEnCurso, setAgujeroEnCurso] = useState<number | null>(null)
   const [asasLibres, setAsasLibres] = useState(false)
   const [retracciones, setRetracciones] = useState<{ id: number; nodo: string; nombre: string; aperturaMm: number; maximoMm: number; activa: boolean }[]>([])
   // El instrumento en la mano: qué articulaciones declara su archivo y cuánto
@@ -1255,6 +1314,8 @@ export function ConsolaQuirurgica({
   )
   // Un caso con fascia tiene un plano más entre la piel y el músculo: la herida, los separadores y el cierre lo cuentan (P-006).
   const hayFascia = piezas.some((p) => p.rol === 'fascia')
+  /** Con qué se cerró el celular subcutáneo (D-434), «Vicryl 3-0, corrido», o `null` si no se cerró. */
+  const [subcutaneoCerradoCon, setSubcutaneoCerradoCon] = useState<string | null>(null)
   /**
    * Las filas del cuadro «Cerrar la herida» (P-013, pedido 16): la fascia solo si el caso la trae, porque sin ella no hay plano
    * que cerrar aparte y todo se cierra con la piel (como al coser a mano), y cuánto está cerrada cada una.
@@ -1266,6 +1327,13 @@ export function ConsolaQuirurgica({
       cierre: hayFascia ? (sutura?.planos?.find((p) => p.plano === plano)?.cierre ?? 0) : (sutura?.cierre ?? 0),
     }),
   )
+  // El celular subcutáneo (D-434): se elige y se anota, sin dibujarse. Se cierra con la piel todavía abierta, que es cuando se
+  // hace; cerrada la piel, ya no queda subcutáneo a la vista que cerrar.
+  const pielDelCierre = planosDelCierre.find((p) => p.plano === 'piel')
+  const subcutaneoDelCierre = {
+    sePuedeCerrar: !!pielDelCierre?.conHerida && pielDelCierre.cierre < 0.999,
+    cerradoCon: subcutaneoCerradoCon,
+  }
   const planosDelCampo: CapaDeLaHerida[] = hayFascia ? ['piel', 'fascia', 'musculo'] : ['piel', 'musculo']
   const [fuerza, setFuerza] = useState(() => fuerzaInicial(caso.pasos[0] ?? {}))
   // La geometría del trazo no sube a React: de ella solo se usa un número, y el
@@ -1412,6 +1480,13 @@ export function ConsolaQuirurgica({
   const [mesaPlegada, plegarLaMesa] = usePlegado('consola.plegada.mesa')
   const [pasoPlegado, plegarElPaso] = usePlegado('consola.plegada.paso')
   const [fichaPlegada, plegarLaFicha] = usePlegado('consola.plegada.herramienta')
+  // Y los dos paneles que flotan a la derecha del lienzo (D-429): el monitor del arco y la tira de atajos («Pedir
+  // instrumento», «Encuadrar», «Fluoroscopia»…). Eran lo único que no se plegaba, y en pantalla completa tapaban la pierna
+  // del lado derecho igual que la ficha de la herramienta tapaba el izquierdo antes de poder plegarse. Plegados se van al
+  // borde derecho con el mismo icono que las columnas, y lo que hacen sigue a mano: el arco sigue encendido, y las teclas
+  // (I, E, F, M) siguen valiendo.
+  const [escopiaPlegada, plegarLaEscopia] = usePlegado('consola.plegada.escopia')
+  const [atajosPlegados, plegarLosAtajos] = usePlegado('consola.plegada.atajos')
   const [visorDelInstrumento, verElVisorDelInstrumento] = usePlegado('consola.instrumento.visor3d')
   const botonPlegarLaMesa = useRef<HTMLButtonElement>(null)
   const botonDesplegarLaMesa = useRef<HTMLButtonElement>(null)
@@ -1965,6 +2040,7 @@ export function ConsolaQuirurgica({
     setLimitadorMontadoNm(null)
     setInjerto(null)
     setMesaDeModelado(null)
+    setPlantillaMoldeada(null)
     setSeparadores(null)
     setPellizcos(null)
     setPinzasDeReduccion(null)
@@ -2704,6 +2780,16 @@ export function ConsolaQuirurgica({
    * plano lo cierra entero con `hilo`.
    */
   const armarElCierre = (plano: PlanoQueSeCierra, hilo: HiloDeSutura) => {
+    // Sin portaagujas en la mesa tampoco se cierra de un clic (P-017 E15): es el mismo hilo con la misma aguja.
+    if (hilo.tipo !== 'corchete' && !caso.instrumental.some((i) => comportamientoDelInstrumento(i).montaLaAguja)) {
+      anotar(avisoSinPortaagujas(), 'atencion')
+      return
+    }
+    // Y los corchetes, sin corchetera en la mesa, tampoco (P-017 E16): son los suyos, no salen de la nada.
+    if (hilo.tipo === 'corchete' && !caso.instrumental.some((i) => comportamientoDelInstrumento(i).sutura?.tipo === 'corchete')) {
+      anotar(avisoSinCorchetera(), 'atencion')
+      return
+    }
     elegirInstrumento(null)
     setModo('coser')
     setCierreArmado({ plano, hilo })
@@ -2730,16 +2816,24 @@ export function ConsolaQuirurgica({
     else if (que?.corta) setModo('trazar')
     else if (que?.separa) setModo('separar')
     else if (que?.pellizca) setModo('pinzar')
+    // El mosquito y el Kelly también: pinzan lo que sangra y toman los cabos de reparo (P-017 E15).
+    else if (que?.hemostatica) setModo('pinzar')
     else if (que?.reduce) setModo('reducir')
-    else if (que?.perfora) setModo('perforar')
+    else if (que?.perfora || que?.camisa) setModo('perforar')
     else if (que?.sutura) setModo('coser')
-    else if (que?.coloca || que?.mide || que?.atornilla || que?.injerta) setModo('fijar')
+    // La tijera de hilos y el portaagujas solo, a «Coser» (P-017 E15): es donde están los nudos. La de Mayo y la Metzenbaum siguen
+    // en «Trazar», más arriba, porque también cortan tejido.
+    else if (que?.cortaHilo || que?.montaLaAguja) setModo('coser')
+    // El extractor de corchetes y el drenaje, también (P-017 E16): uno saca lo cosido y el otro va antes de coser encima.
+    else if (que?.quitaCorchetes || que?.drena) setModo('coser')
+    else if (que?.coloca || que?.mide || que?.atornilla || que?.injerta || que?.guiaDeBroca || que?.guiaRoscada) setModo('fijar')
     else if (que?.modela) setModo('modelar')
     else if (que?.eleva) setModo('elevar')
     else if (que?.enclava) setModo('enclavar')
     else if (modo === 'enclavar' || modo === 'elevar' || modo === 'modelar' || modo === 'separar' || modo === 'pinzar' || modo === 'perforar' || modo === 'coser' || modo === 'fijar' || modo === 'disecar' || modo === 'reducir') setModo(modoSinInstrumento)
     // Cada instrumento empieza con el diámetro de su modelo, y un tornillo queda como «el último» para elegir el siguiente (P-004 E9).
     setDiametroDeTornillo(null)
+    setRoscaElegida(undefined)
     setAnchoDeLaHoja(null)
     setCabezaDeFresa(null)
     setLargoDelBloque(null)
@@ -2750,7 +2844,7 @@ export function ConsolaQuirurgica({
     // sugiere en la serie de la broca con que se perforó, y la esponjosa de 6,5 viene de 5 en 5.
     else if (que?.coloca?.tipo === 'tornillo' && destino) {
       const serie = serieDelTornillo(que.coloca.diametroMm, claseDelTornillo(que.coloca, tipoDelTornillo(destino)))
-      setLargoDeTornillo((antes) => largoDeLaSerie(antes, serie))
+      setLargoDeTornillo((antes) => largoQueSeOfrece(largoDelMedidor.current, antes, serie))
     }
     setDiseccion(null)
     setInstrumento(id)
@@ -3235,6 +3329,67 @@ export function ConsolaQuirurgica({
     [slugDelElegido, nombreDelElegido, iconoDelElegido],
   )
   /**
+   * Con qué entra el tornillo de la mano (P-017 E4, D-440): el destornillador de la mesa que le calza en el diámetro elegido y, en
+   * un bloqueado de placa, el limitador de su torque. Sin uno que calce, el lienzo no lo deja entrar y el bloque del tornillo dice
+   * cuál falta. Cada instrumento se lee con un objeto nuevo, por lo mismo que en `tornilloParaCambiar`. `null` sin tornillo.
+   */
+  const colocaDelElegido = queHace.coloca
+  const conQueEntra = useMemo(() => {
+    if (colocaDelElegido?.tipo !== 'tornillo') return null
+    const tornillo = {
+      bloqueado: colocaDelElegido.bloqueado,
+      diametroMm: diametroDeTornillo ?? colocaDelElegido.diametroMm,
+      deClavo: !!colocaDelElegido.soloConClavo,
+    }
+    const mesa = caso.instrumental.map((i) => ({ id: i.id, nombre: i.nombre, slug: i.slug, icono: i.icono, url: i.modeloUrl ?? null }))
+    const con = conQueSeMete(tornillo, mesa)
+    return {
+      texto: con ? textoDeConQueSeMete(tornillo, con) : avisoSinDestornillador(tornillo),
+      calza: !!con,
+      // Lo que se le ofrece al editor cuando falta: el destornillador del catálogo que pide la cabeza.
+      slugQueFalta: con ? null : slugDelDestornilladorQuePide(tornillo),
+      paraElLienzo: con
+        ? { calza: true as const, nombre: con.destornillador.nombre, url: con.destornillador.url, limitadorNm: con.limitadorNm }
+        : { calza: false as const, aviso: avisoSinDestornillador(tornillo) },
+    }
+  }, [colocaDelElegido, diametroDeTornillo, caso.instrumental])
+  const destornilladorParaElLienzo = conQueEntra?.paraElLienzo ?? null
+  // El motor de la mesa (P-017 E8): su modelo se monta en la cola de la broca. Sin motor en el catálogo se perfora igual, sin dibujo.
+  const urlDelMotorDeLaMesa = useMemo(
+    () => caso.instrumental.find((i) => comportamientoDelInstrumento(i).motor)?.modeloUrl ?? null,
+    [caso.instrumental],
+  )
+  // El portaagujas de la mesa (P-017 E15): la aguja de la sutura va montada en él, y sin él no se cose. Al editor, si la mesa no lo
+  // trae, se le ofrece el del catálogo, como el destornillador que le falta a un tornillo.
+  const portaagujasDeLaMesa = useMemo(() => {
+    const p = caso.instrumental.find((i) => comportamientoDelInstrumento(i).montaLaAguja)
+    return p ? { url: p.modeloUrl ?? null } : null
+  }, [caso.instrumental])
+  // La pinza de dientes de la mesa (P-017 E16): con ella el ayudante evierte los bordes antes de cada corchete.
+  const hayPinzaDeDientes = useMemo(() => caso.instrumental.some((i) => !!comportamientoDelInstrumento(i).pellizca?.conDientes), [caso.instrumental])
+  const portaagujasDelCatalogo = useMemo(
+    () => (portaagujasDeLaMesa ? null : ((caso.catalogoDelEditor ?? []).find((i) => comportamientoDelInstrumento(i).montaLaAguja) ?? null)),
+    [portaagujasDeLaMesa, caso.catalogoDelEditor],
+  )
+  // El arco y el impactador de la mesa (P-017 E9): se dibujan en el extremo del clavo cuando se montan. Sin ellos en el instrumental
+  // la cadena funciona igual —son los mismos clics—, y lo que falta es el dibujo.
+  // El clavo previsto por su nombre (P-017 E11): un cefalomedular se abre con la broca de 17 y no se fresa, y el PFNA lleva su brazo.
+  const nombreDelClavoDelCaso = useMemo(() => nombreDelClavoPrevisto(caso.instrumental.map((i) => i.nombre), caso.hueso), [caso.instrumental, caso.hueso])
+  const clavoPrevistoCefalomedular = esClavoCefalomedular(nombreDelClavoDelCaso)
+  const clavoPrevistoConHoja = llevaHoja(nombreDelClavoDelCaso)
+  const urlDelArcoDeLaMesa = useMemo(() => {
+    const arcos = caso.instrumental.filter((i) => comportamientoDelInstrumento(i).enclava === 'arco')
+    // El brazo de puntería es del PFNA, y el arco de siempre, de los demás: con los dos en la mesa se dibuja el del clavo previsto.
+    const suyo = arcos.find((i) => /brazo de punter/i.test(i.nombre) === clavoPrevistoConHoja)
+    return (suyo ?? arcos[0])?.modeloUrl ?? null
+  }, [caso.instrumental, clavoPrevistoConHoja])
+  const urlDelImpactadorDeLaMesa = useMemo(
+    () => caso.instrumental.find((i) => comportamientoDelInstrumento(i).enclava === 'impactador')?.modeloUrl ?? null,
+    [caso.instrumental],
+  )
+  const slugQueFalta = conQueEntra?.slugQueFalta ?? null
+  const destornilladorQueFaltaEnElCatalogo = slugQueFalta ? (caso.catalogoDelEditor ?? []).find((i) => i.slug === slugQueFalta) ?? null : null
+  /**
    * El plano que corta el instrumento que pide un paso de trazo (D-414): solo los trazos de ese plano cambian lo que mide
    * el paso, y uno del bisturí profundo no reemplaza la incisión de la piel. `null` en un paso que no mide un trazo o
    * cuyo instrumento no corta. Con sus tres datos sueltos, por lo mismo que `queHace`.
@@ -3256,12 +3411,22 @@ export function ConsolaQuirurgica({
     () => tipoDelTornillo({ slug: slugDelElegido, nombre: nombreDelElegido, tipoDeTornillo: tipoDeTornilloEscrito }),
     [slugDelElegido, nombreDelElegido, tipoDeTornilloEscrito],
   )
-  const roscaDelElegido = definicionDelTipo(tipoDelElegido).roscaMm
+  const diametroDelElegido = queHace.coloca?.tipo === 'tornillo' ? (diametroDeTornillo ?? queHace.coloca.diametroMm) : null
+  // La rosca, de la lista del tornillo (D-438): el esponjosa de 6,5 es de 16, de 32 o completa. Antes salía del tipo, y el 6,5 del
+  // catálogo, dibujado con 16 mm de rosca, se juzgaba como de rosca completa.
+  const roscasDelElegido = diametroDelElegido === null ? [] : roscasDelTornillo(tipoDelElegido, diametroDelElegido)
+  const roscaDelElegido = diametroDelElegido === null ? null : roscaDelTornillo(tipoDelElegido, diametroDelElegido, roscaElegida)
   // La broca y la serie de largos del tornillo en la mano (D-300 y D-301): dependen de su clase, no solo del diámetro.
   const claseDelElegido = claseDelTornillo(queHace.coloca, tipoDelElegido)
-  const brocaDelElegido =
-    queHace.coloca?.tipo === 'tornillo' ? brocaDelTornillo(diametroDeTornillo ?? queHace.coloca.diametroMm, claseDelElegido) : null
-  const pasoDelLargo = queHace.coloca?.tipo === 'tornillo' ? serieDelTornillo(queHace.coloca.diametroMm, claseDelElegido).pasoMm : 2
+  const brocaDelElegido = diametroDelElegido !== null ? brocaDelTornillo(diametroDelElegido, claseDelElegido) : null
+  // Del diámetro elegido y no del modelo (D-438): el cortical de 4,5 va de 2 en 2 aunque su modelo sea el de 3,5.
+  const pasoDelLargo = diametroDelElegido !== null ? serieDelTornillo(diametroDelElegido, claseDelElegido).pasoMm : 2
+  // Otro diámetro es otra serie de largos (D-438): el cortical de 4,5 llega a 110 y el de 3,5 a 60.
+  const elegirElDiametro = (d: number) => {
+    setDiametroDeTornillo(d)
+    const serie = serieDelTornillo(d, claseDelElegido)
+    setLargoDeTornillo((antes) => largoQueSeOfrece(largoDelMedidor.current, antes, serie))
+  }
   // El enclavado (P-005 E4): la cabeza de fresa que está elegida (o la que sigue), el calibre del clavo que trae la bandeja —con él se juzga el fresado— y
   // cómo está la reducción del foco, de la que depende que la guía pase.
   const cabezaDeFresaElegida = queHace.enclava === 'fresa' ? (cabezaDeFresa ?? siguienteCabeza(enclavado?.fresado.cabezasMm ?? [])) : null
@@ -3342,20 +3507,38 @@ export function ConsolaQuirurgica({
             modela: queHace.modela,
             eleva: queHace.eleva ? { anchoMm: anchoDeLaHoja ?? queHace.eleva.anchosMm[0] } : null,
             atornilla: queHace.atornilla,
+            destornillador: destornilladorParaElLienzo,
             injerta: queHace.injerta ? { tipo: queHace.injerta, largoBloqueMm: largoDelBloqueElegido } : null,
             enclava: queHace.enclava
-              ? { funcion: queHace.enclava, cabezaMm: cabezaDeFresaElegida ?? undefined, ...(queHace.enclava === 'clavo' ? medidasDelClavoElegido : {}) }
+              ? {
+                  funcion: queHace.enclava,
+                  cabezaMm: cabezaDeFresaElegida ?? undefined,
+                  ...(queHace.enclava === 'clavo' ? medidasDelClavoElegido : {}),
+                  ...(queHace.enclava === 'hoja' && largoDeHoja ? { largoHojaMm: largoDeHoja } : {}),
+                }
               : null,
             electro: queHace.electro ? { modo: modoElectro, potenciaW } : null,
             perfora: queHace.perfora,
             sutura: queHace.sutura,
             orificios: orificiosDelElegido,
-            tornillo: queHace.coloca?.tipo === 'tornillo' ? { tipo: tipoDelElegido, roscaMm: roscaDelElegido } : null,
+            tornillo: queHace.coloca?.tipo === 'tornillo' ? { tipo: tipoDelElegido, roscaMm: roscaDelElegido ?? undefined } : null,
             coloca: queHace.coloca,
             mide: queHace.mide,
+            guiaDeBroca: queHace.guiaDeBroca ? { extremo: extremoDeLaGuia, calibreMm: queHace.guiaDeBroca.calibreMm } : null,
+            guiaRoscada: queHace.guiaRoscada,
+            camisa: queHace.camisa,
+            motor: vaEnElMotor(queHace.perfora) ? { montado: brocaEnElMotor, url: urlDelMotorDeLaMesa } : null,
+            hemostatica: queHace.hemostatica,
+            tijeraDelHilo: tijeraDelHilo(queHace),
+            // La corchetera no lleva aguja: el portaagujas no se le monta (P-017 E16).
+            portaagujas: queHace.sutura && queHace.sutura.tipo !== 'corchete' ? portaagujasDeLaMesa : undefined,
+            montaLaAguja: queHace.montaLaAguja,
+            quitaCorchetes: queHace.quitaCorchetes,
+            drena: queHace.drena,
+            everteLaPiel: queHace.sutura?.tipo === 'corchete' ? hayPinzaDeDientes : undefined,
           }
         : null,
-    [hayElegido, urlDelElegido, idDelElegido, nombreDelElegido, ajustesDelElegido, valoresDeArticulacion, iconoDelElegido, queHace, usoRoma, modoElectro, potenciaW, orificiosDelElegido, tipoDelElegido, roscaDelElegido, anchoDeLaHoja, cabezaDeFresaElegida, medidasDelClavoElegido, largoDelBloqueElegido],
+    [hayElegido, urlDelElegido, idDelElegido, nombreDelElegido, ajustesDelElegido, valoresDeArticulacion, iconoDelElegido, queHace, usoRoma, modoElectro, potenciaW, orificiosDelElegido, tipoDelElegido, roscaDelElegido, anchoDeLaHoja, cabezaDeFresaElegida, medidasDelClavoElegido, largoDeHoja, largoDelBloqueElegido, destornilladorParaElLienzo, extremoDeLaGuia, brocaEnElMotor, urlDelMotorDeLaMesa, portaagujasDeLaMesa, hayPinzaDeDientes],
   )
 
   /**
@@ -3520,6 +3703,11 @@ export function ConsolaQuirurgica({
                   <span className="instrumento-etiqueta instrumento-etiqueta-paso">este paso</span>
                 ) : it.enLaBandejaDelCaso && caso.bandeja === 'acotada' ? (
                   <span className="instrumento-etiqueta">en la bandeja</span>
+                ) : it.paraLaPlaca && esDelHilo(it) ? (
+                  // El portaagujas y la tijera de hilos llegan con la sutura (P-017 E15), por el mismo camino que lo de la placa.
+                  <span className="instrumento-etiqueta" title="Lo necesita el hilo de la bandeja: el portaagujas que lo monta y la tijera que corta sus cabos">
+                    para el hilo
+                  </span>
                 ) : it.paraLaPlaca ? (
                   <span className="instrumento-etiqueta" title="Lo necesita la placa de la bandeja: tornillos, brocas, medidor y destornillador">
                     para esta placa
@@ -3528,6 +3716,12 @@ export function ConsolaQuirurgica({
               </button>
             </li>
   )
+
+  /** ¿Lo trae el hilo y no la placa? El portaagujas y la tijera que solo corta hilo (P-017 E15). */
+  const esDelHilo = (it: InstrumentoDeBandeja) => {
+    const que = comportamientoDelInstrumento(it)
+    return que.montaLaAguja || (que.cortaHilo === 'corta' && !que.corta)
+  }
 
   /** ¿Es un tornillo? Por su categoría, o porque el catálogo lo reconoce como uno que se pone en un agujero (P-004 E9). */
   const esUnTornillo = (i: InstrumentoDeBandeja) =>
@@ -3851,7 +4045,11 @@ export function ConsolaQuirurgica({
         e.preventDefault()
         // Con el arco apagado no hay monitor que agrandar: se dice, como la E sin herida.
         if (fluoroscopia === null) anotar('El arco está apagado: enciéndalo con «Fluoroscopia», y la M agranda su monitor.', 'atencion')
-        else setMonitorGrande((v) => !v)
+        // Plegado, agrandar lo que no se ve no serviría: la M lo trae de vuelta, y ya agrandado.
+        else if (escopiaPlegada) {
+          plegarLaEscopia(false)
+          setMonitorGrande(true)
+        } else setMonitorGrande((v) => !v)
         return
       }
       const id = instrumentoDeLaTecla(e.key, mesaDeMayo, instrumento)
@@ -3953,16 +4151,29 @@ export function ConsolaQuirurgica({
       setEtapaDeFijacion('brocar')
       return
     }
-    if (!placaFijada && suceso.agujero === undefined && !suceso.libre) return
+    if (!placaFijada && suceso.agujero === undefined && !suceso.libre && !suceso.orificio) return
+    setAgujeroEnCurso(suceso.tipo === 'tornillo' || placaFijada || suceso.libre || suceso.orificio ? null : (suceso.agujero ?? null))
+    // Un orificio del clavo (P-017 E10) sigue el mismo orden que un agujero de placa, con lo brocado y medido en él.
+    const delOrificio = suceso.orificio ? (estado?.orificios?.find((o) => o.id === suceso.orificio) ?? null) : null
     const delObjetivo = placaFijada
       ? null
-      : suceso.libre
-        ? estado?.trayectoria
-          ? { perforado: estado.trayectoria.perforado, medido: estado.trayectoria.medido }
+      : suceso.orificio
+        ? delOrificio
+          ? { perforado: delOrificio.perforado, medido: delOrificio.medido }
           : null
-        : (estado?.agujeros?.find((a) => a.indice === suceso.agujero) ?? null)
-    const etapa = siguienteDeLaSecuencia(delObjetivo, suceso.tipo === 'tornillo')
+        : suceso.libre
+          ? estado?.trayectoria
+            ? { perforado: estado.trayectoria.perforado, medido: estado.trayectoria.medido }
+            : null
+          : (estado?.agujeros?.find((a) => a.indice === suceso.agujero) ?? null)
+    // En un orificio del clavo, lo brocado que no cruzó las dos corticales —la broca que chocó con el clavo, o la que se retiró antes—
+    // se vuelve a brocar: el perno atraviesa el clavo y no hay perno unicortical. En una placa sí lo hay, y ahí sigue a medir.
+    const etapa =
+      suceso.orificio && suceso.tipo !== 'tornillo' && delObjetivo?.perforado && !delObjetivo.perforado.bicortical
+        ? 'brocar'
+        : siguienteDeLaSecuencia(delObjetivo, suceso.tipo === 'tornillo')
     setEtapaDeFijacion(etapa)
+    setPerforadoDeLaSecuencia(suceso.tipo === 'tornillo' ? null : (delObjetivo?.perforado ?? null))
     // En evaluación, nada más (E4 de P-012). Lo de abajo elige la broca, el medidor o el tornillo que tocan, del calibre
     // que corresponde al último tornillo, abre su familia en la mesa y se lo pasa a la mano: en pabellón la arsenalera
     // da lo que se le pide, y elegirlo es parte de lo que se evalúa.
@@ -3973,40 +4184,87 @@ export function ConsolaQuirurgica({
       // El diámetro y la clase: la broca que se ofrece después depende de los dos (D-300).
       return c?.coloca?.tipo === 'tornillo' && i ? { diametroMm: c.coloca.diametroMm, clase: claseDelTornillo(c.coloca, tipoDelTornillo(i)) } : null
     }
-    const ultimo = suceso.tipo === 'tornillo' ? instrumento : ultimoTornillo
+    // En un orificio del clavo manda el perno de la bandeja, y no el último tornillo, que pudo ser de una placa (P-017 E10): tras el
+    // perno vuelve la broca de 4,2 y no la de 2,5 del cortical.
+    const pernoDeLaBandeja = suceso.orificio
+      ? (caso.instrumental.find((i) => {
+          const c = comportamientoDelInstrumento({ slug: i.slug, nombre: i.nombre, icono: i.icono })
+          return c.coloca?.tipo === 'tornillo' && !!c.coloca.soloConClavo
+        })?.id ?? null)
+      : null
+    const ultimo = suceso.tipo === 'tornillo' ? instrumento : (pernoDeLaBandeja ?? ultimoTornillo)
     const delUltimo = delTornillo(ultimo)
     // Con la placa fijada manda su sistema y no el diámetro que quedó en el panel, que puede ser de otra placa: al fijarla y en
     // cada uno de sus orificios. Antes valía solo al fijarla, y tras medir el primer orificio de una de tercio de caña se ofrecía
     // el primer tornillo de la bandeja, un bloqueado LCP.
     const sobreLaPlaca = !suceso.libre && !!estado?.placa?.fijada
+    // Tras un agujero de deslizamiento, la broca que sigue es la de núcleo del cortical de ese diámetro (D-438): la de 2,5 tras la
+    // de 3,5, aunque el último tornillo haya sido otro.
+    const deslizamiento =
+      etapa === 'brocar' && esAgujeroDeDeslizamiento(delObjetivo?.perforado ?? null) ? tornilloDelDeslizamiento(delObjetivo?.perforado?.diametroMm ?? 0) : null
     const preferencias = {
-      ...(sobreLaPlaca && estado?.placa
-        ? preferenciasDeLaPlacaFijada(diametroDelTornilloDeLaPlaca(estado.placa.nombre), ultimo && delUltimo ? { id: ultimo, ...delUltimo } : null)
-        : { ultimoTornilloId: ultimo, diametroDelTornilloMm: diametroDeTornillo ?? delUltimo?.diametroMm ?? null, claseDelTornillo: delUltimo?.clase }),
+      ...(deslizamiento
+        ? { ultimoTornilloId: null, diametroDelTornilloMm: deslizamiento, claseDelTornillo: { tipo: 'cortical' as const } }
+        : sobreLaPlaca && estado?.placa
+          ? preferenciasDeLaPlacaFijada(diametroDelTornilloDeLaPlaca(estado.placa.nombre), ultimo && delUltimo ? { id: ultimo, ...delUltimo } : null)
+          : suceso.orificio && delUltimo
+            ? { ultimoTornilloId: ultimo, diametroDelTornilloMm: delUltimo.diametroMm, claseDelTornillo: delUltimo.clase }
+            : { ultimoTornilloId: ultimo, diametroDelTornilloMm: diametroDeTornillo ?? delUltimo?.diametroMm ?? null, claseDelTornillo: delUltimo?.clase }),
       // Lo perforado decide qué tornillo entra: el cortical de 3,5 en lo hecho con la de 2,5 y el bloqueado en lo de la de 2,8.
       brocaDelOrificioMm: delObjetivo?.perforado?.diametroMm ?? null,
     }
-    const siguiente = instrumentoDeLaEtapa(
+    const queHaceElCandidato = (i: (typeof caso.instrumental)[number]) => {
+      const c = comportamientoDelInstrumento({ slug: i.slug, nombre: i.nombre, icono: i.icono })
+      const tornillo = c.coloca?.tipo === 'tornillo' ? c.coloca : null
+      return {
+        // La broca del tiempo «brocar» es una broca (D-435): ni el avellanador ni el machuelo, que tallan un agujero hecho, ni la
+        // aguja de Kirschner. Antes eran todos `perfora`, y en una bandeja con el avellanador primero, la secuencia lo ofrecía.
+        perfora: !!c.perfora && !c.perfora.talla && !c.perfora.alambre,
+        mide: !!c.mide,
+        tornillo: !!tornillo,
+        diametroMm: c.perfora?.diametroMm ?? tornillo?.diametroMm,
+        // Los diámetros que la bandeja ofrece para el tornillo (D-438): el cortical de 4,5 es el modelo de 3,5 con otro diámetro.
+        diametrosMm: tornillo ? diametrosDelTornillo(tipoDelTornillo(i), tornillo) : undefined,
+        clase: tornillo ? claseDelTornillo(tornillo, tipoDelTornillo(i)) : undefined,
+      }
+    }
+    const deLaEtapa = instrumentoDeLaEtapa(
       etapa,
       // Una copia: el compilador de React da por hecho que lo que se pasa a una función puede cambiar, y `caso.instrumental` es
       // dependencia de varias memorias de aquí.
       [...caso.instrumental],
-      (i) => {
-        const c = comportamientoDelInstrumento({ slug: i.slug, nombre: i.nombre, icono: i.icono })
-        return {
-          perfora: !!c.perfora,
-          mide: !!c.mide,
-          tornillo: c.coloca?.tipo === 'tornillo',
-          diametroMm: c.perfora?.diametroMm ?? (c.coloca?.tipo === 'tornillo' ? c.coloca.diametroMm : undefined),
-          clase: c.coloca?.tipo === 'tornillo' ? claseDelTornillo(c.coloca, tipoDelTornillo(i)) : undefined,
-        }
-      },
+      queHaceElCandidato,
       preferencias,
     )
+    // Tras poner una guía (P-017 E7), la broca que pasa por ella, si la bandeja la tiene: en una LCP la placa prefiere el cortical,
+    // y la secuencia daba su broca de 2,5, que no es la de la guía roscada.
+    const porLaGuia =
+      suceso.tipo === 'guia' && suceso.brocaMm && etapa === 'brocar'
+        ? caso.instrumental.find((i) => {
+            const c = queHaceElCandidato(i)
+            return c.perfora && Math.abs((c.diametroMm ?? -1) - suceso.brocaMm!) < 0.05
+          })
+        : undefined
+    const siguiente = porLaGuia ?? deLaEtapa
     if (!siguiente) return
     setSiguienteEnLaBandeja(siguiente.id)
     setCategoriaAbierta(familiaDeLaMesa(siguiente))
-    if (siguienteAutomatico) elegirInstrumento(siguiente.id)
+    if (!siguienteAutomatico) return
+    elegirInstrumento(siguiente.id)
+    // El tornillo llega con el diámetro que entra en lo perforado (D-438): el cortical, de 4,5 en lo hecho con la de 3,2. Después de
+    // `elegirInstrumento`, que deja el del modelo: las dos actualizaciones van en el mismo lote y manda la última.
+    const delSiguiente = queHaceElCandidato(siguiente)
+    if (delSiguiente.tornillo) {
+      const d = diametroQueEntra(delSiguiente, preferencias.brocaDelOrificioMm, preferencias.diametroDelTornilloMm)
+      if (d !== undefined && d !== delSiguiente.diametroMm) {
+        setDiametroDeTornillo(d)
+        // Y con el largo en la serie de ese diámetro: `elegirInstrumento` lo llevó a la del modelo, que en el cortical es la de 3,5.
+        if (!siguiente.largoMm) {
+          const serie = serieDelTornillo(d, delSiguiente.clase)
+          setLargoDeTornillo((antes) => largoQueSeOfrece(largoDelMedidor.current, antes, serie))
+        }
+      }
+    }
   }
 
   /** La trayectoria de un tornillo con dos clics (P-004 E9): el bloque que sale con la broca, el medidor y el tornillo. */
@@ -4099,7 +4357,23 @@ export function ConsolaQuirurgica({
           </li>
         ))}
       </ol>
-      <p className="consola-instrumento-texto">{textoDeLaSecuencia(etapaDeFijacion, (fijacion?.tornillos.length ?? 0) > 0)}</p>
+      <p className="consola-instrumento-texto">{textoDeLaSecuencia(etapaDeFijacion, (fijacion?.tornillos.length ?? 0) > 0, perforadoDeLaSecuencia)}</p>
+      {/* El tiempo que toca, sobre el agujero en curso y sin apuntarle (D-430): «Brocar, medir, poner tornillo, pasar a otro
+          hoyo» lo más rápido posible. Solo con el interruptor encendido, que es lo que encadena; y solo si el instrumento de la
+          mano es el de ese tiempo, porque el botón hace lo que haría su clic. */}
+      {siguienteAutomatico && agujeroEnCurso !== null && !tornilloQueEntra && etapaDeFijacion === 'medir' && queHace.mide ? (
+        <div className="consola-instrumento-acciones">
+          <button type="button" className="consola-boton consola-boton-primario" onClick={() => mando.current?.fijarEnElAgujero(agujeroEnCurso)}>
+            Medir el agujero {agujeroEnCurso + 1}
+          </button>
+        </div>
+      ) : siguienteAutomatico && agujeroEnCurso !== null && !tornilloQueEntra && etapaDeFijacion === 'atornillar' && queHace.coloca?.tipo === 'tornillo' ? (
+        <div className="consola-instrumento-acciones">
+          <button type="button" className="consola-boton consola-boton-primario" onClick={() => mando.current?.fijarEnElAgujero(agujeroEnCurso)}>
+            Tornillo de {largoDeTornillo} mm en el agujero {agujeroEnCurso + 1}
+          </button>
+        </div>
+      ) : null}
       <label className="consola-interruptor" title="Al terminar un tiempo, el instrumento que sigue pasa solo a la mano y se abre en la bandeja.">
         <span>Poner el siguiente en la mano</span>
         <input type="checkbox" role="switch" checked={siguienteAutomatico} onChange={(e) => setSiguienteAutomatico(e.target.checked)} />
@@ -4137,16 +4411,28 @@ export function ConsolaQuirurgica({
     ...(queHace.separa ? [MODO_SEPARAR] : []),
     ...(queHace.pellizca ? [MODO_PINZAR] : []),
     ...(queHace.reduce ? [MODO_REDUCIR] : []),
-    ...(queHace.perfora ? [MODO_PERFORAR] : []),
-    ...(queHace.coloca || queHace.mide || queHace.atornilla || queHace.injerta ? [MODO_FIJAR] : []),
+    ...(queHace.perfora || queHace.camisa ? [MODO_PERFORAR] : []),
+    ...(queHace.coloca || queHace.mide || queHace.atornilla || queHace.injerta || queHace.guiaDeBroca || queHace.guiaRoscada ? [MODO_FIJAR] : []),
     ...(queHace.sutura ? [MODO_COSER] : []),
     ...(queHace.eleva ? [MODO_ELEVAR] : []),
     ...(queHace.enclava ? [MODO_ENCLAVAR] : []),
     ...(queHace.roma ? [MODO_DISECAR] : []),
-    ...(queHace.modela ? [MODO_MODELAR] : []),
+    ...(queHace.modela ? [queHace.modela === 'plantilla' ? MODO_MODELAR_CON_LA_PLANTILLA : MODO_MODELAR] : []),
     MODO_INFO,
   ]
-  const ayudaDelModo = modosVisibles.find((m) => m.valor === modo)?.ayuda ?? ''
+  // En «Coser» la ayuda de siempre habla de puntadas e hilo: con la corchetera, el extractor o el drenaje en la mano dice lo
+  // que hace el clic con ellos (P-017 E16), o la barra contradice a la ficha del instrumento.
+  const ayudaDeCoserCon =
+    modo !== 'coser'
+      ? null
+      : queHace.sutura?.tipo === 'corchete'
+        ? 'Coser con corchetes: cada clic sobre la herida de la piel dispara un corchete a caballo de sus dos labios. Con el arrastre se gira el modelo.'
+        : queHace.quitaCorchetes
+          ? 'Quitar corchetes: un clic sobre un corchete lo saca, para rehacer ese tramo del cierre. Con el arrastre se gira el modelo.'
+          : queHace.drena
+            ? 'Poner el drenaje: un clic en el lecho de la herida para la punta, y otro en la piel, a 1 cm o más de la incisión, para la salida. Con el arrastre se gira el modelo.'
+            : null
+  const ayudaDelModo = ayudaDeCoserCon ?? modosVisibles.find((m) => m.valor === modo)?.ayuda ?? ''
   // Entre todos los modos y no solo los tres de siempre: un paso de perforar decía su modo solo con la broca en la mano.
   const etiquetaDelModoDelPaso = TODOS_LOS_MODOS.find((m) => m.valor === modoDelPaso)?.etiqueta ?? null
   const topesDelDeslizador = paso ? rangoDelDeslizadorDeFuerza(paso) : { min: 0, max: 120 }
@@ -4760,15 +5046,61 @@ export function ConsolaQuirurgica({
       </div>
     </div>
   )
+  // La placa de la mesa contra la plantilla moldeada (P-017 E14): lo ven el alicate, la grifa y la plantilla misma, que es como se dobla en el
+  // pabellón, con la plantilla al lado.
+  const lineasDelCalce = mesaDeModelado?.conLaPlantilla ? (
+    mesaDeModelado.conLaPlantilla.calza ? (
+      <p className="consola-instrumento-texto" role="status">
+        La placa calza con la plantilla. Llévela al hueso y píquela sobre la plantilla: va donde está ella.
+      </p>
+    ) : (
+      <>
+        <p className="consola-instrumento-texto">Contra la plantilla, de un extremo al otro:</p>
+        <ul className="consola-instrumento-texto" role="status">
+          {mesaDeModelado.conLaPlantilla.diferencias.map((d) => (
+            <li key={d}>{d}</li>
+          ))}
+        </ul>
+      </>
+    )
+  ) : null
+  // Hasta E14 decía que la plantilla todavía no copiaba el contorno del hueso y que la placa se modelaba a ojo. Ya no hace falta una placa en
+  // la mesa para usarla: se moldea primero, en el hueso, y la placa llega después.
+  const bloqueDeLaPlantilla = (
+    <>
+      <p className="consola-instrumento-texto" role="status">
+        {plantillaMoldeada
+          ? `Moldeada sobre el hueso: ${plantillaMoldeada.texto}. Toca el ${plantillaMoldeada.contactoPct} % de su cara, a ${comaDecimal(plantillaMoldeada.holguraMediaMm)} mm de media. Otro clic sobre el hueso la vuelve a moldear allí.`
+          : 'Haga clic sobre el hueso, donde irá la placa: la plantilla se aprieta contra él y copia su contorno, a lo largo y de través.'}
+      </p>
+      {plantillaMoldeada && mesaDeModelado ? (
+        <>
+          <p className="consola-instrumento-texto">
+            Está junto a <strong>{mesaDeModelado.nombre}</strong>, en la mesa de modelado. Coja el alicate o la grifa y doble la placa tramo a tramo, empezando por un extremo, hasta que calce.
+          </p>
+          {lineasDelCalce}
+        </>
+      ) : plantillaMoldeada ? (
+        <p className="consola-instrumento-texto">
+          Lleve una placa a la mesa de modelado (con la placa en la mano, «Llevar a la mesa de modelado»): la plantilla se pone a su lado.
+        </p>
+      ) : null}
+      {plantillaMoldeada ? (
+        <div className="consola-instrumento-acciones">
+          <button type="button" className="consola-boton" onClick={() => mando.current?.quitarLaPlantilla()}>
+            Quitar la plantilla
+          </button>
+        </div>
+      ) : null}
+    </>
+  )
   const bloqueDeLaMesa = queHace.modela ? (
     <div className="consola-instrumento-articulaciones">
-      {!mesaDeModelado ? (
+      {queHace.modela === 'plantilla' ? (
+        bloqueDeLaPlantilla
+      ) : !mesaDeModelado ? (
         <p className="consola-instrumento-texto">
           No hay ninguna placa en la mesa de modelado. Coja una placa de la mesa de instrumental («Placas») y pulse «Llevar a la mesa de modelado»; después vuelva a coger esta herramienta.
-        </p>
-      ) : queHace.modela === 'plantilla' ? (
-        <p className="consola-instrumento-texto">
-          <strong>{mesaDeModelado.nombre}</strong> en la mesa de modelado. La plantilla de aluminio todavía no copia el contorno del hueso: de momento se modela la placa a ojo con el alicate y la grifa.
         </p>
       ) : (
         <>
@@ -4780,6 +5112,7 @@ export function ConsolaQuirurgica({
               ? 'Un clic sobre la placa apunta al sitio donde se dobla.'
               : `Sitio: a ${comaDecimal(Math.abs(mesaDeModelado.sitioMm))} mm del centro (${mesaDeModelado.sitioMm >= 0 ? 'hacia un extremo' : 'hacia el otro'}), ${mesaDeModelado.lugarDelSitio}.`}
           </p>
+          {lineasDelCalce}
           {botonesDeFlexion}
           {queHace.modela === 'torsion' ? botonesDeTorsion : null}
           {mesaDeModelado.orificiosDeformados.length > 0 ? (
@@ -4817,7 +5150,12 @@ export function ConsolaQuirurgica({
                   return
                 }
                 elegirInstrumento(id)
-                anotar('Pique sobre el hueso: la placa se apoya con la forma que le dio.', 'bien')
+                anotar(
+                  plantillaMoldeada
+                    ? 'Pique sobre la plantilla: la placa va donde está ella, con la forma que le dio, y la plantilla sale del hueso.'
+                    : 'Pique sobre el hueso: la placa se apoya con la forma que le dio.',
+                  'bien',
+                )
               }}
             >
               Llevar al hueso
@@ -4867,12 +5205,29 @@ export function ConsolaQuirurgica({
    */
   const estadoDelEnclavado = enclavado ?? ENCLAVADO_VACIO
   const textoDelPasoDelEnclavado: Record<NonNullable<typeof queHace.enclava>, string> = {
-    clavo: 'Clavo endomedular: con el canal fresado y la guía lisa puesta, un clic lo introduce unos 40 mm con la mano. Después se asienta con el impactador montado en el arco (o con el martillo). Se juzga su calibre y su largo contra el canal.',
-    arco: 'Arco de inserción: un clic lo monta en el clavo (o lo retira). Guía los tornillos de bloqueo proximales y recibe el impactador.',
-    martillo: 'Martillo: cada clic es un golpe sobre el clavo. Golpear el extremo del clavo directamente lo deforma: lo correcto es golpear el impactador montado en el arco.',
-    impactador: 'Impactador: va conectado al arco y protege el clavo. Cada clic es un golpe que lo asienta; se busca que quede a ras de la entrada, hasta 10 mm hundido.',
-    entrada:
-      'Punzón iniciador: un clic sobre el extremo proximal del hueso, por delante, marca el punto de entrada. Debe quedar a unos 25 mm del extremo y en línea con el canal. Verde: sirve; naranja: corríjalo con otro clic.',
+    // Los del PFNA (P-017 E11), por la técnica de Synthes: págs. 16 a 27.
+    apertura:
+      'Broca canulada de 17: con la entrada marcada en la punta del trocánter, un clic abre el fémur sobre la aguja, por su camisa de 20/17, hasta el tope. Sin eso el clavo no entra: su extremo proximal es de 16,5 mm.',
+    guiaCefalica:
+      'Aguja guía de 3,2: sin clavo, un clic en la punta del trocánter mayor marca la entrada del PFNA. Con el clavo y el brazo montados, mantenga pulsado para pasarla por la camisa de la hoja hacia el centro de la cabeza, mirando la AP y la axial; se deja a 5 mm o más de la articulación. Con la hoja bloqueada, un clic la retira.',
+    medidorCefalico:
+      'Medidor de 3,2: un clic con la aguja en la cabeza lee cuánto de ella está en el hueso. Es el largo de la hoja con su punta a ras de la de la aguja; la consola aconseja el que deja la punta a 5–10 mm de la articulación.',
+    abrirCortical: 'Broca canulada de 11: después de medir, un clic abre la cortical lateral sobre la aguja, hasta su tope en la camisa.',
+    fresaCefalica: 'Fresa canulada de 11 con camisa de fijación: la camisa se pone en el largo medido y un clic fresa el túnel de la hoja hasta el tope. Solo después de la broca de 11.',
+    hoja: 'Hoja helicoidal en su insertador: un clic la mete por la aguja, desbloqueada, con golpes suaves hasta el tope; otro clic la bloquea girando el insertador en sentido horario. Se juzga su TAD (menos de 25 mm), su altura y su distancia a la articulación.',
+    clavo: clavoPrevistoCefalomedular
+      ? 'Clavo PFNA: con el fémur abierto por la broca de 17, un clic lo introduce con la mano hasta que no entra más. Con el brazo montado, se asienta con golpes suaves en su escudo hasta que la línea de la hoja cruce la mitad inferior del cuello.'
+      : 'Clavo endomedular: con el canal fresado y la guía lisa puesta, un clic lo introduce unos 40 mm con la mano. Después se asienta a golpes de martillo sobre el impactador, enroscado en el arco. Se juzga su calibre y su largo contra el canal.',
+    arco: clavoPrevistoConHoja
+      ? 'Brazo de puntería del PFNA: un clic lo monta en el clavo (o lo retira). Es el mango: se gira con él para darle la anteversión, recibe los golpes suaves en su escudo, y por sus camisas van la aguja del cuello y el bloqueo distal.'
+      : 'Arco de inserción: un clic lo monta en el extremo del clavo (o lo retira, y con él el impactador). Guía los tornillos de bloqueo proximales, y arriba se enrosca el impactador. No se golpea: se descalibra.',
+    martillo: clavoPrevistoCefalomedular
+      ? 'Martillo: con el brazo montado, cada clic es un golpe suave en su escudo que hunde el clavo unos 4 mm. Se busca que la línea de la hoja cruce la mitad inferior del cuello en la AP. Con la aguja puesta no se golpea.'
+      : 'Martillo: con el impactador puesto queda sobre su cabeza, y cada clic es un golpe que asienta el clavo; se busca que quede a ras de la entrada, hasta 10 mm hundido. No golpea ni el clavo ni el arco.',
+    impactador: 'Impactador: un clic lo enrosca arriba del arco, en la línea del clavo (o lo desenrosca). No golpea solo: es lo que golpea el martillo, para que el golpe llegue al clavo sin tocarlo.',
+    entrada: clavoPrevistoCefalomedular
+      ? 'Punzón: en el fémur, la entrada del PFNA va en la punta del trocánter mayor, o justo por fuera, y en línea con el canal en la lateral. Verde: sirve; naranja: corríjala.'
+      : 'Punzón iniciador: un clic sobre el extremo proximal del hueso, por delante, marca el punto de entrada. Debe quedar a unos 25 mm del extremo y en línea con el canal. Verde: sirve; naranja: corríjalo con otro clic.',
     guia:
       'Guía de punta de oliva: mantenga pulsado en el lienzo para empujarla por el canal, a través del foco, hasta el extremo distal. Si los fragmentos no están alineados se atasca: reduzca antes, o ayúdese con el dedo reductor. Se ve en la fluoroscopia.',
     dedo:
@@ -4881,6 +5236,84 @@ export function ConsolaQuirurgica({
       'Fresa canulada: con la guía ya en el extremo distal, mantenga pulsado para pasar la cabeza elegida. Se sube de 0,5 en 0,5 mm hasta quedar 1 a 1,5 mm sobre el calibre del clavo.',
     tubo: 'Tubo de intercambio: un clic, con la guía pasada y el canal fresado, cambia la guía de punta de oliva por la lisa sobre la que corre el clavo.',
   }
+  /**
+   * Lo del cuello del PFNA (P-017 E11): el giro del clavo, dónde cruza la línea de la hoja, la aguja y la hoja con su TAD, y los mandos
+   * de cada paso. Sale con el clavo puesto y la cadera medida.
+   */
+  const cuello = estadoDelEnclavado.hoja
+  const mm = (n: number) => String(Math.round(Math.abs(n) * 10) / 10).replace('.', ',')
+  const largoDeHojaElegido = largoDeHoja ?? cuello?.medida?.aconsejadoMm ?? null
+  const bloqueDelCuello = cuello ? (
+    <>
+      <div className="consola-instrumento-acciones" role="group" aria-label="Versión del clavo">
+        <button type="button" className="consola-boton" disabled={!!cuello.guia} onClick={() => mando.current?.girarElClavo(-PASO_DE_LA_VERSION_GRADOS)}>
+          Girar −{PASO_DE_LA_VERSION_GRADOS}°
+        </button>
+        <span className="consola-instrumento-texto" role="status">
+          Versión {cuello.versionGrados > 0 ? '+' : ''}
+          {cuello.versionGrados}°
+        </span>
+        <button type="button" className="consola-boton" disabled={!!cuello.guia} onClick={() => mando.current?.girarElClavo(PASO_DE_LA_VERSION_GRADOS)}>
+          Girar +{PASO_DE_LA_VERSION_GRADOS}°
+        </button>
+      </div>
+      {cuello.linea ? (
+        <p className="consola-instrumento-texto" role="status">
+          Línea de la hoja: {mm(cuello.linea.arribaMm)} mm {cuello.linea.arribaMm >= 0 ? 'por encima' : 'por debajo'} del centro de la cabeza en la AP y{' '}
+          {mm(cuello.linea.delanteMm)} mm {cuello.linea.delanteMm >= 0 ? 'por delante' : 'por detrás'} en la axial.
+          {cuello.linea.altura.aviso ? ` ${cuello.linea.altura.aviso}` : ''}
+        </p>
+      ) : null}
+      {cuello.guia ? (
+        <p className="consola-instrumento-texto" role="status">
+          Aguja: {mm(cuello.guia.avanceMm)} mm desde la cortical lateral · TAD {mm(cuello.guia.distancia.tadMm)} mm (AP {mm(cuello.guia.distancia.apMm)} + axial{' '}
+          {mm(cuello.guia.distancia.axialMm)}) ·{' '}
+          {cuello.guia.aLaArticulacionMm === null
+            ? 'fuera de la cabeza'
+            : cuello.guia.aLaArticulacionMm < 0
+              ? `${mm(cuello.guia.aLaArticulacionMm)} mm dentro de la articulación`
+              : `a ${mm(cuello.guia.aLaArticulacionMm)} mm de la articulación`}
+          .{cuello.guia.articulacion.aviso ? ` ${cuello.guia.articulacion.aviso}` : cuello.guia.juicio.aviso ? ` ${cuello.guia.juicio.aviso}` : ''}
+        </p>
+      ) : null}
+      {cuello.medida ? (
+        <p className="consola-instrumento-texto" role="status">
+          Medida: {mm(cuello.medida.lecturaMm)} mm de aguja en el hueso{cuello.medida.aconsejadoMm ? ` · hoja aconsejada de ${cuello.medida.aconsejadoMm} mm` : ''}.
+        </p>
+      ) : null}
+      {cuello.hoja ? (
+        <p className="consola-instrumento-texto" role="status">
+          Hoja de {cuello.hoja.largoMm} mm {cuello.hoja.bloqueada ? 'bloqueada' : 'sin bloquear'} · TAD {mm(cuello.hoja.distancia.tadMm)} mm ·{' '}
+          {cuello.hoja.aLaArticulacionMm === null ? 'fuera de la cabeza' : `a ${mm(cuello.hoja.aLaArticulacionMm)} mm de la articulación`}.
+          {cuello.hoja.juicio.aviso ? ` ${cuello.hoja.juicio.aviso}` : ''}
+          {cuello.hoja.largo?.aviso ? ` ${cuello.hoja.largo.aviso}` : ''}
+        </p>
+      ) : null}
+      {queHace.enclava === 'hoja' && !cuello.hoja ? (
+        <label className="consola-instrumento-articulacion">
+          <span>Largo de la hoja</span>
+          <select value={largoDeHojaElegido ?? ''} onChange={(e) => setLargoDeHoja(Number(e.target.value))} aria-label="Largo de la hoja helicoidal">
+            {largoDeHojaElegido === null ? <option value="">Sin medir</option> : null}
+            {LARGOS_DE_LA_HOJA_MM.map((l) => (
+              <option key={l} value={l}>
+                {l} mm{l === cuello.medida?.aconsejadoMm ? ' (aconsejada)' : ''}
+              </option>
+            ))}
+          </select>
+        </label>
+      ) : null}
+      {queHace.enclava === 'guiaCefalica' ? (
+        <div className="consola-instrumento-acciones">
+          <button type="button" className="consola-boton" disabled={!cuello.guia} onClick={() => mando.current?.retrocederLaGuiaCefalica(5)}>
+            Retroceder 5 mm
+          </button>
+          <button type="button" className="consola-boton" disabled={!cuello.guia} onClick={() => mando.current?.retrocederLaGuiaCefalica(null)}>
+            Retirar la aguja
+          </button>
+        </div>
+      ) : null}
+    </>
+  ) : null
   const bloqueDelEnclavado = queHace.enclava ? (
     <div className="consola-instrumento-articulaciones">
       <p className="consola-instrumento-texto">{textoDelPasoDelEnclavado[queHace.enclava]}</p>
@@ -4924,9 +5357,14 @@ export function ConsolaQuirurgica({
       {estadoDelEnclavado.fresado.aviso ? <p className="consola-instrumento-texto" role="status">{estadoDelEnclavado.fresado.aviso}</p> : null}
       {estadoDelEnclavado.clavo?.calibre.aviso ? <p className="consola-instrumento-texto" role="status">{estadoDelEnclavado.clavo.calibre.aviso}</p> : null}
       {estadoDelEnclavado.clavo?.largo.aviso ? <p className="consola-instrumento-texto" role="status">{estadoDelEnclavado.clavo.largo.aviso}</p> : null}
-      {estadoDelEnclavado.clavo?.asiento.aviso ? <p className="consola-instrumento-texto" role="status">{estadoDelEnclavado.clavo.asiento.aviso}</p> : null}
+      {/* El asiento del PFNA lo manda la hoja (P-017 E11): el aviso del tibial —«roza el tendón rotuliano»— no le corresponde. */}
+      {estadoDelEnclavado.clavo?.asiento.aviso && (!estadoDelEnclavado.hoja || estadoDelEnclavado.clavo.asiento.asiento === 'pasado') ? (
+        <p className="consola-instrumento-texto" role="status">{estadoDelEnclavado.clavo.asiento.aviso}</p>
+      ) : null}
+      {bloqueDelCuello}
       {estadoDelEnclavado.clavo?.avisoDelGolpe ? <p className="consola-instrumento-texto" role="status">{estadoDelEnclavado.clavo.avisoDelGolpe}</p> : null}
-      {loQueFaltaParaElClavo(estadoDelEnclavado).length > 0 ? (
+      {/* Con el clavo dentro ya no se dice nada del canal: «listo para el clavo» con el clavo puesto hace dudar de si entró. */}
+      {estadoDelEnclavado.clavo ? null : loQueFaltaParaElClavo(estadoDelEnclavado).length > 0 ? (
         <p className="consola-instrumento-texto">Antes del clavo falta: {loQueFaltaParaElClavo(estadoDelEnclavado).join(', ')}.</p>
       ) : (
         <p className="consola-instrumento-texto" role="status">El canal está listo para el clavo.</p>
@@ -4954,8 +5392,11 @@ export function ConsolaQuirurgica({
     <div className="consola-instrumento-articulaciones">
       <p className="consola-instrumento-texto">
         {queHace.atornilla.tipo === 'limitador'
-          ? 'Limitador de torque: un clic lo monta en el destornillador (otro lo quita). Una cabeza bloqueada de placa se aprieta con el que le corresponde: 0,8 N·m en 2,4 mm, 1,5 en 3,5 y 4,0 en 5,0.'
-          : 'Destornillador: un clic sobre un tornillo puesto lo aprieta. El hexagonal es para las cabezas normales; el Stardrive, de la talla de la cabeza, para las bloqueadas (T15 en 3,5 mm, T25 en 5,0).'}
+          ? // Montado a mano, manda también al meter el tornillo (D-440): sin él, el bloqueado entra con el de su torque que trae la mesa.
+            'Limitador de torque: un clic lo monta en el destornillador (otro lo quita). Una cabeza bloqueada de placa se aprieta con el que le corresponde: 0,8 N·m en 2,4 mm, 1,5 en 3,5 y 4,0 en 5,0. Montado, es el que se usa también al meter el tornillo; sin montar, el de la mesa con el torque justo.'
+          : // Con las tallas de `cabezaDelTornillo` (D-439): decía «el hexagonal, para las cabezas normales», y el de 2,5 no calza en el cortical de 4,5.
+            // Desde D-440 el tornillo entra apretado en el destornillador de la mesa que le calza: este clic es para volver a apretar.
+            'Destornillador: el tornillo ya entra apretado, en la punta del de la mesa que le calza. Un clic sobre uno puesto lo vuelve a apretar con este, si le calza. Hexagonal de 2,5 en los corticales de 3,5 y 4,0, y de 3,5 en el cortical de 4,5 y el esponjosa de 6,5; Stardrive T8 en los de 2,4 y 2,7, T15 en los bloqueados de 3,5 y T25 en los de 5,0.'}
       </p>
       <p className="consola-instrumento-texto" role="status">
         {limitadorMontadoNm ? `Limitador montado: ${String(limitadorMontadoNm).replace('.', ',')} N·m.` : 'Sin limitador de torque montado.'}
@@ -4967,6 +5408,13 @@ export function ConsolaQuirurgica({
               {t.deClavo ? `Bloqueo ${t.deClavo}` : t.libre ? 'Trayectoria' : `Agujero ${t.agujero + 1}`} · {String(t.diametroMm).replace('.', ',')} × {t.largoMm} mm ·{' '}
               {t.apriete ? (t.apriete.apretado ? `apretado ${t.apriete.texto}` : 'sin apretar') : 'sin apretar'}
               {t.apriete?.aviso ? ` — ${t.apriete.aviso}` : ''}
+              {/* El bloqueado que no encontró rosca (D-441): con la cabeza suelta, no hay apriete que valga. */}
+              {/* El que cruzó la rosca (P-017 E7) sí tenía rosca: se perforó torcido. */}
+              {t.trabado === false
+                ? t.cruzadoGrados
+                  ? ` — sin trabar: cruzó la rosca, perforado a ${String(Math.round(t.cruzadoGrados * 10) / 10).replace('.', ',')}° de su eje`
+                  : ' — sin trabar: entró donde no hay rosca'
+                : ''}
             </li>
           ))}
         </ul>
@@ -4975,23 +5423,117 @@ export function ConsolaQuirurgica({
       )}
     </div>
   ) : null
+  // La guía doble de la DCP (D-442): hasta entonces no hacía nada, y el punto de la broca en el óvalo se elegía a mano en el panel de
+  // compresión. Ahora lo pone ella, según el extremo que se elija aquí.
+  const bloqueDeLaGuiaDeBroca = queHace.guiaDeBroca ? (
+    <div className="consola-instrumento-articulaciones">
+      <div className="consola-electro-modos" role="group" aria-label="Extremo de la guía">
+        {(
+          [
+            ['neutro', 'Neutro', 'verde'],
+            ['carga', 'De carga', 'dorado'],
+          ] as const
+        ).map(([valor, nombre, color]) => (
+          <button
+            key={valor}
+            type="button"
+            className={`consola-electro-modo guia-${valor}${extremoDeLaGuia === valor ? ' activo' : ''}`}
+            aria-pressed={extremoDeLaGuia === valor}
+            onClick={() => setExtremoDeLaGuia(valor)}
+          >
+            {nombre} <small>{color}</small>
+          </button>
+        ))}
+      </div>
+      <p className="consola-instrumento-texto">
+        Un clic en un óvalo de la placa fijada, antes de perforarlo, deja la guía puesta ahí. La <strong>neutra</strong> centra la broca: el tornillo sujeta la placa sin comprimir. La{' '}
+        <strong>de carga</strong> va con la flecha hacia la fractura y corre la broca 1 mm lejos del foco: al apretar, el tornillo empuja el fragmento hacia el foco alrededor de 1 mm. Uno de carga por
+        fragmento; un segundo en el mismo no comprime mientras el primero siga apretado. Por la guía pasa solo la broca de su calibre
+        {queHace.guiaDeBroca.calibreMm ? ` (${String(queHace.guiaDeBroca.calibreMm).replace('.', ',')} mm)` : ''}.
+      </p>
+    </div>
+  ) : null
+  // La guía roscada de la LCP (P-017 E7): hasta entonces perforaba como una broca de 2,8, y la broca entraba siempre por el eje de la
+  // rosca, con guía o sin ella.
+  const bloqueDeLaGuiaRoscada = queHace.guiaRoscada ? (
+    <div className="consola-instrumento-articulaciones">
+      <p className="consola-instrumento-texto">
+        Un clic en un agujero con rosca de la placa fijada, antes de perforarlo, la enrosca ahí: la broca que pase por ella
+        {queHace.guiaRoscada.calibreMm ? ` (la de ${String(queHace.guiaRoscada.calibreMm).replace('.', ',')} mm)` : ''} sigue el eje de la rosca, y el bloqueado se traba. Sin ella la broca va por donde
+        se mira, y torcida más de 5° el bloqueado cruza la rosca y no se traba. Sale con la broca.
+      </p>
+    </div>
+  ) : null
+  // La camisa con trocar y el motor (P-017 E8): hasta entonces no hacían nada, y la broca entraba por la piel cerrada sin aviso.
+  const bloqueDeLaCamisa = queHace.camisa ? (
+    <div className="consola-instrumento-articulaciones">
+      <p className="consola-instrumento-texto">
+        Para perforar a través de la piel cerrada. Un clic en el hueso, por donde va a entrar la broca, hace la incisión punzante y
+        baja el trocar por la camisa hasta la cortical; el trocar sale y queda la camisa. La broca que entre por ella no toca las
+        partes blandas, y la camisa sale con la broca. Sin ella, la broca enrolla lo que hay entre la piel y el hueso. En abierto no
+        hace falta.
+      </p>
+    </div>
+  ) : null
+  const bloqueDelMotor = queHace.motor ? (
+    <div className="consola-instrumento-articulaciones">
+      <p className="consola-instrumento-texto">
+        El motor no se usa solo: va montado en la broca. Coja una broca o una aguja de Kirschner y la consola la da montada, con el
+        motor en su cola; «Broca en el motor» la desmonta para perforar a mano.
+      </p>
+    </div>
+  ) : null
+  /**
+   * Los orificios del clavo con lo hecho en cada uno (P-017 E10): brocado, medido, la broca que chocó con el clavo, o su perno. Sale con
+   * el perno y también con la broca y el medidor, que desde E10 trabajan en los orificios.
+   */
+  const listaDeLosOrificios = enclavado?.clavo ? (
+    <ul className="consola-instrumento-texto">
+      {enclavado.clavo.orificios.map((o) => (
+        <li key={o.id}>
+          {o.id}
+          {o.dinamico ? ' (dinámico)' : ''} ·{' '}
+          {o.punteria !== null
+            ? o.punteria === 'acierta'
+              ? 'bloqueado'
+              : o.punteria === 'roza'
+                ? 'perno en el borde'
+                : 'falló: no bloquea'
+            : o.tunel === 'choco'
+              ? 'la broca chocó con el clavo'
+              : o.tunel === 'cercana'
+                ? 'brocado solo en la cortical cercana'
+                : o.tunel === 'brocado'
+                  ? 'brocado, falta medir'
+                  : o.tunel === 'medido'
+                    ? 'brocado y medido: listo para el perno'
+                    : 'libre'}
+        </li>
+      ))}
+    </ul>
+  ) : null
+  const conLaBrocaOElMedidorEnElClavo = !!enclavado?.clavo && !esDeBloqueoDeClavo && ((!!queHace.perfora && !queHace.perfora.talla && !queHace.perfora.alambre) || !!queHace.mide)
+  const bloqueDeLosOrificiosDelClavo = conLaBrocaOElMedidorEnElClavo ? (
+    <div className="consola-instrumento-articulaciones">
+      <p className="consola-instrumento-texto">
+        {queHace.mide
+          ? 'A la altura de un orificio brocado del clavo, el medidor entra por el túnel y engancha la cortical lejana: dice el largo del perno.'
+          : 'A la altura de un orificio del clavo, la broca va por su línea, de lado a lado a través del clavo. Los proximales, con el arco montado, por su camisa; los distales a pulso, con el orificio en círculo perfecto: la que se aparta choca con el clavo. La de 4,2 calibrada, contra una camisa, dice el largo del perno sin el medidor.'}
+      </p>
+      {listaDeLosOrificios}
+    </div>
+  ) : null
   const bloqueDelBloqueoDelClavo = esDeBloqueoDeClavo ? (
     <div className="consola-instrumento-articulaciones">
       <p className="consola-instrumento-texto">
-        Un clic en el hueso, a la altura de un orificio oscuro del clavo, pone el tornillo por ese orificio. Los proximales, con el <strong>arco montado</strong>, van guiados y aciertan siempre; los distales
-        van <strong>a pulso</strong> y se juzga cuánto se aparta el clic del centro del orificio. Pida un largo que cruce las dos corticales (el medidor lo dice). Después se aprieta con el Stardrive.
+        El perno va en un orificio <strong>brocado y medido</strong>, como el tornillo de una placa: con la broca de 4,2 se brocan las dos corticales a través del orificio —los
+        proximales por la camisa del <strong>arco montado</strong>, que acierta siempre; los distales <strong>a pulso</strong>, donde la broca que se aparta del centro choca con
+        el clavo—, se mide con el medidor o con la escala de la broca calibrada, y un clic a la altura del orificio pone el perno del largo pedido. Después se aprieta con el
+        Stardrive T25.
       </p>
       {enclavado?.clavo ? (
         <>
-          <ul className="consola-instrumento-texto">
-            {enclavado.clavo.orificios.map((o) => (
-              <li key={o.id}>
-                {o.id}
-                {o.dinamico ? ' (dinámico)' : ''} ·{' '}
-                {o.punteria === null ? 'libre' : o.punteria === 'acierta' ? 'bloqueado' : o.punteria === 'roza' ? 'roza el borde' : 'falló: no bloquea'}
-              </li>
-            ))}
-          </ul>
+          {listaDeLosOrificios}
           {enclavado.clavo.bloqueo.aviso ? (
             <p className="consola-instrumento-texto" role="status">
               {enclavado.clavo.bloqueo.aviso}
@@ -5392,10 +5934,16 @@ instrumentoElegido ? (
 
               {queHace.reduce ? (
                 <div className="consola-instrumento-articulaciones">
+                  {/* Cada pinza dice lo suyo (P-017 E13): la Weber se cierra entre dos trozos, la de bola empuja y la Verbrugge sujeta la placa.
+                      Lo común va al final: soltarla sin fijar pierde lo ganado, que es lo que más cuesta aprender. */}
                   <p className="consola-instrumento-texto">
-                    Pinza de reducción: haga clic en un trozo de hueso para agarrarlo; el que agarraría se tiñe al pasar el cursor.
-                    Llévelo a su sitio con el menú Trasladar · Angular · Rotar, o arrastrándolo, mirando la fluoroscopia; la pinza va
-                    con él. Un clic en la pinza abre su menú, con «Soltar la pinza». Caben dos: la de quien opera y la del ayudante.
+                    {queHace.reduce.tipo === 'puntas'
+                      ? 'Pinza de Weber: un clic en un trozo clava una punta; un clic en el otro trozo, al otro lado del foco y perpendicular al trazo, clava la otra y la cierra. Al cerrar aprieta los dos trozos a lo largo de la línea entre sus puntas —no separa ni gira— y los sostiene: cerrada, el trozo no se mueve.'
+                      : queHace.reduce.tipo === 'bola'
+                        ? 'Pinza de bola: un clic en un trozo apoya la bola; arrástrelo, o use Trasladar, para empujarlo. Solo empuja hacia dentro del hueso: no tira, no angula ni rota.'
+                        : 'Pinza de Verbrugge: un clic en la placa la cierra contra el hueso, y la placa no se corre al perforar el primer agujero. Sin placa, un clic en un trozo lo agarra y se lleva con el menú Trasladar · Angular · Rotar o arrastrándolo.'}{' '}
+                    Un clic en la pinza abre su menú, con «Soltar la pinza». Soltarla sin nada que sostenga la reducción —un tornillo, una aguja que
+                    cruce el foco u otra pinza— la pierde: el trozo vuelve a donde estaba. Caben dos: la de quien opera y la del ayudante.
                   </p>
                   {/* La reducción automática (P-004 E7, pedido 6): quita todo el desplazamiento de una vez, para no
                       entramparse en la reducción cuando el objetivo es otro; el ejercicio de reducir queda sin puntuar.
@@ -5619,11 +6167,31 @@ instrumentoElegido ? (
 
               {queHace.perfora ? (
                 <div className="consola-instrumento-articulaciones">
-                  {(
-                    [
-                      ['longitudinal', 'A lo largo del hueso'],
-                      ['transversal', 'A lo ancho'],
-                    ] as const
+                  {/* El avellanador y el machuelo (D-435) van por el eje del agujero hecho: no se inclinan. */}
+                  {queHace.perfora.talla ? (
+                    <p className="consola-instrumento-texto">
+                      {queHace.perfora.talla === 'avellanado'
+                        ? 'No perfora: talla el asiento de la cabeza de un tornillo sin placa. Apunte a la trayectoria ya perforada y métalo hasta su hombro (mantenga pulsado o arrastre con el botón derecho hacia arriba). Después se mide.'
+                        : 'No perfora: rosca el agujero de la broca de 2,5, de la placa o de la trayectoria. Apunte al agujero perforado y métalo hasta atravesar la cortical lejana. El calibre del agujero no cambia.'}
+                    </p>
+                  ) : null}
+                  {/* El motor (P-017 E8): la broca y la aguja van montadas en él. Desmontada, a mano, avanza a un cuarto. */}
+                  {vaEnElMotor(queHace.perfora) ? (
+                    <label
+                      className="consola-interruptor"
+                      title="La broca va montada en el acople rápido del motor. Desmontada se perfora a mano, con mango en T: avanza a un cuarto y se anota."
+                    >
+                      <span>{brocaEnElMotor ? 'Broca en el motor' : 'Broca en el motor (ahora a mano: avanza a un cuarto)'}</span>
+                      <input type="checkbox" role="switch" checked={brocaEnElMotor} onChange={(e) => setBrocaEnElMotor(e.target.checked)} />
+                      <span className="consola-interruptor-pista" aria-hidden />
+                    </label>
+                  ) : null}
+                  {(queHace.perfora.talla
+                    ? []
+                    : ([
+                        ['longitudinal', 'A lo largo del hueso'],
+                        ['transversal', 'A lo ancho'],
+                      ] as const)
                   ).map(([eje, etiqueta]) => (
                     <label key={eje} className="consola-instrumento-articulacion">
                       <span>{etiqueta}</span>
@@ -5642,13 +6210,15 @@ instrumentoElegido ? (
                     </label>
                   ))}
                   <div className="consola-instrumento-acciones">
-                    <button
-                      type="button"
-                      className="consola-boton"
-                      onClick={() => setInclinacionDeBroca({ longitudinal: 0, transversal: 0 })}
-                    >
-                      Perpendicular a la cortical
-                    </button>
+                    {queHace.perfora.talla ? null : (
+                      <button
+                        type="button"
+                        className="consola-boton"
+                        onClick={() => setInclinacionDeBroca({ longitudinal: 0, transversal: 0 })}
+                      >
+                        Perpendicular a la cortical
+                      </button>
+                    )}
                     {/* Solo en práctica y en el editor (E4 de P-012): un agujero mal hecho en evaluación se queda, como en el
                         hueso. */}
                     {enPractica ? (
@@ -5661,9 +6231,14 @@ instrumentoElegido ? (
                   {broca ? (
                     <>
                       <p className="consola-instrumento-texto" role="status">
-                        Broca Ø {String(broca.diametroMm).replace('.', ',')} mm puesta{broca.agujero ? ` en el agujero ${broca.agujero}` : ''}:{' '}
-                        {textoDeLaBroca(broca.lectura, { encendida: broca.encendida, ayudaDeAprendizaje: ayudasDeLaEscopia.objetivo })}. Se mete y se saca
-                        arrastrando con el botón derecho (Mayúsculas afina) y se queda ahí mientras pide el disparo.
+                        {broca.talla
+                          ? `${nombreDeLaTalla(broca.talla, broca.diametroMm)} puesto${broca.agujero ? ` en el agujero ${broca.agujero}` : ''}: ${
+                              broca.talla === 'avellanado'
+                                ? textoDelAvellanado(broca.lectura.profundidadMm)
+                                : textoDeLaBroca(broca.lectura, { encendida: broca.encendida, ayudaDeAprendizaje: true })
+                            }. Se mete y se saca arrastrando con el botón derecho (Mayúsculas afina).`
+                          : `Broca Ø ${String(broca.diametroMm).replace('.', ',')} mm puesta${broca.agujero ? ` en el agujero ${broca.agujero}` : ''}: ${textoDeLaBroca(broca.lectura, { encendida: broca.encendida, ayudaDeAprendizaje: ayudasDeLaEscopia.objetivo })}. Se mete y se saca arrastrando con el botón derecho (Mayúsculas afina) y se queda ahí mientras pide el disparo.`}
+                        {!broca.talla && enPractica && siguienteAutomatico ? ' Si ya llegó a la cortical opuesta, al soltar sale sola y pasa el medidor.' : ''}
                       </p>
                       <div className="consola-instrumento-acciones">
                         <button type="button" className="consola-boton" onClick={() => mando.current?.apagarLaBroca()}>
@@ -5689,7 +6264,14 @@ instrumentoElegido ? (
 
               {bloqueDelBloqueoDelClavo}
 
+              {bloqueDeLosOrificiosDelClavo}
+
               {bloqueDelAtornillado}
+
+              {bloqueDeLaGuiaDeBroca}
+              {bloqueDeLaGuiaRoscada}
+              {bloqueDeLaCamisa}
+              {bloqueDelMotor}
 
               {bloqueDelInjerto}
 
@@ -5701,7 +6283,7 @@ instrumentoElegido ? (
                     {queHace.coloca?.tipo === 'placa'
                       ? 'Pique sobre el hueso: la placa se apoya con su largo siguiendo el hueso. Después arrástrela a donde vaya —también a la otra cara del hueso— y, con Mayúsculas, el arrastre la gira; o llévela con las cifras y los botones. Cuando esté, pulse «Fijar la placa». Con una puesta, la que se lleva en la mano ya no sale.'
                       : queHace.coloca?.tipo === 'tornillo'
-                        ? 'Con la placa fijada: perfore el agujero con la broca, mídalo con el medidor y entonces pique en él. El tornillo queda en la entrada y entra arrastrando con el botón derecho hacia arriba, perpendicular a la placa.'
+                        ? 'Con la placa fijada: perfore el agujero con la broca, mídalo con el medidor y entonces pique en él. El tornillo va en la punta de su destornillador: queda en la entrada, entra girando con él al arrastrar con el botón derecho hacia arriba, perpendicular a la placa, y al asentar la cabeza queda apretado. El bloqueado se traba solo en una rosca: el agujero de bloqueo, o la parte roscada del combinado, la que mira al medio de la placa.'
                         : 'Con la placa fijada y el agujero perforado, apoye el medidor en él: dice cuánto hueso hay debajo y qué tornillo pedir.'}
                   </p>
                   {queHace.coloca?.tipo === 'placa' ? bloqueDeLaPlacaParaLaMesa : null}
@@ -5740,10 +6322,10 @@ instrumentoElegido ? (
                       <span>Diámetro</span>
                       <select
                         value={diametroDeTornillo ?? queHace.coloca.diametroMm}
-                        onChange={(e) => setDiametroDeTornillo(Number(e.target.value))}
+                        onChange={(e) => elegirElDiametro(Number(e.target.value))}
                         aria-label="Diámetro del tornillo"
                       >
-                        {diametrosDelTipo(tipoDelElegido, queHace.coloca.diametroMm).map((d) => (
+                        {diametrosDelTornillo(tipoDelElegido, queHace.coloca).map((d) => (
                           <option key={d} value={d}>
                             {String(d).replace('.', ',')} mm
                           </option>
@@ -5753,6 +6335,40 @@ instrumentoElegido ? (
                         broca Ø {String(brocaDelElegido?.mm ?? '').replace('.', ',')}
                         {brocaDelElegido?.estimada ? ' (estimada)' : ''}
                       </output>
+                    </label>
+                  ) : null}
+                  {/* En qué destornillador va cargado (P-017 E4, D-440), debajo del diámetro porque de él depende: el cortical de 3,5
+                      va en el hexagonal de 2,5 y el mismo modelo en 4,5, en el de 3,5. Sin uno que calce, el tornillo no entra, y al
+                      editor se le ofrece añadir a la bandeja el que falta. */}
+                  {conQueEntra ? (
+                    <p className={`consola-instrumento-texto${conQueEntra.calza ? '' : ' consola-herida-aviso'}`} role={conQueEntra.calza ? undefined : 'alert'}>
+                      {conQueEntra.texto}
+                      {!conQueEntra.calza && editor && destornilladorQueFaltaEnElCatalogo ? (
+                        <>
+                          {' '}
+                          <button type="button" className="consola-boton" onClick={() => editor.alAlternarEnLaBandeja(destornilladorQueFaltaEnElCatalogo.id)}>
+                            Añadir a la bandeja: {destornilladorQueFaltaEnElCatalogo.nombre}
+                          </button>
+                        </>
+                      ) : null}
+                    </p>
+                  ) : null}
+                  {/* La rosca (D-438): el esponjosa de 6,5 es de 16 o de 32 mm de rosca, o de rosca completa. De ella depende que comprima
+                      como tornillo de tracción sin broca de deslizamiento: la rosca toda pasada la fractura. */}
+                  {queHace.coloca?.tipo === 'tornillo' && roscasDelElegido.length > 0 ? (
+                    <label className="consola-instrumento-articulacion">
+                      <span>Rosca</span>
+                      <select
+                        value={roscaDelElegido === null ? 'completa' : String(roscaDelElegido)}
+                        onChange={(e) => setRoscaElegida(e.target.value === 'completa' ? null : Number(e.target.value))}
+                        aria-label="Rosca del tornillo"
+                      >
+                        {roscasDelElegido.map((r) => (
+                          <option key={r ?? 'completa'} value={r === null ? 'completa' : String(r)}>
+                            {nombreDeLaRosca(r)}
+                          </option>
+                        ))}
+                      </select>
                     </label>
                   ) : null}
                   {/* El largo se escribe (P-004 E6, pedido 5): el medidor deja escrito el sugerido y el arrastre con el botón derecho lo corre
@@ -5928,9 +6544,30 @@ instrumentoElegido ? (
                 </div>
               ) : null}
 
+              {/* La tijera que corta hilo (P-017 E15): cuántos nudos quedan con los cabos largos. La Metzenbaum, que no lo corta. */}
+              {queHace.cortaHilo && !queHace.sutura ? (
+                <div className="consola-instrumento-articulaciones">
+                  <p className={`consola-instrumento-texto${queHace.cortaHilo === 'se-mella' || (sutura?.cabosPorCortar ?? 0) > 0 ? ' consola-herida-aviso' : ''}`}>
+                    {queHace.cortaHilo === 'se-mella'
+                      ? 'La Metzenbaum es de disección: no corta hilo, que le mella el filo. Los cabos, con la tijera de hilos o con la de Mayo.'
+                      : (avisoDeLosCabos(sutura?.cabosPorCortar ?? 0) ?? 'No quedan nudos con los cabos largos.')}
+                  </p>
+                </div>
+              ) : null}
+
               {queHace.sutura ? (
                 <div className="consola-instrumento-articulaciones">
-                  {hayFascia ? (
+                  {/* La corchetera no cose: dispara (P-017 E16). Ni aguja, ni hilo que se tense, ni planos más que la piel. */}
+                  {queHace.sutura.tipo === 'corchete' ? (
+                    <p className={`consola-instrumento-texto${hayPinzaDeDientes ? '' : ' consola-herida-aviso'}`}>
+                      Corchetes en la piel: pique sobre la herida y cada clic dispara un corchete a caballo de los dos labios, con
+                      la flecha de la nariz sobre la línea del corte. Se avanza de una punta a la otra, cada 5 a 10 mm.
+                      {hayPinzaDeDientes
+                        ? ' El ayudante evierte los bordes con la pinza de dientes antes de cada disparo.'
+                        : ' Sin pinza de dientes en la mesa nadie evierte los bordes, y el corchete los mete hacia dentro.'}{' '}
+                      Para rehacer un tramo, el extractor saca los corchetes uno a uno.
+                    </p>
+                  ) : hayFascia ? (
                     <p className="consola-instrumento-texto">
                       Cose por planos: pique con un clic sobre el plano que le toca a este hilo
                       ({queHace.sutura.nombre}
@@ -5951,6 +6588,27 @@ instrumentoElegido ? (
                       10 mm entre puntadas, y apretar de más estrangula el borde.
                     </p>
                   )}
+                  {/* La aguja va montada en el portaagujas (P-017 E15): sin él en la mesa no se cose, y al editor se le ofrece el del
+                      catálogo. Los corchetes no llevan aguja. */}
+                  {queHace.sutura.tipo !== 'corchete' ? (
+                    <p
+                      className={`consola-instrumento-texto${portaagujasDeLaMesa ? '' : ' consola-herida-aviso'}`}
+                      role={portaagujasDeLaMesa ? undefined : 'alert'}
+                    >
+                      {portaagujasDeLaMesa ? textoDeLaAgujaMontada(queHace.sutura.nombre) : avisoSinPortaagujas()}
+                      {!portaagujasDeLaMesa && editor && portaagujasDelCatalogo ? (
+                        <>
+                          {' '}
+                          <button type="button" className="consola-boton" onClick={() => editor.alAlternarEnLaBandeja(portaagujasDelCatalogo.id)}>
+                            Añadir a la bandeja: {portaagujasDelCatalogo.nombre}
+                          </button>
+                        </>
+                      ) : null}
+                    </p>
+                  ) : null}
+                  {avisoDeLosCabos(sutura?.cabosPorCortar ?? 0) ? (
+                    <p className="consola-instrumento-texto consola-herida-aviso">{avisoDeLosCabos(sutura?.cabosPorCortar ?? 0)}</p>
+                  ) : null}
                   {sutura ? (
                     <dl className="consola-sutura-medidas">
                       <div>
@@ -6825,6 +7483,12 @@ instrumentoElegido ? (
                 mando.current?.quitarElCierreDe(plano)
                 anotar(`Se quitó el cierre de ${EL_PLANO[plano]}: la herida vuelve a abrirse.`, 'atencion')
               }}
+              subcutaneo={subcutaneoDelCierre}
+              alCerrarElSubcutaneo={(hilo) => {
+                setSubcutaneoCerradoCon(`${hilo.nombre}, ${hilo.punto === 'simple' ? 'simple' : 'corrido'}`)
+                anotar(textoDelSubcutaneo(hilo), 'bien')
+                setInsumos((r) => anotarUso(r, { nombre: `Sutura ${hilo.nombre}`, categoria: 'suturas' }))
+              }}
               alCerrar={() => {
                 setCuadroDelCierre(false)
                 setCierreArmado(null)
@@ -6900,6 +7564,7 @@ instrumentoElegido ? (
             key={claveDelLienzo}
             alCambiarElContexto={setEstadoDelContexto}
             alCambiarLaMesa={setMesaDeModelado}
+            alCambiarLaPlantilla={setPlantillaMoldeada}
             alCambiarElPeriostio={setPeriostioDespegado}
             alCambiarLosAlambres={setAlambresPuestos}
             alCambiarElEnclavado={setEnclavado}
@@ -6907,6 +7572,10 @@ instrumentoElegido ? (
             alCambiarElInjerto={setInjerto}
             medidasDelFoco={medidasDelFoco}
             clavoPrevistoMm={clavoPrevisto?.diametroMm ?? null}
+            clavoPrevistoCefalomedular={clavoPrevistoCefalomedular}
+            clavoPrevistoNombre={nombreDelClavoDelCaso}
+            modeloDelArco={enclavado?.arcoMontado ? urlDelArcoDeLaMesa : null}
+            modeloDelImpactador={enclavado?.impactadorMontado ? urlDelImpactadorDeLaMesa : null}
             campo={caso.campo ?? null}
             panoALaVista={panoALaVista}
             alCambiarElCampo={setCampoMontado}
@@ -6984,12 +7653,16 @@ instrumentoElegido ? (
                     ? textoDeLaHeridaCerrada(estado.planos)
                     : estado.corchetes
                       ? { texto: `Herida cerrada con ${Math.ceil(estado.puntadas / 2)} corchetes.`, bien: true }
-                      : estado.asistida
-                        ? { texto: `Herida cerrada con una sutura continua de ${estado.hilo} (${estado.puntadas} puntadas).`, bien: true }
-                        : {
-                            texto: `Herida cerrada con ${estado.puntadas} puntadas de ${estado.hilo}, ${estado.bienEspaciadas} de ${estado.tramos} bien espaciadas (5 a 10 mm).`,
-                            bien: estado.bienEspaciadas === estado.tramos,
-                          }
+                      : estado.asistida && estado.punto === 'simple'
+                        ? { texto: `Herida cerrada con ${Math.ceil(estado.puntadas / 2)} puntos simples de ${estado.hilo}.`, bien: true }
+                        : estado.asistida && estado.punto === 'intradermico'
+                          ? { texto: `Herida cerrada con una sutura intradérmica de ${estado.hilo}.`, bien: true }
+                          : estado.asistida
+                            ? { texto: `Herida cerrada con una sutura continua de ${estado.hilo} (${estado.puntadas} puntadas).`, bien: true }
+                            : {
+                                texto: `Herida cerrada con ${estado.puntadas} puntadas de ${estado.hilo}, ${estado.bienEspaciadas} de ${estado.tramos} bien espaciadas (5 a 10 mm).`,
+                                bien: estado.bienEspaciadas === estado.tramos,
+                              }
                 anotar(final.texto, final.bien ? 'bien' : 'atencion')
               }
               if (estado.cierre < 0.999) heridaCerradaDicha.current = false
@@ -7018,6 +7691,7 @@ instrumentoElegido ? (
             }}
             avisoAlRecuperar={avisoAlRecuperar}
             pistas={enPractica}
+            encadenarLaFijacion={enPractica && siguienteAutomatico}
             alFijar={(estado, suceso) => {
               setFijacion(estado)
               vigilarElBloqueo(estado, suceso)
@@ -7026,7 +7700,12 @@ instrumentoElegido ? (
               // anota entera y cada tornillo con su largo, que es lo que se pide a esterilización.
               if (suceso.tipo === 'tornillo') usarElDeLaMano(largoDeTornillo)
               else if (suceso.tipo === 'placa' || suceso.tipo === 'medida' || suceso.tipo === 'agujero') usarElDeLaMano()
-              if (suceso.largoSugeridoMm) setLargoDeTornillo(suceso.largoSugeridoMm)
+              // Un orificio perforado de nuevo, o ya con su tornillo, deja de tener medida: el siguiente se mide otra vez.
+              if (suceso.tipo === 'agujero' || suceso.tipo === 'tornillo') largoDelMedidor.current = null
+              if (suceso.largoSugeridoMm) {
+                setLargoDeTornillo(suceso.largoSugeridoMm)
+                largoDelMedidor.current = suceso.largoSugeridoMm
+              }
               if (suceso.tipo === 'aviso') anotar(suceso.texto, 'atencion')
               else anotar(suceso.texto, suceso.atencion ? 'atencion' : 'bien')
               avanzarLaSecuencia(estado, suceso)
@@ -7044,10 +7723,13 @@ instrumentoElegido ? (
               ]
               const torcida = Math.abs(90 - hecha.anguloConElEje) > 10
               const larga = hecha.sePasoMm > 3
+              // Cómo se perforó (P-017 E8): por la camisa o la guía roscada a través de la piel, y a mano. El aviso de la que entró por
+              // la piel sin protección ya salió al entrar.
+              const protegida = hecha.partesBlandas ? textoDeLaProteccion(hecha.partesBlandas.proteccion, hecha.partesBlandas.cruzaLaPiel) : null
               anotar(
                 `${partes.join(', ')}.${
                   larga ? ` Se pasó ${mm(hecha.sePasoMm)} mm de la cortical opuesta: riesgo para las partes blandas.` : ''
-                }${torcida ? ' No quedó perpendicular al eje del hueso.' : ''}`,
+                }${torcida ? ' No quedó perpendicular al eje del hueso.' : ''}${protegida ? ` ${protegida}` : ''}${hecha.aMano ? ` ${textoAMano()}` : ''}`,
                 larga || torcida ? 'atencion' : 'bien',
               )
               // Después de decir qué agujero es: el registro lee «perforación de…» y debajo por qué cuesta el paso.
@@ -7085,6 +7767,8 @@ instrumentoElegido ? (
               setTrayectoria(e)
               // Con las dos puntas marcadas ya no se marca más: los clics vuelven a ser de la broca, el medidor y el tornillo.
               if (e?.fase === 'lista') setMarcandoLaTrayectoria(false)
+              // Una trayectoria restaurada dice en qué tiempo quedó (D-437); una recién marcada, no, y empieza por brocar.
+              if (e?.etapa) setEtapaDeFijacion(e.etapa)
             }}
             alMoverFragmento={() => {
               recalcularMedidas()
@@ -7129,6 +7813,18 @@ instrumentoElegido ? (
               setHerida(null)
               setSutura(null)
               setFijacion(null)
+              // Ni la trayectoria de dos clics ni la secuencia a medias (D-437). «Repetir este paso» y «Deshacer» montan un
+              // lienzo nuevo, y el panel seguía diciendo «Trayectoria de 21 mm… Perforado. Siguiente: medir» sobre una
+              // escena que ya no tenía trayectoria: el medidor y el tornillo no tenían qué seguir. Si la instantánea la
+              // traía, el lienzo la vuelve a anunciar al restaurarla, con el tiempo en que quedó.
+              setTrayectoria(null)
+              setMarcandoLaTrayectoria(false)
+              setEtapaDeFijacion('brocar')
+              setAgujeroEnCurso(null)
+              setPerforadoDeLaSecuencia(null)
+              largoDelMedidor.current = null
+              // Ni lo que «Siguiente» dejó marcado en la mesa: tras repetir el paso ofrecía el medidor de un hoyo que no existía.
+              setSiguienteEnLaBandeja(null)
               // Lo que se restaure después avisa del foco ya bloqueado, y se juzgó cuando pasó (D-308).
               focoYaBloqueado.current = false
               // Un modelo recién cargado se abre de pie, de frente.
@@ -7205,6 +7901,7 @@ instrumentoElegido ? (
                     setLimitadorMontadoNm(null)
                     setInjerto(null)
                     setMesaDeModelado(null)
+                    setPlantillaMoldeada(null)
                   }}
                 >
                   Recuperar la vista
@@ -7215,13 +7912,44 @@ instrumentoElegido ? (
           {/* Encuadrar sobre el lienzo y no en la columna de mandos: es una
               orden de la vista, y en el móvil la columna queda por debajo del
               lienzo, lejos de lo que encuadra. */}
-          <div className="consola-lienzo-herramientas" inert={eligiendo}>
+          <div className={`consola-lienzo-herramientas${atajosPlegados && !editor ? ' plegados' : ''}`} inert={eligiendo}>
+            {/* Plegar la tira (D-429): se queda este botón, y los que devuelven lo plegado. */}
+            {!editor ? (
+              <button
+                type="button"
+                className="consola-lienzo-boton consola-lienzo-boton-icono consola-atajos-plegar"
+                aria-expanded={!atajosPlegados}
+                aria-label={atajosPlegados ? 'Desplegar los atajos del lienzo' : 'Plegar los atajos del lienzo'}
+                title={
+                  atajosPlegados
+                    ? 'Desplegar los atajos: pedir instrumento, encuadrar, fluoroscopia…'
+                    : 'Plegar los atajos al borde: el lienzo queda despejado (las teclas I, E, F y M siguen valiendo)'
+                }
+                onClick={() => plegarLosAtajos(!atajosPlegados)}
+              >
+                {atajosPlegados ? <PanelRightOpen size={16} aria-hidden /> : <PanelRightClose size={16} aria-hidden />}
+              </button>
+            ) : null}
+            {/* El monitor del arco, plegado (D-429): vuelve desde aquí. */}
+            {fluoroscopia && !editor && escopiaPlegada ? (
+              <button
+                type="button"
+                className="consola-lienzo-boton consola-se-queda"
+                aria-expanded={false}
+                aria-label="Desplegar el monitor de la fluoroscopia"
+                title="Desplegar el monitor de la fluoroscopia (también con M, que lo abre en grande)"
+                onClick={() => plegarLaEscopia(false)}
+              >
+                <PanelRightOpen size={16} aria-hidden />
+                <span>Monitor</span>
+              </button>
+            ) : null}
             {/* La ficha de la herramienta, plegada (P-012 E5): vuelve desde aquí, y dice qué hay en la mano. */}
             {panelDeLaHerramienta && !editor && fichaPlegada ? (
               <button
                 ref={botonDeLaFicha}
                 type="button"
-                className="consola-lienzo-boton"
+                className="consola-lienzo-boton consola-se-queda"
                 aria-expanded={false}
                 aria-label={`Desplegar las opciones de la herramienta: ${instrumentoElegido?.nombre ?? 'la herramienta'}`}
                 title="Desplegar las opciones de la herramienta"
@@ -7363,7 +8091,7 @@ instrumentoElegido ? (
                 <ScanLine size={16} aria-hidden /> Fluoroscopia
                 {fluoroscopia ? (
                   <span className="consola-fluoro-vista">
-                    · {PROYECCIONES_DE_FLUOROSCOPIA.find((q) => q.valor === fluoroscopia)?.etiqueta}
+                    · {proyeccionesDisponibles(true).find((q) => q.valor === fluoroscopia)?.etiqueta}
                   </span>
                 ) : (
                   <ChevronDown size={14} aria-hidden />
@@ -7371,7 +8099,7 @@ instrumentoElegido ? (
               </button>
               {menuDeFluoroscopia && !fluoroscopiaEncendida ? (
                 <ul className="consola-fluoro-menu" role="menu" aria-label="Proyección de la fluoroscopia">
-                  {PROYECCIONES_DE_FLUOROSCOPIA.map((q) => (
+                  {proyeccionesDisponibles(!!enclavado?.hoja).map((q) => (
                     <li key={q.valor} role="none">
                       <button type="button" role="menuitem" className="consola-fluoro-opcion" onClick={() => elegirProyeccion(q.valor)}>
                         <strong>{q.etiqueta}</strong>
@@ -7390,6 +8118,9 @@ instrumentoElegido ? (
               quedar el hueso). */}
           {fluoroscopia ? (
             <PanelDeFluoroscopia
+              conAxial={!!enclavado?.hoja}
+              plegado={!editor && escopiaPlegada}
+              alPlegar={editor ? undefined : () => plegarLaEscopia(true)}
               proyeccion={fluoroscopia}
               modo={modoDeEscopia}
               segundos={segundosDeEscopia}
@@ -7410,7 +8141,9 @@ instrumentoElegido ? (
               lienzo={lienzoDeFluoroscopia}
               desplazamiento={desplazamientoDeFluoroscopia}
               alDesplazar={setDesplazamientoDeFluoroscopia}
-              instrumentoPuesto={broca ? 'la broca' : tornilloQueEntra ? 'el tornillo' : queHace.mide ? 'el medidor' : null}
+              instrumentoPuesto={
+                broca ? 'la broca' : tornilloQueEntra ? 'el tornillo' : queHace.mide ? 'el medidor' : enclavado?.hoja ? 'la cabeza' : null
+              }
               alCentrarEnElInstrumento={() => {
                 const encuadre = mando.current?.encuadrarElInstrumento(fluoroscopia)
                 if (!encuadre) {

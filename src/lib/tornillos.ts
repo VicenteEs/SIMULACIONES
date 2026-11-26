@@ -9,7 +9,7 @@
  * Es puro y sin three: lo lee la consola y se prueba con números.
  */
 
-import { calibreDeBrocaParaElTornillo, type ClaseDelTornillo, type EstadoDelAgujero } from './fijacion'
+import { BROCA_DEL_TORNILLO, calibreDeBrocaParaElTornillo, type ClaseDelTornillo, type EstadoDelAgujero } from './fijacion'
 
 export type TipoDeTornillo = 'cortical' | 'esponjosa' | 'rosca-parcial' | 'bloqueado' | 'canulado' | 'otro'
 
@@ -28,9 +28,12 @@ export interface DefinicionDeTipo {
  * El cortical de 2,4 llegó con la placa volar de radio distal (D-426): es el que el sistema 2,4 pone primero, en el combinado del
  * vástago, para llevar la placa al hueso, y el que la consola propone al fijar una placa de 2,4 (`preferenciasDeLaPlacaFijada`).
  * Sin él, la propuesta pedía un diámetro que la lista no tenía. Su broca, la de 1,8, ya estaba en la tabla de D-300.
+ *
+ * Los corticales de 1,5 y 2,0 de los minifragmentos llegaron con la broca de 1,1 (D-438): la de 1,5 ya estaba en la bandeja
+ * desde D-168, y ninguno de los dos tornillos que la piden se podía elegir.
  */
 export const TIPOS_DE_TORNILLO: readonly DefinicionDeTipo[] = [
-  { tipo: 'cortical', etiqueta: 'Corticales', diametrosMm: [2.4, 2.7, 3.5, 4.5] },
+  { tipo: 'cortical', etiqueta: 'Corticales', diametrosMm: [1.5, 2.0, 2.4, 2.7, 3.5, 4.5] },
   { tipo: 'esponjosa', etiqueta: 'De esponjosa', diametrosMm: [4.0, 6.5] },
   { tipo: 'rosca-parcial', etiqueta: 'De rosca parcial', diametrosMm: [4.0, 6.5], roscaMm: 16 },
   { tipo: 'bloqueado', etiqueta: 'Bloqueados', diametrosMm: [2.4, 3.5, 5.0] },
@@ -77,6 +80,61 @@ export function diametrosDelTipo(tipo: TipoDeTornillo, delModeloMm?: number | nu
   return [...lista].sort((a, b) => a - b)
 }
 
+/**
+ * Los diámetros que se ofrecen para un tornillo de la bandeja: los de su tipo y, si es un perno de bloqueo de clavo, los de los
+ * pernos (D-438): 4,0 y 5,0, los de la tabla de sus brocas. Hasta D-438 el perno era un «bloqueado» más y ofrecía 2,4 y 3,5, que no
+ * son de ningún perno y cuya broca salía de la regla del 70 %.
+ */
+export function diametrosDelTornillo(tipo: TipoDeTornillo, coloca: { diametroMm: number; soloConClavo?: boolean }): number[] {
+  if (!coloca.soloConClavo) return diametrosDelTipo(tipo, coloca.diametroMm)
+  const lista = new Set(Object.keys(BROCA_DEL_TORNILLO['perno-de-clavo']).map(Number))
+  if (Number.isFinite(coloca.diametroMm) && coloca.diametroMm > 0) lista.add(Math.round(coloca.diametroMm * 10) / 10)
+  return [...lista].sort((a, b) => a - b)
+}
+
+// ------------------------------------------------------------------ la rosca
+
+/** Lo que vale la rosca completa en la lista de roscas: no hay parte lisa. */
+export const ROSCA_COMPLETA = null
+
+/**
+ * Las roscas del esponjosa de 6,5 de AO: 16 y 32 mm de rosca parcial, y la completa (P-017 E2, D-438). El de 4,0 no se separa:
+ * sigue como de rosca completa, como antes de D-438, hasta tener su tabla.
+ *
+ * El 6,5 del catálogo se dibuja con 16 mm de rosca, pero era del tipo «esponjosa», que se juzgaba como de rosca completa. Puesto
+ * por una trayectoria que cruzaba la fractura, la compresión pedía la técnica de la broca de deslizamiento —el fragmento cercano
+ * «con Ø 6,5 mm o más»—, y no hay broca de 6,5. Un tornillo de rosca parcial no necesita deslizamiento: su parte lisa desliza
+ * sola, y comprime si toda la rosca queda pasada la fractura (`resultadoDeLaRoscaParcial`).
+ */
+const ROSCAS_DEL_6_5: readonly (number | null)[] = [16, 32, ROSCA_COMPLETA]
+
+/** Las roscas que se pueden elegir para un tornillo, en mm, y `null` para la completa. Vacía: no se elige, es completa. */
+export function roscasDelTornillo(tipo: TipoDeTornillo, diametroMm: number): readonly (number | null)[] {
+  const es65 = Math.abs(diametroMm - 6.5) < 0.05
+  if (tipo === 'esponjosa') return es65 ? ROSCAS_DEL_6_5 : []
+  if (tipo === 'rosca-parcial') return es65 ? ROSCAS_DEL_6_5.filter((r) => r !== ROSCA_COMPLETA) : [definicionDelTipo(tipo).roscaMm ?? 16]
+  return []
+}
+
+/**
+ * La rosca con que se ofrece un tornillo, en mm, o `null` si es de rosca completa. La primera de su lista: la de 16 en el 6,5,
+ * que es la que tiene el modelo del catálogo.
+ */
+export function roscaPorOmision(tipo: TipoDeTornillo, diametroMm: number): number | null {
+  return roscasDelTornillo(tipo, diametroMm)[0] ?? ROSCA_COMPLETA
+}
+
+/** La rosca elegida, si es una de las que ofrece el tornillo; si no, la de por omisión. */
+export function roscaDelTornillo(tipo: TipoDeTornillo, diametroMm: number, elegida: number | null | undefined): number | null {
+  const lista = roscasDelTornillo(tipo, diametroMm)
+  return elegida !== undefined && lista.includes(elegida) ? elegida : roscaPorOmision(tipo, diametroMm)
+}
+
+/** Cómo se nombra una rosca en la lista: «16 mm», «completa». */
+export function nombreDeLaRosca(roscaMm: number | null): string {
+  return roscaMm === ROSCA_COMPLETA ? 'completa' : `${roscaMm} mm`
+}
+
 // ------------------------------------------------------------------ la secuencia
 
 export type EtapaDeFijacion = 'brocar' | 'medir' | 'atornillar'
@@ -93,9 +151,35 @@ export const ETAPAS_DE_FIJACION: readonly { etapa: EtapaDeFijacion; numero: numb
  */
 export function siguienteDeLaSecuencia(estado: EstadoDelAgujero | null | undefined, tieneTornillo: boolean): EtapaDeFijacion {
   if (!estado?.perforado) return 'brocar'
+  // Tras el agujero de deslizamiento viene la broca de núcleo por el mismo agujero (D-438), no el medidor: sin ella, la rosca no
+  // tiene dónde agarrar en el fragmento lejano y no hay largo que medir. Hasta D-438 se ofrecía el medidor (se vio en D-435).
+  if (!estado.medido && !tieneTornillo && esAgujeroDeDeslizamiento(estado.perforado)) return 'brocar'
   if (!estado.medido) return 'medir'
   if (!tieneTornillo) return 'atornillar'
   return 'brocar'
+}
+
+/** Los calibres que son la broca de algún tornillo (D-300): los de núcleo. Una broca de estas no hace un agujero de deslizamiento. */
+const BROCAS_DE_NUCLEO = new Set(Object.values(BROCA_DEL_TORNILLO).flatMap((porDiametro) => Object.values(porDiametro)))
+
+/**
+ * El tornillo cortical del que un calibre es la broca de deslizamiento: el de su mismo diámetro exterior (la de 3,5 para el
+ * cortical de 3,5, la de 4,5 para el de 4,5). `null` si el calibre es la broca de núcleo de algún tornillo —la de 1,5 y la de 2,0
+ * son las del cortical de 2,0 y del de 2,7—, porque entonces no se puede saber qué se quiso hacer.
+ */
+export function tornilloDelDeslizamiento(diametroMm: number): number | null {
+  const nucleo = [...BROCAS_DE_NUCLEO].some((d) => Math.abs(d - diametroMm) < 0.05)
+  if (nucleo) return null
+  return definicionDelTipo('cortical').diametrosMm.find((d) => Math.abs(d - diametroMm) < 0.05) ?? null
+}
+
+/**
+ * Si un agujero es el de deslizamiento de un tornillo de tracción: hecho con la broca del diámetro exterior de un cortical, y solo
+ * en la cortical cercana (AO: el fragmento cercano con la grande, y después la de núcleo por el mismo agujero hasta la lejana).
+ * El que atraviesa las dos corticales con la grande no es un deslizamiento sino un error, y lo juzga el tornillo.
+ */
+export function esAgujeroDeDeslizamiento(perforado: EstadoDelAgujero['perforado']): boolean {
+  return !!perforado && !perforado.bicortical && tornilloDelDeslizamiento(perforado.diametroMm) !== null
 }
 
 /** Un instrumento de la bandeja, con lo mínimo que hace falta para elegirlo por su tiempo. */
@@ -111,8 +195,39 @@ export interface QueHaceElCandidato {
   tornillo: boolean
   /** Diámetro de la broca o del tornillo, si lo declara. */
   diametroMm?: number
+  /**
+   * Los diámetros que la bandeja ofrece para ese tornillo (`diametrosDelTipo`), además del de su modelo (D-438). El cortical de 4,5
+   * y el bloqueado de 5,0 son los modelos de 3,5 con otro diámetro elegido: sin esta lista, la secuencia los daba por tornillos de
+   * 3,5, y en un agujero de 3,2 de una DCP 4,5 ofrecía el esponjosa de 6,5, el único cuyo modelo lleva esa broca.
+   */
+  diametrosMm?: readonly number[]
   /** La clase del tornillo (cortical, bloqueado, perno de clavo…): con el diámetro, dice qué broca lleva. */
   clase?: ClaseDelTornillo
+}
+
+/** Los diámetros de un candidato, el de su modelo primero. */
+const diametrosDelCandidato = (q: QueHaceElCandidato): number[] =>
+  [...new Set([...(q.diametroMm ? [q.diametroMm] : []), ...(q.diametrosMm ?? [])])]
+
+/** Los diámetros de un tornillo con los que entra en lo hecho con esa broca. */
+const diametrosQueEntran = (q: QueHaceElCandidato, brocaMm: number) =>
+  diametrosDelCandidato(q).filter((d) => mismoCalibre(calibreDeBrocaParaElTornillo(d, q.clase), brocaMm))
+
+/**
+ * Con qué diámetro se ofrece un tornillo que la secuencia pone en la mano (D-438): el que pide la placa o el último, si entra en
+ * lo perforado; si no, el de su modelo, si entra; si no, el primero que entre. Sin broca, el pedido o el del modelo. Sin esto, el
+ * cortical que la secuencia daba para un agujero de 3,2 llegaba a la mano con el 3,5 de su modelo, y el aviso de la broca
+ * equivocada era de la consola y no del residente.
+ */
+export function diametroQueEntra(q: QueHaceElCandidato, brocaMm: number | null | undefined, preferidoMm?: number | null): number | undefined {
+  const todos = diametrosDelCandidato(q)
+  const posibles = typeof brocaMm === 'number' ? diametrosQueEntran(q, brocaMm) : todos
+  return (
+    posibles.find((d) => mismoCalibre(d, preferidoMm)) ??
+    posibles.find((d) => mismoCalibre(d, q.diametroMm)) ??
+    posibles[0] ??
+    q.diametroMm
+  )
 }
 
 /** Con qué se elige el instrumento de un tiempo: lo que ya se usó, lo que pide la placa y lo que se perforó. */
@@ -148,20 +263,22 @@ export function instrumentoDeLaEtapa<T extends CandidatoDeLaSecuencia>(
     // ese primero era el bloqueado LCP de 3,5, que no se traba en sus orificios y lleva la broca de 2,8 en un orificio hecho
     // con la de 2,5. Ahora se filtra por lo perforado o, sin ese dato, por la broca del diámetro y la clase que pide la placa.
     const tornillos = bandeja.filter((i) => queHace(i).tornillo)
-    const brocaDe = (i: T) => {
-      const { diametroMm, clase } = queHace(i)
-      return diametroMm ? calibreDeBrocaParaElTornillo(diametroMm, clase) : null
-    }
     const broca =
       preferencias.brocaDelOrificioMm ??
       (preferencias.diametroDelTornilloMm ? calibreDeBrocaParaElTornillo(preferencias.diametroDelTornilloMm, preferencias.claseDelTornillo) : null)
-    const queEntran = broca ? tornillos.filter((i) => mismoCalibre(brocaDe(i), broca)) : []
+    // Entra con cualquiera de los diámetros que ofrece (D-438), no solo con el de su modelo.
+    const queEntran = broca ? tornillos.filter((i) => diametrosQueEntran(queHace(i), broca).length > 0) : []
     // Si ninguno entra (se perforó con una broca que no es de ningún tornillo de la bandeja), se elige entre todos, como antes:
     // el aviso de la broca equivocada es de la evaluación, no de la secuencia.
     const entre = queEntran.length > 0 ? queEntran : tornillos
+    const filtro = queEntran.length > 0 ? broca : null
+    const ofrece = (i: T, d: number | null | undefined) =>
+      (filtro ? diametrosQueEntran(queHace(i), filtro) : diametrosDelCandidato(queHace(i))).some((x) => mismoCalibre(x, d))
     return (
       entre.find((i) => i.id === preferencias.ultimoTornilloId) ??
-      entre.find((i) => mismoCalibre(queHace(i).diametroMm, preferencias.diametroDelTornilloMm)) ??
+      entre.find((i) => ofrece(i, preferencias.diametroDelTornilloMm)) ??
+      // Antes que uno que solo entra con otro diámetro, el que entra tal como es su modelo: lo que se ofrecía antes de D-438.
+      entre.find((i) => ofrece(i, queHace(i).diametroMm)) ??
       entre[0] ??
       null
     )
@@ -208,9 +325,34 @@ export function preferenciasDeLaPlacaFijada(
  * La frase de qué viene ahora, para el panel. `hayTornilloPuesto` separa el primer orificio («Primero se broca») de los que
  * siguen («Orificio terminado»). La consola lo sacaba de que hubiera algo ofrecido en la bandeja, y desde que fijar la placa
  * ofrece la broca (P-013, pedido 3) la frase daba por terminado un orificio que nadie había empezado.
+ *
+ * `perforado` es lo hecho en el orificio en curso: si es un agujero de deslizamiento, lo que viene es la broca de núcleo por el
+ * mismo agujero (D-438), y la frase lo dice en vez de dar el orificio por terminado.
  */
-export function textoDeLaSecuencia(etapa: EtapaDeFijacion, hayTornilloPuesto: boolean): string {
+export function textoDeLaSecuencia(etapa: EtapaDeFijacion, hayTornilloPuesto: boolean, perforado?: EstadoDelAgujero['perforado']): string {
+  const deslizamiento = perforado && esAgujeroDeDeslizamiento(perforado) ? tornilloDelDeslizamiento(perforado.diametroMm) : null
+  if (etapa === 'brocar' && deslizamiento) {
+    const f = (n: number) => String(n).replace('.', ',')
+    return `Agujero de deslizamiento de ${f(deslizamiento)} hecho. Siguiente: la broca de ${f(calibreDeBrocaParaElTornillo(deslizamiento, { tipo: 'cortical' }))} por el mismo agujero, hasta la cortical lejana.`
+  }
   if (etapa === 'brocar') return hayTornilloPuesto ? 'Orificio terminado. Siguiente: broque el siguiente.' : 'Primero se broca.'
   if (etapa === 'medir') return 'Perforado. Siguiente: medir con el medidor de profundidad.'
   return 'Medido. Siguiente: el tornillo, del largo que dijo el medidor.'
+}
+
+/**
+ * Lo que sigue a una perforación, para el registro del lienzo (D-438). El agujero de deslizamiento es unicortical a propósito: el
+ * registro decía «ahora se mide con el medidor» mientras la secuencia ya ponía en la mano la broca de núcleo, y lo marcaba como
+ * atención, el color de un error, cuando es justo lo que pide la técnica. Medir ese agujero daría el largo de la cortical cercana.
+ */
+export function loQueSigueTrasPerforar(perforado: NonNullable<EstadoDelAgujero['perforado']>): { texto: string; atencion: boolean } {
+  const deslizamiento = esAgujeroDeDeslizamiento(perforado) ? tornilloDelDeslizamiento(perforado.diametroMm) : null
+  if (deslizamiento) {
+    const nucleo = String(calibreDeBrocaParaElTornillo(deslizamiento, { tipo: 'cortical' })).replace('.', ',')
+    return {
+      texto: `Es el agujero de deslizamiento: ahora la broca de ${nucleo} por el mismo agujero, hasta la cortical lejana.`,
+      atencion: false,
+    }
+  }
+  return { texto: 'Ahora se mide con el medidor.', atencion: !perforado.bicortical }
 }

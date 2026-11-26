@@ -65,10 +65,12 @@ describe('lo que se pliega', () => {
 
 describe('el monitor del arco en grande', () => {
   it('la M lo agranda con el arco encendido y, apagado, lo dice', () => {
-    const atajo = consola.slice(consola.indexOf("if (e.key === 'm' || e.key === 'M')"), consola.indexOf("if (e.key === 'm' || e.key === 'M')") + 400)
+    const atajo = consola.slice(consola.indexOf("if (e.key === 'm' || e.key === 'M')"), consola.indexOf("if (e.key === 'm' || e.key === 'M')") + 700)
     expect(atajo).toContain('e.preventDefault()')
     expect(atajo).toContain('setMonitorGrande((v) => !v)')
     expect(atajo).toContain('El arco está apagado')
+    // Plegado al borde (D-429), la M lo despliega ya agrandado: agrandar lo que no se ve no serviría.
+    expect(atajo).toMatch(/else if \(escopiaPlegada\) \{\s*plegarLaEscopia\(false\)\s*setMonitorGrande\(true\)/)
     expect(panel).toContain('aria-keyshortcuts="M"')
   })
 
@@ -79,7 +81,8 @@ describe('el monitor del arco en grande', () => {
   })
 
   it('es el mismo recuadro con otra clase, y las dos imágenes miden lo mismo', () => {
-    expect(panel).toContain("className={`consola-escopia${enGrande ? ' en-grande' : ''}`}")
+    // Plegado (D-429) es otra clase más, y en grande no se pliega.
+    expect(panel).toContain("className={`consola-escopia${enGrande ? ' en-grande' : ''}${plegado && !enGrande ? ' plegada' : ''}`}")
     expect(consola).toContain('enGrande={monitorGrande}')
     expect(css).toContain('container-type: size;')
     expect(css).toContain('width: min(calc(50cqw - var(--e-3)), calc(100cqh - 32px));')

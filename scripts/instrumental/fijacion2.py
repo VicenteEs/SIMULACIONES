@@ -37,10 +37,24 @@ def camisa_trocar(slug, nombre, medidas):
     torno(c, [(L - 4.0, 8.0), (L - 1.0, 7.0), (L, 5.0), (L, 3.2)], 28, tapas=False)
     bisel(c, 0.08, 1, 55)
     malla('camisa_exterior', c, 'acero_cepillado', raiz, angulo=48)
+    # El mango lateral (P-017 E8), como el de la 357.127: sale del cuello de la camisa, sube en ángulo y deja la mano fuera del
+    # rayo del arco en C y lejos de la broca. Sin él, la camisa se sostenía por el moleteado, a dos dedos de la broca que gira.
+    h = bmesh.new()
+    camino = [Vector((7.5, 0.0, L - 14.0)), Vector((30.0, 0.0, L - 2.0)), Vector((48.0, 0.0, L + 18.0)), Vector((58.0, 0.0, L + 52.0))]
+    for a_, b_ in zip(camino[:-1], camino[1:]):
+        cilindro(h, tuple(a_), tuple(b_), 4.2, 4.2, 18)
+    for p_ in camino[1:-1]:
+        esfera(h, tuple(p_), 4.2, 18, 10)
+    cilindro(h, tuple(camino[-1]), tuple(camino[-1] + (camino[-1] - camino[-2]).normalized() * 34.0), 6.0, 6.0, 24)
+    bisel(h, 0.08, 1, 55)
+    malla('mango_lateral', h, 'acero_cepillado', raiz, angulo=40)
     # Guía interna dorada, con su cabeza
     g = bmesh.new()
     tubo(g, 2.0, L + 6.0, 3.0, 2.0)
-    torno(g, [(L + 6.0, 2.0), (L + 6.0, 6.0), (L + 9.0, 8.5), (L + 16.0, 8.5), (L + 19.0, 7.0), (L + 19.0, 2.0)], 28, tapas=False)
+    # La cabeza de la camisa de broca: un cilindro moleteado, como en las fotos. Hasta E8 era un tambor redondeado que se leía
+    # como una bola dorada.
+    torno(g, [(L + 6.0, 2.0), (L + 6.0, 6.5), (L + 7.0, 7.0), (L + 17.0, 7.0), (L + 18.0, 6.5), (L + 18.0, 2.0)], 28, tapas=False)
+    estrias_rectas(g, L + 8.0, L + 16.0, 7.0, 16, 0.4, 3)
     bisel(g, 0.08, 1, 55)
     malla('guia_interna', g, 'dorado_anodizado', raiz, angulo=48)
     # Trocar: varilla de punta triangular y perilla; sale por la punta en reposo
@@ -157,15 +171,16 @@ def limitador_torque(slug, nombre, nm, color, medidas):
 # Machuelo
 # --------------------------------------------------------------------------
 
-def machuelo(slug, nombre, d_mayor, d_nucleo, paso, largo, medidas):
+def machuelo(slug, nombre, d_mayor, d_nucleo, paso, largo, medidas, lt=24.0, mat='acero_oscuro'):
     """
     Machuelo (tap): abre la rosca del hueso cortical denso antes del tornillo.
     Rosca helicoidal de verdad, tres acanaladuras que sacan la viruta y una
-    entrada cónica; vástago con acople rápido.
+    entrada cónica; vástago con acople rápido. `lt` es lo que mide la rosca y
+    `mat` el acabado: el de 3,5 de AO (311.32) es dorado, con unos 45 mm de
+    rosca, y antes de D-435 salía gris y con 24 (P-017 E1).
     """
     raiz = vacio('instrumento')
     R, r = d_mayor / 2, d_nucleo / 2
-    lt = 24.0
     bm = bmesh.new()
 
     def fr(z, th):
@@ -186,10 +201,10 @@ def machuelo(slug, nombre, d_mayor, d_nucleo, paso, largo, medidas):
     cilindro(bm, (0, 0, lt + 2.0), (0, 0, largo - 16.0), rs * 0.95, rs * 0.95, 24, tapas=False)
     acople_ao(bm, largo - 16.0, rs * 0.95, 16.0)
     bisel(bm, 0.04, 1, 60)
-    malla('machuelo', bm, 'acero_oscuro', raiz, angulo=55)
+    malla('machuelo', bm, mat, raiz, angulo=55)
     b = bmesh.new()
     bandas(b, [largo - 26.0], rs * 0.95, 3.0)
-    malla('banda', b, 'dorado_anodizado', raiz)
+    malla('banda', b, 'acero_oscuro' if mat == 'dorado_anodizado' else 'dorado_anodizado', raiz)
     meta_raiz(raiz, slug, nombre, medidas)
     return raiz
 
@@ -198,27 +213,32 @@ def machuelo(slug, nombre, d_mayor, d_nucleo, paso, largo, medidas):
 # Avellanador
 # --------------------------------------------------------------------------
 
-def avellanador(slug, nombre, d_cabeza, largo, medidas):
+def avellanador(slug, nombre, d_cabeza, largo, medidas, d_piloto=2.4, z_piloto=3.0, filos=5):
     """
-    Avellanador (countersink): cabeza cónica con cinco filos y una guía piloto,
+    Avellanador (countersink): cabeza cónica con filos y una guía piloto,
     que talla el lecho de la cabeza del tornillo en la primera cortical.
+    El piloto entra en el agujero de deslizamiento y centra la cabeza: el de AO
+    para el cortical de 3,5 es de 3,5 mm y la cabeza lleva tres filos (P-017 E1,
+    D-435; antes salía con un piloto de 2,4 y cinco filos).
     """
     raiz = vacio('instrumento')
     R = d_cabeza / 2
+    rp = d_piloto / 2
     bm = bmesh.new()
 
     def fr(z, th):
-        if z < 3.0:
-            base = 1.2
-        elif z < 3.0 + (R - 1.2):
-            base = 1.2 + (z - 3.0)
+        if z < z_piloto:
+            # La punta del piloto, achaflanada para entrar en el agujero.
+            return rp * (0.75 + 0.25 * min(1.0, z / 0.6))
+        elif z < z_piloto + (R - rp):
+            base = rp + (z - z_piloto)
         else:
             base = R
-        ang = (th * 5 / (2 * pi)) % 1.0
-        hueco = abs(ang - 0.5) < 0.16 and z > 3.0
-        return base * (0.55 if hueco else 1.0)
-    campo(bm, 0.0, 3.0 + (R - 1.2) + 3.0, fr, 36, 40)
-    zc = 3.0 + (R - 1.2) + 3.0
+        ang = (th * filos / (2 * pi)) % 1.0
+        hueco = abs(ang - 0.5) < 0.16
+        return base * (0.6 if hueco else 1.0)
+    campo(bm, 0.0, z_piloto + (R - rp) + 3.0, fr, 40, 48)
+    zc = z_piloto + (R - rp) + 3.0
     torno(bm, [(zc, R * 0.55), (zc + 3.0, 2.2)], 24, tapas=False)
     cilindro(bm, (0, 0, zc + 3.0), (0, 0, largo - 16.0), 2.2, 2.2, 24, tapas=False)
     acople_ao(bm, largo - 16.0, 2.2, 16.0)
@@ -256,56 +276,80 @@ def kirschner(slug, nombre, d, largo, medidas):
 
 def motor(slug, nombre, medidas):
     """
-    Motor quirúrgico a batería, de cuerpo de pistola, con el mandril de acople
-    rápido AO. El gatillo se pulsa y el mandril gira. De pie sobre el mandril.
+    Motor quirúrgico a batería, de pistola, como el Colibri II (P-017 E8): el cuerpo va a lo largo del eje de la broca, con el
+    acople rápido AO delante y el anillo azul del fabricante detrás del morro; la empuñadura baja del cuerpo, un poco echada
+    hacia atrás, con dos gatillos en su cara de delante (el de arriba, reversa; el de abajo, avance) y la batería en el pie.
+
+    Hasta E8 la empuñadura salía casi paralela al cuerpo y la batería quedaba arriba, como un cubo suelto: no se parecía a
+    ningún motor. El origen sigue en la boca del acople y el cuerpo crece hacia +Z, que es lo que el lienzo necesita para
+    montar el motor en la cola de la broca: la broca sale por el origen hacia -Z.
     """
     raiz = vacio('instrumento')
     declarar_articulacion('Gatillo', 'Pulsar el gatillo', 0.0, 14.0, '°', 0.0)
     declarar_articulacion('Mandril', 'Girar el mandril', 0.0, 360.0, '°', 0.0)
-    # Mandril giratorio (en el origen): manguito con collarín moleteado y acople
+    # Acople rápido AO giratorio, en el origen: la boca, el collarín moleteado que se tira para soltar la broca, y el cuello.
     mand = pivote('mandril', raiz, (0, 0, 0), 'Mandril', (0, 0, 1), 1.0)
     m = bmesh.new()
-    torno(m, [(0.0, 4.2), (0.0, 7.0), (4.0, 7.0), (6.0, 8.0), (14.0, 8.0)], 28)
-    estrias_rectas(m, 14.0, 32.0, 9.0, 16, 0.5, 3)
-    torno(m, [(32.0, 9.0), (34.0, 8.0), (36.0, 7.0)], 28, tapas=False)
+    torno(m, [(0.0, 3.2), (0.0, 6.5), (3.0, 7.0), (6.0, 8.5), (12.0, 8.5)], 28)
+    estrias_rectas(m, 12.0, 28.0, 9.5, 18, 0.5, 3)
+    torno(m, [(28.0, 9.5), (30.0, 9.0), (32.0, 8.0), (36.0, 8.0)], 28, tapas=False)
     bisel(m, 0.08, 1, 55)
-    malla('portabrocas', m, 'acero_cepillado', mand, angulo=48)
-    # Cuello y morro del cuerpo
+    malla('acople', m, 'acero_cepillado', mand, angulo=48)
+    # El morro, negro, que se abre desde el acople hasta el cuerpo.
     c = bmesh.new()
-    torno(c, [(36.0, 7.0), (36.0, 11.0), (44.0, 14.0), (56.0, 20.0), (62.0, 22.5), (70.0, 23.0)], 36, tapas=False)
+    torno(c, [(36.0, 8.0), (36.0, 12.0), (44.0, 16.5), (54.0, 20.5), (60.0, 22.0)], 36, tapas=False)
     bisel(c, 0.1, 1, 55)
-    malla('morro', c, 'gris_claro', raiz, angulo=48)
-    # Cuerpo principal (gris) con el anillo de color del fabricante
-    k = bmesh.new()
-    torno(k, [(70.0, 23.0), (70.0, 24.0), (150.0, 24.0), (160.0, 22.0), (166.0, 18.0), (166.0, 0.05)], 40)
-    bisel(k, 0.15, 1, 55)
-    malla('cuerpo', k, 'gris_plastico', raiz, angulo=48)
+    malla('morro', c, 'negro_mate', raiz, angulo=48)
     an = bmesh.new()
-    torno(an, [(68.0, 23.6), (68.0, 24.4), (74.0, 24.4), (74.0, 23.6)], 40, tapas=False)
-    malla('anillo_marca', an, 'naranja', raiz)
-    # Empuñadura: un cilindro inclinado hacia fuera, de goma, y la batería
+    torno(an, [(60.0, 22.0), (60.0, 22.8), (68.0, 22.8), (68.0, 22.0)], 40, tapas=False)
+    malla('anillo_marca', an, 'azul_anodizado', raiz)
+    # El cuerpo: un cilindro negro a lo largo de la broca, cerrado atrás.
+    k = bmesh.new()
+    torno(k, [(68.0, 22.0), (68.0, 22.5), (150.0, 22.5), (160.0, 21.0), (166.0, 16.0), (169.0, 8.0), (169.0, 0.05)], 40)
+    bisel(k, 0.15, 1, 55)
+    malla('cuerpo', k, 'negro_mate', raiz, angulo=48)
+    # La empuñadura: baja del cuerpo (-X) echada unos 13° hacia atrás (+Z), de sección oval, más larga de delante atrás que de
+    # lado a lado, como la mano la toma.
+    p0 = Vector((-6.0, 0.0, 112.0))
+    p1 = Vector((-112.0, 0.0, 136.0))
+    largo = (p1 - p0).length
+    M = colocar(p0, p1)
+
+    def oval(z, th, a=16.0, b=20.5):
+        # Se estrecha un poco en la cintura, donde van los dedos.
+        f = 1.0 - 0.06 * sin(pi * max(0.0, min(1.0, z / largo)))
+        return f * a * b / sqrt((b * cos(th)) ** 2 + (a * sin(th)) ** 2)
+
     asa = bmesh.new()
-    p0 = Vector((18.0, 0.0, 128.0))
-    p1 = Vector((48.0, 0.0, 128.0 + 80.0))
-    torno(asa, [(0.0, 16.0), (8.0, 19.0), ((p1 - p0).length - 6.0, 19.0), ((p1 - p0).length, 17.0)], 32, colocar(p0, p1), tapas=False)
-    estrias_rectas(asa, 20.0, (p1 - p0).length - 20.0, 19.2, 18, 0.25, 3, M=colocar(p0, p1))
+    campo(asa, 0.0, largo, oval, 20, 40, M)
     bisel(asa, 0.1, 1, 55)
     malla('empunadura', asa, 'negro_goma', raiz, angulo=55)
+    # La batería en el pie de la empuñadura, más ancha que ella, con su botón de soltar rojo.
+    eje = (p1 - p0).normalized()
     bat = bmesh.new()
-    caja(bat, (0, 0, 0), (50.0, 42.0, 56.0), Matrix.Translation(p1 + Vector((8.0, 0.0, 24.0))) @ Matrix.Rotation(-0.28, 4, 'Y'))
-    bisel(bat, 1.2, 3, 35)
-    malla('bateria', bat, 'negro_mate', raiz, angulo=55)
-    led = bmesh.new()
-    caja(led, (0, 0, 0), (2.0, 10.0, 3.0), Matrix.Translation(p1 + Vector((8.0 - 25.5, 0.0, 24.0))) @ Matrix.Rotation(-0.28, 4, 'Y'))
-    malla('luz_bateria', led, 'verde_anodizado', raiz)
-    # Gatillo: una pala que gira sobre un pasador, en el frente de la empuñadura (hacia la punta)
-    gt = pivote('gatillo', raiz, (22.0, 0.0, 128.0), 'Gatillo', (0, 1, 0), -1.0)
-    t = bmesh.new()
-    prisma_plano(t, [(0.0, 0.0), (-4.0, -26.0), (-9.0, -34.0), (-11.0, -26.0), (-4.0, 4.0)], -6.0, 6.0)
-    bisel(t, 0.6, 2, 35)
-    malla('gatillo', t, 'negro_anodizado', gt, angulo=55)
-    pas = bmesh.new()
-    cilindro(pas, (0, -7.0, 0), (0, 7.0, 0), 1.6, 1.6, 12)
-    malla('pasador_gatillo', pas, 'acero_pulido', gt)
+    caja(bat, (0, 0, 14.0), (40.0, 52.0, 28.0), M @ Matrix.Translation((0, 0, largo - 4.0)))
+    bisel(bat, 2.0, 3, 35)
+    malla('bateria', bat, 'gris_plastico', raiz, angulo=55)
+    bo = bmesh.new()
+    caja(bo, (0, 0, 0), (12.0, 3.0, 6.0), M @ Matrix.Translation((0, -26.5, largo + 6.0)))
+    bisel(bo, 0.6, 2, 35)
+    malla('boton_bateria', bo, 'rojo_anodizado', raiz, angulo=55)
+    # Los gatillos, en la cara de delante de la empuñadura (hacia el acople, -Z): arriba la reversa, fija; abajo el avance, que
+    # se pulsa. Cada uno es una pala que asoma unos 14 mm.
+    delante = Vector((0.0, 0.0, -1.0))
+    delante = (delante - eje * delante.dot(eje)).normalized()
+
+    # La pala, en (a lo largo de la empuñadura, hacia delante): el eje y «delante» están los dos en el plano XZ, así que cada
+    # punto cae en ese plano y `prisma_plano` la extruye de lado a lado (Y).
+    PALA = [(0.0, 0.0), (0.0, 8.0), (3.0, 14.0), (9.0, 15.5), (15.0, 13.0), (17.0, 5.0), (17.0, 0.0)]
+    for nombre_g, s_g, articulado in (('gatillo_reversa', 16.0, False), ('gatillo', 40.0, True)):
+        base = p0 + eje * s_g + delante * 18.0
+        origen = Vector((0.0, 0.0, 0.0)) if articulado else base
+        puntos = [origen + eje * du + delante * dv for du, dv in PALA]
+        padre = pivote('gatillo', raiz, tuple(base), 'Gatillo', (0, 1, 0), -1.0) if articulado else raiz
+        g = bmesh.new()
+        prisma_plano(g, [(q.x, q.z) for q in puntos], -6.0, 6.0)
+        bisel(g, 0.6, 2, 35)
+        malla(nombre_g, g, 'negro_anodizado', padre, angulo=55)
     meta_raiz(raiz, slug, nombre, medidas)
     return raiz

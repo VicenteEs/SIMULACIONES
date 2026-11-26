@@ -79,6 +79,13 @@ export const DENSIDAD_POR_PAPEL: Readonly<Record<string, number>> = {
 
 export const DENSIDAD_DEL_METAL = 1.9
 
+/**
+ * Lo de PEEK con fibra de carbono —el brazo de puntería y el mango del PFNA (P-017 E11)—: se adivina el contorno y no tapa
+ * nada. Es lo que lo hace útil en pabellón: el brazo queda sobre la cadera en la axial y la aguja se lee a través de él.
+ * Como metal, su bloque tapaba la cabeza entera, que es justo lo que esa toma tiene que enseñar.
+ */
+export const DENSIDAD_RADIOTRANSPARENTE = 0.1
+
 export const densidadDelPapel = (papel: string | undefined): number =>
   (papel !== undefined && DENSIDAD_POR_PAPEL[papel]) || DENSIDAD_DEL_TEJIDO_BLANDO
 
@@ -347,8 +354,11 @@ export function aFluoroscopia(
   return salida
 }
 
-/** Las tres proyecciones que ofrece el arco: de frente, de lado y oblicua. */
-export type ProyeccionDeFluoroscopia = 'ap' | 'lateral' | 'oblicua'
+/**
+ * Las proyecciones que ofrece el arco: de frente, de lado y oblicua, y la axial de la cadera (P-017 E11), que sale solo cuando hay
+ * una cadera medida —un PFNA en el fémur—: el haz perpendicular al cuello, para ver la aguja y la hoja por delante o por detrás.
+ */
+export type ProyeccionDeFluoroscopia = 'ap' | 'lateral' | 'oblicua' | 'axial'
 
 export const PROYECCIONES_DE_FLUOROSCOPIA: readonly {
   valor: ProyeccionDeFluoroscopia
@@ -360,11 +370,25 @@ export const PROYECCIONES_DE_FLUOROSCOPIA: readonly {
   { valor: 'oblicua', etiqueta: 'Oblicua', ayuda: 'A medio camino entre la AP y la lateral (45°).' },
 ]
 
+/** La axial de la cadera (P-017 E11), aparte: las tres de siempre no cambian donde no hay cadera, como la radiografía final. */
+export const PROYECCION_AXIAL_DE_LA_CADERA = {
+  valor: 'axial' as const,
+  etiqueta: 'Axial',
+  ayuda: 'Axial de la cadera: el haz perpendicular al cuello, para ver si la aguja y la hoja van por delante o por detrás.',
+}
+
+/** Las que se ofrecen: las tres, y la axial si hay una cadera medida. */
+export function proyeccionesDisponibles(conAxial: boolean): readonly { valor: ProyeccionDeFluoroscopia; etiqueta: string; ayuda: string }[] {
+  return conAxial ? [...PROYECCIONES_DE_FLUOROSCOPIA, PROYECCION_AXIAL_DE_LA_CADERA] : PROYECCIONES_DE_FLUOROSCOPIA
+}
+
 /** El ángulo, en grados desde la AP hacia la lateral, de cada proyección. */
 export const ANGULO_DE_LA_PROYECCION: Readonly<Record<ProyeccionDeFluoroscopia, number>> = {
   ap: 0,
   oblicua: 45,
   lateral: 90,
+  // Sin cadera medida, la axial cae en la lateral: es su ángulo de partida en el pabellón.
+  axial: 90,
 }
 
 // ---------------------------------------------------------------- mover la extremidad bajo el arco

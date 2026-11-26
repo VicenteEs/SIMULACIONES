@@ -1,7 +1,18 @@
 import { describe, expect, it } from 'vitest'
 import * as THREE from 'three'
 import { restaurarLoColocado, serializarLoColocado } from '@/components/simulador/sesionDeLoColocado'
-import { cambiarLaGuia, colocarElClavo, colocarLaGuia, crearEnclavado, medirElCanal, ponerElCanal, ponerLaEntrada } from '@/components/simulador/enclavadoEnLaEscena'
+import {
+  cambiarLaGuia,
+  colocarElClavo,
+  colocarElDedo,
+  colocarLaGuia,
+  crearEnclavado,
+  enElTrayecto,
+  extremoDelClavo,
+  medirElCanal,
+  ponerElCanal,
+  ponerLaEntrada,
+} from '@/components/simulador/enclavadoEnLaEscena'
 import { colocarBloque, crearInjerto, depositarPunado } from '@/components/simulador/injertoEnLaEscena'
 import { crearPeriostio, sembrarHuella } from '@/components/simulador/periostioEnLaEscena'
 import type { Taller } from '@/components/simulador/LienzoQuirurgico'
@@ -168,6 +179,90 @@ describe('restaurar lo colocado en una escena nueva', () => {
     expect(r.clavo?.orificios.length).toBe(6)
     expect(r.arcoMontado).toBe(true)
     expect(r.bloqueos).toEqual([{ orificio: 'D1', zona: 'distal', tornilloId: -1, punteria: 'acierta', bloquea: true }])
+  })
+
+  /** El impactador enroscado en el arco (P-017 E9), y dónde van los dos: en el extremo del clavo, que asoma 6 mm del canal. */
+  it('el impactador vuelve con el arco, y sin arco no vuelve', async () => {
+    const a = escenaConHuesoPartido()
+    const e = (a.enclavado = crearEnclavado())
+    const proximal = a.escena!.getObjectByName('Tibia_fragmento_proximal')!
+    const distal = a.escena!.getObjectByName('Tibia_fragmento_distal')!
+    const punto = new THREE.Vector3(0, 0.19, 0.015)
+    const canal = medirElCanal({ entrada: punto, cajaProximal: new THREE.Box3().setFromObject(proximal), cajaDistal: new THREE.Box3().setFromObject(distal), eje: 'y', milimetrosPorUnidad: MM })
+    ponerLaEntrada(a.escena!, e, punto, new THREE.Vector3(0, 0, 1), canal, MM, { proximal, distal })
+    expect(extremoDelClavo(e, MM)).toBeNull()
+    colocarLaGuia(a.escena!, e, 300, MM)
+    e.cabezasMm = [8.5, 9, 9.5]
+    ponerElCanal(a.escena!, e, 9.5, 300, MM)
+    cambiarLaGuia(e)
+    colocarElClavo(a.escena!, e, { diametroMm: 9, largoMm: 330, nombre: 'Clavo tibial 9 × 330 mm' }, 324, MM)
+    const extremo = extremoDelClavo(e, MM)!
+    expect(extremo.punto.distanceTo(e.entrada!.canal.origen) * MM).toBeCloseTo(6, 5)
+    // Hacia fuera por el eje del tramo proximal (P-017 E12): con la curva de Herzog, unos 8,6° fuera de la recta del canal.
+    expect(extremo.fuera.dot(enElTrayecto(e, -6, MM)!.tangente)).toBeCloseTo(-1, 6)
+    expect(-extremo.fuera.dot(e.entrada!.canal.direccion)).toBeGreaterThan(Math.cos((10 * Math.PI) / 180))
+    expect(-extremo.fuera.dot(e.entrada!.canal.direccion)).toBeLessThan(Math.cos((7 * Math.PI) / 180))
+    expect(extremo.punto.clone().sub(e.entrada!.canal.origen).dot(extremo.fuera)).toBeGreaterThan(0)
+
+    e.arcoMontado = true
+    e.impactadorMontado = true
+    const texto = serializarLoColocado(a)
+    const b = escenaConHuesoPartido()
+    await restaurarLoColocado(texto, contexto(b))
+    expect(b.enclavado?.arcoMontado).toBe(true)
+    expect(b.enclavado?.impactadorMontado).toBe(true)
+
+    // Un texto que dijera impactador sin arco —no se puede dejar así desde la consola— no lo pone.
+    const roto = JSON.parse(texto)
+    roto.enclavado.arcoMontado = false
+    const c = escenaConHuesoPartido()
+    await restaurarLoColocado(JSON.stringify(roto), contexto(c))
+    expect(c.enclavado?.arcoMontado).toBe(false)
+    expect(c.enclavado?.impactadorMontado).toBe(false)
+
+    // Las sesiones de antes de E9 no traen el campo: sin él, no está.
+    delete roto.enclavado.impactadorMontado
+    roto.enclavado.arcoMontado = true
+    const d = escenaConHuesoPartido()
+    await restaurarLoColocado(JSON.stringify(roto), contexto(d))
+    expect(d.enclavado?.arcoMontado).toBe(true)
+    expect(d.enclavado?.impactadorMontado).toBe(false)
+  })
+
+  // Un archivo vacío en una dirección `data:`: en Node, `fetch` no acepta una relativa, y aquí no se mira el modelo sino dónde va.
+  const DEDO_URL = 'data:model/gltf-binary;base64,'
+
+  /** El dedo reductor (P-017 E13): al recargar volvía `dedoPuesto` —la guía seguía teniendo su ayuda— y el canal quedaba vacío. */
+  it('el dedo reductor vuelve al canal con su modelo; sin modelo guardado, solo su ayuda a la guía', async () => {
+    const a = escenaConHuesoPartido()
+    const e = (a.enclavado = crearEnclavado())
+    const proximal = a.escena!.getObjectByName('Tibia_fragmento_proximal')!
+    const distal = a.escena!.getObjectByName('Tibia_fragmento_distal')!
+    const punto = new THREE.Vector3(0, 0.19, 0.015)
+    const canal = medirElCanal({ entrada: punto, cajaProximal: new THREE.Box3().setFromObject(proximal), cajaDistal: new THREE.Box3().setFromObject(distal), eje: 'y', milimetrosPorUnidad: MM })
+    ponerLaEntrada(a.escena!, e, punto, new THREE.Vector3(0, 0, 1), canal, MM, { proximal, distal })
+    const dedo = new THREE.Group()
+    a.escena!.add(dedo)
+    colocarElDedo(e, dedo, MM)
+    e.dedoPuesto = true
+    e.dedoModelo = { url: DEDO_URL, ajustes: null }
+    const texto = serializarLoColocado(a)
+
+    const b = escenaConHuesoPartido()
+    await restaurarLoColocado(texto, contexto(b))
+    const r = b.enclavado!
+    expect(r.dedoPuesto).toBe(true)
+    expect(r.dedoModelo?.url).toBe(DEDO_URL)
+    expect(r.dedo?.parent).toBe(b.escena)
+    expect(r.dedo!.position.distanceTo(dedo.position)).toBeLessThan(1e-9)
+
+    // Una sesión de antes de E13 no trae el modelo: el dedo sigue ayudando a la guía, pero no hay nada que dibujar.
+    const viejo = JSON.parse(texto)
+    delete viejo.enclavado.dedoModelo
+    const c = escenaConHuesoPartido()
+    await restaurarLoColocado(JSON.stringify(viejo), contexto(c))
+    expect(c.enclavado?.dedoPuesto).toBe(true)
+    expect(c.enclavado?.dedo ?? null).toBeNull()
   })
 
   it('un texto roto o de otra versión no rompe nada', async () => {

@@ -265,6 +265,13 @@ export const PASO_DEL_LABIO_MM = 2
 
 /** Ancho mínimo de la cinta de la incisión, en milímetros (la mitad a cada lado). */
 export const ANCHO_VISIBLE_DE_LA_INCISION_MM = 2.4
+
+/** La incisión cosida (D-434): una raya de medio milímetro, del rojo oscuro de un corte afrontado. */
+export const ANCHO_DE_LA_INCISION_COSIDA_MM = 0.5
+const COLOR_DE_LA_INCISION = 0x6e1318
+const COLOR_DE_LA_INCISION_COSIDA = 0x3a1114
+/** Por debajo de esta retracción que le queda, la herida está cosida y tirada. */
+const TENSION_DE_LA_HERIDA_COSIDA = 0.05
 /** Con la herida más abierta que esto la cinta se aparta: se ve el plano de debajo. */
 export const APERTURA_QUE_APARTA_LA_CINTA_MM = 5
 /**
@@ -550,7 +557,7 @@ export function cortarCapa(
   const cinta = new THREE.Mesh(
     cintaGeometria,
     new THREE.MeshBasicMaterial({
-      color: 0x6e1318,
+      color: COLOR_DE_LA_INCISION,
       side: THREE.DoubleSide,
       depthWrite: false,
       // Un pelo por delante de la piel: pegada a ella parpadearía (z-fighting).
@@ -707,8 +714,13 @@ function actualizarCinta(h: HeridaEnCapa) {
     return [tr.a[0] + tr.d[0] * u, tr.a[1] + tr.d[1] * u, tr.a[2] + tr.d[2] * u]
   }
   const destino = h.cinta.geometry.getAttribute('position') as THREE.BufferAttribute
+  // Cosida y tirada, a la piel no le queda retracción (`tension` la baja la sutura): la incisión es una raya fina y oscura entre
+  // las puntadas, y no la franja roja de 2,4 mm de la recién hecha, que asomaba entre los puntos como si la herida siguiera
+  // abierta y era la mitad de lo «julero» del cierre (D-434).
+  const cosida = !h.hondo && h.tension < TENSION_DE_LA_HERIDA_COSIDA
+  ;(h.cinta.material as THREE.MeshBasicMaterial).color.set(cosida ? COLOR_DE_LA_INCISION_COSIDA : COLOR_DE_LA_INCISION)
   // Medio ancho mínimo, en unidades locales de la malla (que pueden estar escaladas).
-  const medioAncho = (ANCHO_VISIBLE_DE_LA_INCISION_MM / 2) * (h.unidadesPorMm / h.escala)
+  const medioAncho = ((cosida ? ANCHO_DE_LA_INCISION_COSIDA_MM : ANCHO_VISIBLE_DE_LA_INCISION_MM) / 2) * (h.unidadesPorMm / h.escala)
   // Un milímetro por encima de la piel, a lo largo de la normal: la cinta es una recta entre nodos y, aunque
   // estén cerca, en una piel curva no debe quedar enterrada.
   const levantar = 1 * (h.unidadesPorMm / h.escala)

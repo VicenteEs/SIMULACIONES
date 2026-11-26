@@ -1,4 +1,5 @@
 import { juzgarElBloqueo, type OrificioDelClavo, type Punteria } from './bloqueoDelClavo'
+import { HOJA_VACIA, listaDeLaHoja, type EstadoDeLaHoja } from './hojaCefalica'
 
 /**
  * El enclavado endomedular, paso a paso (P-005 E4): punto de entrada, guía de punta de oliva, dedo reductor, fresado y cambio de guía.
@@ -210,6 +211,9 @@ export function medidasDelClavoEnElNombre(nombre: string): { diametroMm: number;
 /** Por orden de preferencia: para la diáfisis de un fémur se prefiere el femoral al cefalomedular, que es de la región trocantérea. */
 const CLAVO_DE_CADA_HUESO: readonly { hueso: RegExp; clavos: readonly RegExp[] }[] = [
   { hueso: /tibi/i, clavos: [/tibi/i] },
+  // El extremo proximal del fémur (31) lleva el cefalomedular (P-017 E11): antes caía en la regla de la diáfisis y prefería el femoral.
+  // El PFNA primero, que es el que el simulador lleva hasta la hoja; el PFN de dos tornillos, si es el único.
+  { hueso: /f[eé]mur.*proximal|trocant|cadera/i, clavos: [/pfna/i, /cefalomedular|pfn/i, /femor|f[eé]mur/i] },
   { hueso: /f[eé]mur|femor/i, clavos: [/femor|f[eé]mur/i, /cefalomedular|pfn/i] },
   { hueso: /h[uú]mer/i, clavos: [/h[uú]mer/i] },
 ]
@@ -220,6 +224,12 @@ const CLAVO_DE_CADA_HUESO: readonly { hueso: RegExp; clavos: readonly RegExp[] }
  * clavo femoral en una tibia— lo juzgaría contra otro calibre.
  */
 export function clavoPrevisto(nombres: readonly string[], hueso: string | null): { diametroMm: number; largoMm: number } | null {
+  const nombre = nombreDelClavoPrevisto(nombres, hueso)
+  return nombre ? medidasDelClavoEnElNombre(nombre) : null
+}
+
+/** El nombre del clavo previsto (P-017 E11): con él se sabe si es un cefalomedular, que se abre y se mete distinto. */
+export function nombreDelClavoPrevisto(nombres: readonly string[], hueso: string | null): string | null {
   const conMedidas = nombres.filter((n) => /clavo/i.test(n)).flatMap((n) => {
     const m = medidasDelClavoEnElNombre(n)
     return m ? [{ nombre: n, ...m }] : []
@@ -231,7 +241,7 @@ export function clavoPrevisto(nombres: readonly string[], hueso: string | null):
     if (suyo) break
   }
   const elegido = suyo ?? conMedidas[0]
-  return elegido ? { diametroMm: elegido.diametroMm, largoMm: elegido.largoMm } : null
+  return elegido?.nombre ?? null
 }
 
 // ------------------------------------------------------------------------------------------------ el clavo (P-005 E5)
@@ -327,17 +337,39 @@ export function juzgarElAsiento(p: { avanceMm: number; largoMm: number; largoDel
 }
 
 /**
- * Qué pasa al golpear. El **impactador** se conecta al arco y protege el extremo del clavo: sin el arco montado no se puede golpear con él. El
- * **martillo** directo sobre el clavo deforma su extremo y la rosca donde luego se atornilla el arco: avanza, pero se avisa.
+ * Qué pasa al golpear con el martillo (P-017 E9). El martillo golpea la cabeza del **impactador**, enroscado arriba del arco en la línea
+ * del clavo: el golpe llega al clavo sin tocarlo. Sin él no se golpea. El clavo golpeado se deforma en su extremo, que es la rosca donde
+ * va el arco; el arco golpeado se descalibra para los tornillos de bloqueo proximales, que se ponen por sus camisas.
+ *
+ * Hasta E9 el impactador golpeaba solo, como otro martillo, y el martillo directo sobre el clavo lo avanzaba con un aviso: el clavo
+ * entraba igual por los dos caminos, y el impactador, que no estaba en el catálogo, no le hacía falta a nadie.
  */
-export function golpear(instrumento: 'martillo' | 'impactador', arcoMontado: boolean): { golpea: boolean; aviso: string | null } {
-  if (instrumento === 'impactador' && !arcoMontado) {
-    return { golpea: false, aviso: 'El impactador va conectado al arco: monte primero el arco de inserción en el clavo.' }
+export function golpearConElMartillo(p: { arcoMontado: boolean; impactadorMontado: boolean; conEscudo?: boolean }): { golpea: boolean; aviso: string | null } {
+  if (p.arcoMontado && p.impactadorMontado) return { golpea: true, aviso: null }
+  // El mango del PFNA trae su escudo de protección (P-017 E11, pág. 18 de la técnica): los golpes suaves van ahí, sin impactador.
+  if (p.arcoMontado && p.conEscudo) return { golpea: true, aviso: null }
+  if (p.arcoMontado) {
+    return {
+      golpea: false,
+      aviso: 'El martillo no golpea el arco: se descalibra para los tornillos de bloqueo. Se enrosca el impactador arriba del arco y se golpea su cabeza.',
+    }
   }
-  if (instrumento === 'martillo') {
-    return { golpea: true, aviso: 'El martillo golpea el extremo del clavo sin protección: se deforma la rosca donde va el arco. Lo correcto es golpear el impactador montado en el arco.' }
+  return {
+    golpea: false,
+    aviso: 'El martillo no golpea el clavo: se deforma su extremo, que es la rosca donde va el arco. Se monta el arco en el clavo, se enrosca en él el impactador y se golpea su cabeza.',
   }
-  return { golpea: true, aviso: null }
+}
+
+/**
+ * Enroscar el impactador en el arco, o desenroscarlo (P-017 E9). Va en la cabeza del arco y no en el clavo: sin el arco montado no hay
+ * dónde ponerlo. `aviso` dice que no se pudo.
+ */
+export function ponerElImpactador(p: { arcoMontado: boolean; impactadorMontado: boolean }): { montado: boolean; texto: string; aviso: boolean } {
+  if (p.impactadorMontado) return { montado: false, texto: 'Impactador desenroscado del arco.', aviso: false }
+  if (!p.arcoMontado) {
+    return { montado: false, texto: 'El impactador se enrosca en el arco de inserción, no en el clavo: monte primero el arco en el clavo.', aviso: true }
+  }
+  return { montado: true, texto: 'Impactador enroscado arriba del arco, en la línea del clavo: el martillo golpea su cabeza.', aviso: false }
 }
 
 // ------------------------------------------------------------------------------------------------ el estado del enclavado
@@ -352,6 +384,8 @@ export interface EstadoDelEnclavado {
   guiaCambiada: boolean
   /** El arco de inserción está montado en el clavo (P-005 E5): el impactador va conectado a él. */
   arcoMontado: boolean
+  /** El impactador está enroscado en el arco (P-017 E9): sin él, el martillo no golpea. */
+  impactadorMontado: boolean
   /** El clavo puesto en el canal, o `null` (P-005 E5). */
   clavo: {
     diametroMm: number
@@ -363,10 +397,28 @@ export interface EstadoDelEnclavado {
     golpes: number
     /** El último aviso de un golpe (martillo sin protección, atascado). */
     avisoDelGolpe: string | null
-    /** Los orificios del clavo y cómo apuntó el tornillo de cada uno, o `null` si todavía no lleva (P-005 E6). */
-    orificios: { id: string; zona: OrificioDelClavo['zona']; dinamico: boolean; punteria: Punteria | null }[]
+    /**
+     * Los orificios del clavo y cómo apuntó el tornillo de cada uno, o `null` si todavía no lleva (P-005 E6), y lo que se hizo antes del
+     * perno (P-017 E10): brocado, medido, o la broca que chocó con el clavo.
+     */
+    orificios: {
+      id: string
+      zona: OrificioDelClavo['zona']
+      dinamico: boolean
+      punteria: Punteria | null
+      tunel?: 'choco' | 'cercana' | 'brocado' | 'medido' | null
+    }[]
     bloqueo: { suficiente: boolean; aviso: string | null }
   } | null
+  /**
+   * El clavo es cefalomedular, puesto o el de la bandeja (P-017 E11): entra por la punta del trocánter mayor, sin guía de oliva ni
+   * fresado del canal, después de abrir el fémur con la broca de 17. Los casos de antes no lo traen: sin él, no lo es.
+   */
+  cefalomedular?: boolean
+  /** El extremo proximal del fémur abierto con la broca canulada de 17 sobre la guía de 3,2 (P-017 E11). */
+  aperturaHecha?: boolean
+  /** La hoja del PFNA en el cuello y la cabeza (P-017 E11), con su TAD; `null` sin un clavo que la lleve. */
+  hoja?: EstadoDeLaHoja | null
 }
 
 export const ENCLAVADO_VACIO: EstadoDelEnclavado = {
@@ -376,6 +428,7 @@ export const ENCLAVADO_VACIO: EstadoDelEnclavado = {
   fresado: { listo: false, mayorMm: 0, aviso: null, cabezasMm: [] },
   guiaCambiada: false,
   arcoMontado: false,
+  impactadorMontado: false,
   clavo: null,
 }
 
@@ -383,15 +436,68 @@ export const ENCLAVADO_VACIO: EstadoDelEnclavado = {
 export function loQueFaltaParaElClavo(e: EstadoDelEnclavado): string[] {
   const falta: string[] = []
   if (!e.entrada?.buena) falta.push('el punto de entrada')
+  // El cefalomedular entra a mano por el fémur abierto: ni guía de oliva, ni fresado, ni cambio de guía (pág. 18 de la técnica del PFNA).
+  // Si no cabe, la técnica pide uno más fino o fresar 1 mm más que él: eso lo dice el calibre al meterlo.
+  if (e.cefalomedular) {
+    if (!e.aperturaHecha) falta.push('abrir el fémur con la broca canulada de 17')
+    return falta
+  }
   if (!e.guia?.cruzaElFoco || !e.guia.llegaAlFondo) falta.push('la guía pasada hasta el extremo distal')
   if (!e.fresado.listo) falta.push('el fresado')
   if (!e.guiaCambiada) falta.push('el cambio de la guía con el tubo de intercambio')
   return falta
 }
 
+/**
+ * Cuánto puede asomar o hundirse el extremo del PFNA respecto de la entrada y darse por bien puesto, en mm. Su profundidad la
+ * manda la línea de la hoja (técnica de Synthes, pág. 18), no el ras con el trocánter: con un cuello más varo que los 130° del
+ * clavo, la hoja llega a la mitad inferior con el extremo unos milímetros fuera, y marcar eso como pendiente pedía hundirlo y
+ * bajar la hoja de su sitio. Más de 10 mm fuera ya molesta a los abductores; más de 10 mm dentro, cuesta sacarlo.
+ */
+export const ASIENTO_TOLERADO_DEL_CEFALOMEDULAR_MM = HUNDIDO_MAXIMO_MM
+
+/**
+ * La lista del cefalomedular (P-017 E11): entrada en el trocánter, apertura, clavo a su altura, brazo, y lo del cuello que dice
+ * `listaDeLaHoja`, con el bloqueo distal al final.
+ */
+function listaDelCefalomedular(e: EstadoDelEnclavado): { paso: string; hecho: boolean; texto: string }[] {
+  const f = (n: number) => String(Math.round(n * 10) / 10).replace('.', ',')
+  const clavo = e.clavo
+  return [
+    {
+      paso: 'Entrada',
+      hecho: !!e.entrada?.buena,
+      texto: e.entrada ? (e.entrada.buena ? (e.entrada.aviso ? 'aceptable, en el trocánter' : 'en la punta del trocánter mayor') : 'no sirve') : 'sin marcar',
+    },
+    { paso: 'Apertura', hecho: !!e.aperturaHecha, texto: e.aperturaHecha ? 'fémur abierto con la broca de 17' : 'sin abrir' },
+    {
+      paso: 'Clavo',
+      hecho:
+        !!clavo &&
+        clavo.asiento.asiento !== 'pasado' &&
+        Math.abs(clavo.asiento.hundidoMm) <= ASIENTO_TOLERADO_DEL_CEFALOMEDULAR_MM &&
+        !!e.hoja?.linea?.altura.bien,
+      texto: clavo
+        ? `${f(clavo.diametroMm)} × ${f(clavo.largoMm)} mm · ${
+            clavo.asiento.asiento === 'saliente' ? `asoma ${f(-clavo.asiento.hundidoMm)} mm` : clavo.asiento.asiento === 'hundido' ? `hundido ${f(clavo.asiento.hundidoMm)} mm` : 'a su altura'
+          }${e.hoja?.linea && !e.hoja.linea.altura.bien ? ' (la hoja no va a la mitad inferior del cuello)' : ''}`
+        : 'sin poner',
+    },
+    { paso: 'Brazo de puntería', hecho: e.arcoMontado, texto: e.arcoMontado ? 'montado en el clavo' : 'sin montar' },
+    // Lo del cuello se lista desde el principio, aunque no haya clavo todavía: se ve qué viene.
+    ...listaDeLaHoja(e.hoja ?? HOJA_VACIA),
+    {
+      paso: 'Bloqueo distal',
+      hecho: !!clavo && clavo.orificios.some((o) => o.punteria === 'acierta'),
+      texto: clavo ? (clavo.orificios.some((o) => o.punteria) ? 'perno distal puesto' : 'sin perno') : 'sin clavo',
+    },
+  ]
+}
+
 /** Qué decir de cada paso, para la lista del recuadro: una línea por paso con su estado. */
 export function listaDelEnclavado(e: EstadoDelEnclavado): { paso: string; hecho: boolean; texto: string }[] {
   const f = (n: number) => String(Math.round(n * 10) / 10).replace('.', ',')
+  if (e.cefalomedular) return listaDelCefalomedular(e)
   return [
     {
       paso: 'Entrada',
@@ -427,7 +533,9 @@ export function listaDelEnclavado(e: EstadoDelEnclavado): { paso: string; hecho:
                   : 'pasó la articulación'
           }`
         : e.arcoMontado
-          ? 'arco montado, sin clavo'
+          ? e.impactadorMontado
+            ? 'arco e impactador montados, sin clavo'
+            : 'arco montado, sin clavo'
           : 'sin poner',
     },
     {

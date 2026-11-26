@@ -14,5 +14,6 @@ import fijacion2 as f2
 
 SLUG = 'avellanador'
 carpeta = iniciar(SLUG)
-raiz = f2.avellanador(SLUG, 'Avellanador 6,0 mm (tornillo 3,5)', 6.0, 100.0, 'Cabeza Ø 6,0 mm · 5 filos · guía piloto · largo 100 mm')
+# El piloto de 3,5 entra en el agujero de deslizamiento y centra la cabeza (D-435).
+raiz = f2.avellanador(SLUG, 'Avellanador 6,0 mm (tornillo 3,5)', 6.0, 100.0, 'Cabeza Ø 6,0 mm · 3 filos · piloto Ø 3,5 mm · largo 100 mm', d_piloto=3.5, z_piloto=4.0, filos=3)
 exportar(raiz, SLUG, carpeta)

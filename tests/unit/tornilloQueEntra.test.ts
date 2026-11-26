@@ -157,7 +157,9 @@ describe('el cableado', () => {
     const asentar = lienzo.slice(lienzo.indexOf('const asentarElTornillo = () => {'), lienzo.indexOf('taller.current.moverElTornillo = '))
     expect(asentar).toContain('t.implantes.tornillos.set(a.agujero, a.entrada)')
     // El óvalo, el del modelo si lo dice (D-426).
-    expect(asentar).toContain('aplicarLaCompresion(resultadoDelOval(a.desviacionMm, lado, semilargoDelOval(placa)))')
+    expect(asentar).toContain('resultado: resultadoDelOval(a.desviacionMm, lado, semilargoDelOval(placa)),')
+    // Pasado por la guía con que se perforó y los de carga del mismo fragmento (D-442), y después aplicado.
+    expect(asentar).toContain('compresion = aplicarLaCompresion(resultado)')
     expect(asentar).toContain("tipo: 'tornillo'")
     expect(asentar).toContain('ultimas.current.alFijar?.(estadoDeLaFijacion(t), suceso)')
   })
@@ -182,7 +184,10 @@ describe('el cableado', () => {
     expect(consola).toContain('mando.current?.terminarElTornillo()')
     expect(consola).toContain('mando.current?.sacarElTornillo()')
     expect(consola).toContain('alCambiarElTornillo={setTornilloQueEntra}')
-    expect(consola).toContain("instrumentoPuesto={broca ? 'la broca' : tornilloQueEntra ? 'el tornillo' : queHace.mide ? 'el medidor' : null}")
+    // Con el PFNA se centra también la cabeza (P-017 E11), después de lo que está en un agujero.
+    expect(consola).toMatch(
+      /instrumentoPuesto=\{\s*broca \? 'la broca' : tornilloQueEntra \? 'el tornillo' : queHace\.mide \? 'el medidor' : enclavado\?\.hoja \? 'la cabeza' : null\s*\}/,
+    )
   })
 
   it('la marca del punto de brocado sigue al esquema del óvalo y se va al perforar', () => {

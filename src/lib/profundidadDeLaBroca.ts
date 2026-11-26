@@ -44,18 +44,29 @@ export const HUECO_DE_UN_TRAZO_MM = 3
  * `mismoHueso` (P-013, pedido 9) dice si dos piezas distintas son trozos de un mismo hueso. Con ella, la línea pasa a otra
  * pieza solo si lo son, y dentro del trazo: el peroné distal toca la tibia en la sindesmosis y el astrágalo en la mortaja a
  * menos de 3 mm, y un tornillo de placa de peroné medía 60 mm donde lleva 12. Sin ella, la regla de antes, por pieza.
+ *
+ * `porDentro` (D-436) dice si el hueco entre dos cruces de trozos del mismo hueso queda dentro del hueso: el canal medular.
+ * Un hueso del atlas es hueco, y un tornillo de compresión que cruza una diáfisis partida sale de la cortical cercana del
+ * fragmento distal al canal y entra desde el canal en la cortical lejana del proximal. Por la lista de cruces eso no se
+ * distingue del hueco de un trazo sin reducir —en los dos, «sale de un trozo y entra en el otro»—, y con solo los 3 mm la
+ * broca se paraba en el canal: «se pasó 12 mm de la cortical opuesta» a los 5 mm de una tibia de 21. Lo distingue la
+ * escena, que tiene la geometría; sin ella, ningún hueco de más de 3 mm entre trozos es del hueso.
  */
 export function salidaPorLaCorticalOpuesta<P>(
   cruces: readonly { distanciaMm: number; pieza: P }[],
   huecoMaximoMm = HUECO_DE_UN_TRAZO_MM,
   mismoHueso: (a: P, b: P) => boolean = () => true,
+  porDentro: (desdeMm: number, hastaMm: number, de: P) => boolean = () => false,
 ): number | null {
   if (!cruces.length) return null
   let salida = cruces[0].distanciaMm
   for (let i = 1; i < cruces.length; i++) {
     const c = cruces[i]
     const anterior = cruces[i - 1].pieza
-    if (c.pieza !== anterior && (c.distanciaMm - salida > huecoMaximoMm || !mismoHueso(anterior, c.pieza))) break
+    if (c.pieza !== anterior) {
+      if (!mismoHueso(anterior, c.pieza)) break
+      if (c.distanciaMm - salida > huecoMaximoMm && !porDentro(salida, c.distanciaMm, anterior)) break
+    }
     salida = c.distanciaMm
   }
   return salida
@@ -65,9 +76,15 @@ export function salidaPorLaCorticalOpuesta<P>(
  * El hueso del que es un objeto, por su nombre de nodo: el corte de la exportación llama a sus dos trozos
  * «Tibia_derecha_fragmento_proximal» y «…_distal» (`nombreDeNodo` de «Tibia derecha, fragmento distal»), y sin ese final
  * los dos son «Tibia_derecha». Un hueso entero se queda con su nombre.
+ *
+ * Se quita también el camino de cortes que va delante (D-436): un modelo hecho desde una preparación del taller lleva el
+ * `_1` del lado `a` y el `_2` del lado `b` de cada corte (`sufijoDeTrozo`, D-141), y sus trozos son
+ * «Tibia_derecha_1_fragmento_distal» y «Tibia_derecha_2_fragmento_proximal». Con solo el final, eran «Tibia_derecha_1» y
+ * «Tibia_derecha_2», dos huesos: la línea se paraba en el trazo, y la broca de un tornillo de compresión que cruzaba los 21 mm
+ * de la tibia «se pasaba 12 mm de la cortical opuesta» a los 5 mm, en la cara del fragmento distal.
  */
 export function huesoDelNodo(nombre: string): string {
-  return nombre.replace(/_fragmento_(proximal|distal)$/i, '')
+  return nombre.replace(/(?:_[12])*_fragmento_(proximal|distal)$/i, '')
 }
 
 /**

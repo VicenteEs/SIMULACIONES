@@ -23,11 +23,15 @@ COLOR_SISTEMA = {'mini': 'rojo_anodizado', 'pequeno': 'dorado_anodizado', 'grand
 # Broca
 # --------------------------------------------------------------------------
 
-def broca(slug, nombre, d, largo, lf, sistema, medidas, desde_mm=None):
+def broca(slug, nombre, d, largo, lf, sistema, medidas, desde_mm=None, calibrada=False):
     """
     Broca helicoidal AO: punta de 118° con dos filos, hélice, cuello, vástago
     liso con marcas láser de profundidad y acople rápido.
     `d` es el diámetro, `largo` el total y `lf` lo que miden las acanaladuras.
+    `calibrada` lleva la escala de las brocas de los clavos y de la LCP de
+    5,0, que se lee contra la camisa para saber el largo del perno sin medidor:
+    una marca cada 2 mm, más larga cada 10 y una banda cada 50 (P-017 E2,
+    D-438). Sin ella, las marcas láser de cada 10 mm de siempre.
     """
     raiz = vacio('instrumento')
     R = d / 2
@@ -55,8 +59,14 @@ def broca(slug, nombre, d, largo, lf, sistema, medidas, desde_mm=None):
 
     # Marcas láser, cada 10 mm desde donde acaba la hélice
     bm = bmesh.new()
-    zs = [z for z in range(int(lf) + 6, int(largo - 20), 10)]
-    bandas(bm, zs, rs * 0.92, 0.9)
+    if calibrada:
+        # La escala, desde donde acaba la hélice hasta antes de la banda del sistema.
+        for z in range(int(lf) + 4, int(largo - 26), 2):
+            ancho = 1.6 if (z - int(lf) - 4) % 50 == 0 else 0.7 if (z - int(lf) - 4) % 10 == 0 else 0.25
+            bandas(bm, [z], rs * 0.92, ancho)
+    else:
+        zs = [z for z in range(int(lf) + 6, int(largo - 20), 10)]
+        bandas(bm, zs, rs * 0.92, 0.9)
     malla('marcas', bm, 'acero_oscuro', raiz)
     # Banda de color del sistema, junto al acople
     bm = bmesh.new()
@@ -70,12 +80,19 @@ def broca(slug, nombre, d, largo, lf, sistema, medidas, desde_mm=None):
 # Guías de broca
 # --------------------------------------------------------------------------
 
-def guia_doble(slug, nombre, od, ido, largo, medidas):
+def guia_doble(slug, nombre, od, ido, largo, medidas, excentricidad=1.0):
     """
     Guía de broca doble (DCP / LC-DCP): una barra con dos extremos distintos.
     El extremo neutro (verde) tiene el orificio centrado; el excéntrico (dorado)
     lo tiene desplazado hacia un lado, para que el tornillo comprima el trazo
     al apretarse.
+
+    El corrimiento es `excentricidad` mm hacia +X, lo que corre la broca la guía
+    de carga de verdad (D-442): hasta entonces era od * 0,17, casi 2 mm en la de
+    11 mm, y el simulador, que pone la broca a 1 mm, la dibujaba fuera del
+    orificio de su guía. La flecha grabada apunta hacia -X, al revés del
+    corrimiento: se pone apuntando a la fractura, y la broca queda lejos de ella.
+    Era vertical, a lo largo del eje, y no decía hacia dónde iba nada.
     """
     raiz = vacio('instrumento')
     # Cuerpo central con moleteado
@@ -101,35 +118,86 @@ def guia_doble(slug, nombre, od, ido, largo, medidas):
     bisel(e, 0.08, 1, 60)
     malla('extremo_excentrico', e, 'dorado_anodizado', raiz)
     h = bmesh.new()
-    cilindro(h, (od * 0.17, 0, largo - 0.5), (od * 0.17, 0, largo + 0.02), ido / 2, ido / 2, 24)
+    cilindro(h, (excentricidad, 0, largo - 0.5), (excentricidad, 0, largo + 0.02), ido / 2, ido / 2, 24)
     malla('orificio_excentrico', h, 'negro_mate', raiz)
-    # La flecha grabada que indica el sentido de la compresión
+    # La flecha grabada en el collar dorado, de lado y hacia -X: con el extremo de carga en el óvalo queda por encima de la placa,
+    # a la vista, y se pone apuntando a la fractura. Una en cada cara, para que se lea desde los dos lados de la placa.
     f = bmesh.new()
-    prisma_plano(f, [(-0.9, 0), (0.9, 0), (0.9, 1.8), (2.1, 1.8), (0, 4.2), (-2.1, 1.8), (-0.9, 1.8)], od * 0.47 - 0.0, od * 0.47 + 0.12)
-    malla('flecha', f, 'acero_oscuro', raiz, loc=(0, 0, largo * 0.915))
+    flecha = [(2.4, -0.45), (2.4, 0.45), (-0.6, 0.45), (-0.6, 1.2), (-2.6, 0.0), (-0.6, -1.2), (-0.6, -0.45)]
+    r_collar = od * 0.56
+    prisma_plano(f, flecha, r_collar - 0.35, r_collar + 0.12)
+    # La otra cara: girada media vuelta sobre X, sigue apuntando a -X y no da la vuelta a sus caras, como lo haría un espejo.
+    prisma_plano(f, flecha, r_collar - 0.35, r_collar + 0.12, M=Matrix.Rotation(pi, 4, 'X'))
+    malla('flecha', f, 'acero_oscuro', raiz, loc=(0, 0, (zc1 + 3.2 + largo * 0.88) / 2))
     meta_raiz(raiz, slug, nombre, medidas)
     return raiz
 
 
-def guia_roscada(slug, nombre, od, ido, largo, paso, medidas):
-    """Guía de broca roscada para placas bloqueadas (LCP): se enrosca en el orificio cónico de la placa."""
+def rosca_conica(bm, z0, z1, r_mayor0, r_mayor1, alto, paso, seg=36):
+    """
+    Hélice triangular sobre un cono: la rosca de la punta de una guía roscada LCP, que entra en el agujero de bloqueo, cónico
+    como la cabeza del bloqueado. `r_mayor0` abajo y `r_mayor1` arriba; el valle, `alto` mm más adentro.
+    """
+    n = max(8, int((z1 - z0) / paso * 9))
+
+    def fr(z, th):
+        k = (z - z0) / max(1e-6, z1 - z0)
+        r_mayor = r_mayor0 + (r_mayor1 - r_mayor0) * k
+        fase = ((z - z0) / paso - th / (2 * pi)) % 1.0
+        t = abs(fase - 0.5) * 2
+        f = 1.0 - min(1.0, t / 0.5) if t < 0.5 else 0.0
+        return r_mayor - alto + alto * f
+    return campo(bm, z0, z1, fr, n, seg)
+
+
+def guia_roscada(slug, nombre, rosca_d, alto_rosca, cuerpo_d, mango_d, ido, largo, paso, medidas):
+    """
+    Guía de broca roscada LCP («LCP drill sleeve», como la 323.027 de 2,8 y la 323.042 de 4,3): se enrosca en el agujero de
+    bloqueo de la placa hasta que la rosca la toma entera, y la broca que pasa por ella sigue el eje de la rosca (P-017 E7).
+
+    De abajo arriba, como en las fotos del instrumento: la punta roscada y cónica, corta, del grosor de la placa (`alto_rosca`);
+    la camisa larga y lisa; y arriba la empuñadura con anillos, por donde entra la broca. Hasta E7 la punta era una rosca recta de
+    casi 15 mm, que atravesaba la placa y se metía en el hueso, con un mango liso y un anillo dorado que no lleva.
+
+    La punta en el origen y el eje en +Z (+Y en glTF): así el simulador la pone con el origen en la cara de abajo de la placa.
+    """
     raiz = vacio('instrumento')
-    bm = bmesh.new()
-    lr = largo * 0.16
-    rosca(bm, 0.0, lr, od * 0.34, od * 0.50, paso, 28)
-    cilindro(bm, (0, 0, lr), (0, 0, lr + 2.0), od * 0.48, od * 0.62, 28)          # cono de asiento
-    cilindro(bm, (0, 0, lr + 2.0), (0, 0, largo * 0.62), od * 0.62, od * 0.62, 28)
-    cilindro(bm, (0, 0, largo * 0.62), (0, 0, largo * 0.66), od * 0.62, od * 1.12, 28)
-    estrias_rectas(bm, largo * 0.66, largo * 0.97, od * 1.12, 18, 0.4, 3)
-    cilindro(bm, (0, 0, largo * 0.97), (0, 0, largo), od * 1.12, od * 0.90, 28)
-    bisel(bm, 0.1, 1, 45)
-    malla('guia', bm, 'acero_cepillado', raiz)
+    r_rosca = rosca_d / 2
+    # La punta: cónica, de 0,6 mm menos de diámetro abajo, como la cabeza del bloqueado que entra después por la misma rosca.
+    p = bmesh.new()
+    rosca_conica(p, 0.0, alto_rosca, r_rosca - 0.3, r_rosca, 0.35, paso, 36)
+    malla('rosca', p, 'acero_cepillado', raiz)
+    # El cuello sobre la rosca y la camisa.
     c = bmesh.new()
-    torno(c, [(largo * 0.60, od * 0.66), (largo * 0.60 + 3.5, od * 0.66)], 28, tapas=False)
-    malla('anillo_color', c, 'dorado_anodizado', raiz)
+    r_cuerpo = cuerpo_d / 2
+    r_mango = mango_d / 2
+    z_mango = largo * 0.72
+    perfil = [
+        (alto_rosca, r_rosca - 0.25),
+        (alto_rosca + 0.8, r_rosca - 0.25),
+        (alto_rosca + 1.6, r_cuerpo),
+        (z_mango - 2.0, r_cuerpo),
+        (z_mango, r_mango),
+    ]
+    # La empuñadura: anillos de 0,4 mm de hondo cada 2,4 mm, el agarre de los dedos al enroscarla.
+    z = z_mango + 2.0
+    perfil.append((z, r_mango))
+    while z + 2.4 < largo - 2.5:
+        perfil += [(z + 0.5, r_mango - 0.4), (z + 1.3, r_mango - 0.4), (z + 1.8, r_mango)]
+        z += 2.4
+        perfil.append((z, r_mango))
+    perfil += [(largo - 0.8, r_mango), (largo, r_mango - 0.8), (largo, ido / 2 + 0.3)]
+    torno(c, perfil, 36)
+    bisel(c, 0.08, 1, 50)
+    malla('guia', c, 'acero_cepillado', raiz)
+    # El orificio de arriba, por donde entra la broca: un disco oscuro hundido.
     o = bmesh.new()
-    cilindro(o, (0, 0, largo - 0.4), (0, 0, largo + 0.02), ido / 2, ido / 2, 20)
+    cilindro(o, (0, 0, largo - 0.6), (0, 0, largo + 0.02), ido / 2, ido / 2, 24)
     malla('orificio', o, 'negro_mate', raiz)
+    # Y el de abajo, la salida de la broca en la punta de la rosca.
+    o = bmesh.new()
+    cilindro(o, (0, 0, -0.02), (0, 0, 0.4), ido / 2, ido / 2, 24)
+    malla('salida', o, 'negro_mate', raiz)
     meta_raiz(raiz, slug, nombre, medidas)
     return raiz
 

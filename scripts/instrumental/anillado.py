@@ -66,6 +66,13 @@ def por_omision(**kw):
         nombre_rama='rama',
         tapa_distal=None,     # z por debajo de la cual cambia el acabado (por omisión, el pivote)
         mango_goma=None,      # (largo, radio, material): empuñaduras de goma en lugar de argollas (alicates)
+        # Cuántos puntos lleva el contorno de la parte distal. Con 30 una hoja recta sale lisa; una mandíbula curva como la
+        # de la Weber (P-017 E13) se veía hecha de tramos rectos en cada curva. Se sube solo donde hace falta: cambiarlo
+        # para todos rehacía, sin ganar nada, todos los modelos de dos ramas.
+        muestras_distales=30,
+        # Lo que cambia en la rama B, si no es el espejo de la A: {'hoja': …, 'borde_interior': …}. La Verbrugge (P-017
+        # E13) lleva en una rama el gancho que abraza el hueso y en la otra la mandíbula recta que aprieta la placa.
+        rama_b=None,
     )
     P.update(kw)
     return P
@@ -102,7 +109,7 @@ def contorno_rama(P):
     pz, uz = P['pivote_z'], P['union_z']
     xi = (lambda z: 0.0) if P['borde_interior'] is None else (lambda z: interp(P['borde_interior'], z))
     exterior, interior = [], []
-    nz = 30
+    nz = P['muestras_distales']
     for i in range(nz + 1):
         z = pz * i / nz
         w = interp(P['hoja'], z)
@@ -133,7 +140,8 @@ def construir(slug, P, distal_extra=None):
     for lado, nombre, y0, y1, factor in ((+1, 'a', 0.0, t, -0.5), (-1, 'b', -t, 0.0, +0.5)):
         pv = pivote('pivote_%s_%s' % (P['nombre_rama'], nombre), raiz, (0, 0, pz), 'Apertura', (0, 1, 0), factor)
         bm = bmesh.new()
-        cont = [(x * lado, z - pz) for x, z in contorno_rama(P)]
+        propia = P if lado > 0 or not P['rama_b'] else dict(P, **P['rama_b'])
+        cont = [(x * lado, z - pz) for x, z in contorno_rama(propia)]
         if lado < 0:
             cont = cont[::-1]
         prisma_plano(bm, cont, y0, y1)
