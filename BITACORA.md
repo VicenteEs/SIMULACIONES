@@ -7521,7 +7521,7 @@ Sin `NODE_ENV`, Payload no ajusta el esquema ni corre migraciones: el esquema lo
 - **`caso-de-prueba.ts` se negó la primera vez**, porque le faltaba `ejemplos/tibia-de-prueba.glb`. `ejemplos/` está en `.gitignore`, así que ningún clon lo trae. Con `node scripts/modelo-de-prueba.mjs` delante, en el mismo contenedor, creó:
   - lo que faltaba de los catálogos (81 instrumentos en total);
   - el modelo #110;
-  - el caso de demostración #10: 42-A2, siete pasos.
+  - el caso de demostración #10: 42-A2, siete pasos. *(El caso y el modelo #110 se borraron de ved y de Contabo el 2026-11-26, a pedido del dueño: D-463.)*
 - **El guion de la pierna** creó el caso **#11, «Fractura transversa de la tibia izquierda · pierna del atlas»**.
   - Avisó de que «p» ya traía la tibia izquierda partida en seis cortes, y la rehízo entera y partida solo por el corte pedido (`sinLosCortesDe`, D-241).
   - El caso es 42-A3, publicado y de siete pasos.
@@ -15773,6 +15773,40 @@ Sin transacción, o si el adaptador no la conoce, se escribe como antes. Además
 - (−) El celular subcutáneo cerrado no vuelve: es una anotación de la consola, sin malla, y al recargar el cuadro lo da por abierto aunque la piel encima siga cerrada.
 - (−) Lo guardado en una pestaña antes de hoy no trae estas cuatro cosas, y no hay de dónde sacarlas.
 
+### D-463 · 2026-11-26 · vigente · pedido del dueño · P-018 U1, deshace en los servidores el caso de demostración de D-242
+**El caso de demostración #10 y su modelo #110, la tibia de prueba cilíndrica, ya no están ni en ved ni en Contabo.**
+
+*Qué pasó.* Recorriendo U1 en ved, el dueño vio la tibia de prueba y pidió: «ese modelo ciclindrico quiero eliminarlo». La tibia es sintética: dos cilindros con músculo y piel que dibuja `scripts/modelo-de-prueba.mjs`.
+- Es el modelo #110, «Tibia de prueba (partida)», `tibia-de-prueba.glb`.
+- Lo usa solo el caso #10, «Fractura de diáfisis tibial · clavo endomedular» (42-A2, siete pasos, cuatro piezas).
+- `scripts/caso-de-prueba.ts` sembró los dos en ved el 2026-11-03 (D-242). Llegaron a Contabo con los datos de ved (E2 de P-016).
+
+Un modelo en uso no se puede borrar solo, así que se le preguntó qué borrar y dónde, y eligió «Borrar caso y modelo en los dos».
+
+*Qué se hizo.*
+- Se borró por el panel propio, primero el caso y después el modelo. El orden no se elige: `Modelos3D` niega el borrado de un modelo en uso (`negarElBorradoDeUnModeloEnUso`).
+- Antes se miró, solo leyendo, qué colgaba del caso y del modelo. Nada más usaba el modelo.
+- Los trece instrumentos que el guion sembró con el caso no se tocaron: están en la mesa del caso 11.
+- El registro de acciones lo anota, en hora de Chile:
+  - ved: el caso a las 17:49:45 y el modelo a las 17:50:44;
+  - Contabo: el caso a las 17:52:38 y el modelo a las 17:53:35.
+- Comprobado después en los dos, solo leyendo:
+  - queda un caso, el #11, con su modelo #111;
+  - no hay fila del modelo 110 ni `/app/medios/modelos/tibia-de-prueba.glb`, ni versiones del caso 10;
+  - en los 20 minutos siguientes, el registro de la aplicación no tiene errores;
+  - la portada de producción carga «Continúa leyendo» y el bloque del pabellón, que habla del caso 11.
+
+*Cómo se vuelve atrás.* El panel no tiene deshacer.
+- Las filas están en los respaldos de la base de los despliegues de esta mañana, anteriores al borrado: `base-20261126-121031` en ved y `base-20261126-124719` en Contabo.
+- El archivo está en el respaldo de medios de Contabo, `medios-20261126-121035`. También se vuelve a generar con `node scripts/modelo-de-prueba.mjs`.
+- `npx tsx scripts/caso-de-prueba.ts` siembra un caso igual, pero con otro número.
+
+*Consecuencias.*
+- (+) Ni la lista de casos ni la de modelos del cuerpo ofrecen ya una tibia de cilindros que no sale de ningún paciente. En producción, el simulador queda con el caso de la pierna del atlas.
+- (−) En cada servidor sigue una fila de actividad del dueño que apunta al caso 10, con `completado = false`. `actividad.documento_id` es texto y no clave foránea, así que no se fue con el caso. No estorba: la portada la salta, igual que las de los casos 2 a 7, borrados antes y con sus filas todavía ahí.
+- (−) `scripts/pierna-derecha-en-el-caso.ts` toma por omisión el caso de `caso-de-prueba.ts`, también con `--nuevo`, que lo copia. En los servidores ya no está, así que hay que nombrar otro con `--caso`, por ejemplo el 11. Si no, el guion no encuentra el caso y lista los que hay: es un fallo que se ve.
+- (−) Quien vuelva a correr `caso-de-prueba.ts` en un servidor resiembra el caso, porque el guion no sabe que se borró a propósito.
+
 ### O-014 · 2026-09-06 · alta · resuelta
 **Anotar el último acceso dejaba el inicio de sesión colgado varios minutos.**
 El gancho `afterLogin` escribía la fecha con `payload.update` sin pasarle el
@@ -22448,7 +22482,7 @@ Cada instrumento pasa por los diez pasos, en este orden. Un paso que no aplica s
 - **El lienzo, de más de doce mil líneas:** las reglas nuevas van a `src/lib`, puras y probadas. En el lienzo queda solo el cableado.
 - **El tamaño de la vuelta:** se avanza por etapas cerradas. Cada una queda hecha, probada y anotada antes de pasar a la siguiente. Si la conversación se corta, esta lista dice dónde se quedó.
 
-### P-018 · 2026-11-26 · en curso: C1 a C3 y U2 a U7 hechos (D-455 a D-462), en `0ac2c23` y desplegados en ved y Contabo; U1, U8 y U9 esperan al dueño
+### P-018 · 2026-11-26 · en curso: C1 a C3 y U1 a U7 hechos (D-455 a D-463), el código en `0ac2c23` y desplegado en ved y Contabo; U8 y U9 esperan al dueño
 
 #### De dónde sale
 
@@ -22498,8 +22532,14 @@ Quién hace cada punto: **Claude** (código y pruebas), **el dueño** (una cuent
 
 #### Urgente
 
-- [ ] **U1 · Mirar en pantalla lo cargado el 2026-11-26.** Los dos: el dueño entra en el navegador del panel y Claude recorre.
+- [x] **U1 · Mirar en pantalla lo cargado el 2026-11-26.** Los dos: el dueño entra en el navegador del panel y Claude recorre.
   - *Qué mirar:* las tres placas en gancho en la caja, un clavo curvo, la Weber y la Verbrugge, y la guía roscada que diga «LCP 2,8».
+  - **Hecho el 2026-11-26.** Lo visual, en la bandeja del caso 11 de ved, que tiene los 111 instrumentos:
+    - por dentro, en ved y en Contabo: los archivos servidos tienen la misma huella que los del paquete, y cada ficha apunta a su modelo. La guía se llama «Guía de broca roscada LCP 2,8»;
+    - en el visor de la ficha se ven bien el clavo tibial con su curva, la Verbrugge y la Weber;
+    - las tres placas en gancho miden 11 × 77,4 mm, con 17,8, 20,8 y 23,8 mm de alto: el gancho de 12, 15 y 18 mm más 5,8 mm fijos. En el visor se ven el cuerpo con cuatro agujeros y el gancho al final;
+    - la guía roscada LCP 2,8 mide 9,5 × 92 mm, más chica que la de 4,3 (12 × 105 mm). En el visor se ven el mango con anillos, la vaina fina y la punta roscada.
+  - En el recorrido, el dueño pidió borrar la tibia de prueba cilíndrica. Se borró en los dos servidores (D-463).
 - [x] **U2 · El cierre que no ve los huecos (D-452, sobre D-171).** Claude.
   - *Por qué.* Con dos corchetes seguidos de menos, el cuadro sigue diciendo «cerrada». Esa medida le miente al residente.
   - *Cómo.* La medida del cierre mira dónde cae cada punto a lo largo de la herida, no solo cuántos hay.
