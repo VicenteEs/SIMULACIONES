@@ -17275,6 +17275,12 @@ La plataforma no lo nota: manda por `mail.chesscore.cl` (`SMTP_HOST`).
 - configurar los programas de correo con `mail.chesscore.cl`, que es el mismo servidor;
 - o pedir a Freehost que lo valide de otra forma.
 
+### O-104 · 2026-11-26 · baja · abierta
+**`bloqueoDeInstituciones` falla en la suite entera y pasa sola.**
+*Qué se ve.* En las dos pasadas de `test:coverage` de P-018, «a los doce meses avisa una vez…» sale con la lista de avisadas vacía: `expected [] to include 'Hospital vieja …'`. Sola pasa, con las otras 24 de `npm run test:integration` pasa, y junto a `privacidad.test.ts` pasa tres veces de tres.
+*Lo que se sabe.* El commit de P-018 no tocó ni la prueba ni `bloqueoDeInstitucionesServidor.ts` ni `conservacionServidor.ts`, y la actualización del aviso va con `SIN_REGISTRO`, así que el registro de acciones de D-456 no está en medio. La pasada no avisa a una institución por dos motivos: que ya tenga el aviso puesto o que no tenga cuentas. `privacidad.test.ts` corre la conservación entera, que aplica el bloqueo a todas las instituciones de la base. Si en la suite entera cae entre el `beforeAll` de esta prueba y su llamada, la «vieja» ya sale avisada. Es la sospecha, sin comprobar: la prueba borra lo suyo al terminar y no deja rastro que mirar.
+*Qué hacer, sin aplicar.* Anotar en el registro de la prueba cuándo y por qué se salta la «vieja». Si se confirma, que la conservación de `privacidad` mire un `ahora` en el que las instituciones de las otras pruebas no hayan vencido, o que las pruebas que tocan instituciones no corran en paralelo.
+
 ---
 
 ## 4. Preguntas abiertas
@@ -22442,7 +22448,7 @@ Cada instrumento pasa por los diez pasos, en este orden. Un paso que no aplica s
 - **El lienzo, de más de doce mil líneas:** las reglas nuevas van a `src/lib`, puras y probadas. En el lienzo queda solo el cableado.
 - **El tamaño de la vuelta:** se avanza por etapas cerradas. Cada una queda hecha, probada y anotada antes de pasar a la siguiente. Si la conversación se corta, esta lista dice dónde se quedó.
 
-### P-018 · 2026-11-26 · en curso: lo crítico y lo urgente que eligió el dueño (C1 a C3, U1 a U9)
+### P-018 · 2026-11-26 · en curso: C1 a C3 y U2 a U7 hechos (D-455 a D-462), en `0ac2c23` y desplegados en ved y Contabo; U1, U8 y U9 esperan al dueño
 
 #### De dónde sale
 
@@ -22530,6 +22536,25 @@ Quién hace cada punto: **Claude** (código y pruebas), **el dueño** (una cuent
 #### Cómo se va
 
 Primero lo crítico, que es de código y no espera a nadie: C2, C1 y C3. Después, de U2 a U7, cada uno con sus pruebas, su entrada y su recorrido en la vista previa sobre la base desechable. U1, U8 y U9 necesitan al dueño y van al final. Todo sale en una vuelta, después de las cinco puertas de «Antes de subir»: primero ved, y después Contabo, con su respaldo verificado antes.
+
+#### Desplegado (2026-11-26)
+
+En `0ac2c23`, a pedido del dueño («al terminar subelo al github y despliega en ved y contabo, no quiero que se rompa nada en produccion»). Las puertas corrieron en esta máquina:
+- `typecheck` y `lint` sin errores.
+- `test:coverage` dio 16 fallos la primera vez, todos mirados uno por uno:
+  - tres pruebas que leen el código buscaban el texto de antes de U4 y U6, y se pusieron al día;
+  - `dependencias.test.ts` encontró `pg` importado sin declarar, y se declaró (D-455);
+  - los demás pasan solos con el entorno limpio (`NEXT_PUBLIC_BASE_PATH=`, `TZ=`, `NEXT_PUBLIC_SERVER_URL=`) o vencían bajo carga.
+- La segunda pasada, con esos arreglos: 8237 pasan y fallan 4. Las dos de `directorioDeRespaldos` fallan siempre en Windows. `tableroDeRevision` sale media hora corrida con `TZ` vacío. `bloqueoDeInstituciones` falla solo en la suite entera (O-104). La cobertura queda en 87 % de las sentencias.
+- `test:integration`: 409 de 409, sin omitir ninguna.
+- El `build`.
+- Contra `next start`: los seis caminos de archivos salen con la CSP de `sandbox`, y `api/pdf`, la portada y `/entrar` con la general.
+
+Los despliegues:
+- ved terminó a las 12:12 (Chile), en 2 min, con respaldo `base-20261126-121031`, en claro como manda D-384. El ensayo dio 2 casos, 0 errores y los 2 avisos de siempre. Corren 4 procesos y la salud da 200 por fuera.
+- Contabo: antes, un respaldo verificado y cifrado, `base-`/`medios-20261126-121035` (36 min, los medios ya pesan 1,98 GB). El override era igual a la plantilla. Terminó a las 13:06 (Chile), en 20 min, con su propio respaldo cifrado, `base-20261126-124719`. El ensayo dio 2 casos, 0 errores y los mismos 2 avisos. Corren 4 procesos y la salud da 200 por fuera. En el registro de arranque no hay errores, salvo el «No tienes permiso» de la propia comprobación sin cookie.
+- En los dos, el código servido trae la propiedad `juicioDeLosEjes`, de D-461.
+- **C1 desde fuera, en los dos:** `/pabellon/sala.glb` y `/api/modelos-3d/file/broca-2-0.glb` sin cookie dan 403 con `Content-Security-Policy: script-src 'none'; object-src 'none'; sandbox; frame-ancestors 'none'`. La portada sigue con la CSP general.
 
 ---
 
