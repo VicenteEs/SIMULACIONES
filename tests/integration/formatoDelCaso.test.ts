@@ -5,6 +5,7 @@ import { join } from 'node:path'
 import type { Payload } from 'payload'
 import { sql } from 'drizzle-orm'
 import { VERSION_DEL_FORMATO_DEL_CASO } from '@/lib/formatoDelCaso'
+import { conElMotivo } from './conElMotivo'
 
 /**
  * La versión de formato de los casos contra una base de verdad (D-373).
@@ -35,7 +36,7 @@ const permisoParaOmitir = process.env.OMITIR_INTEGRACION === '1' && !seExigen
 describe('las pruebas del formato de los casos no se omiten solas', () => {
   it('la base respondió, o alguien pidió omitirlas por escrito', () => {
     if (intento.fallo === null || permisoParaOmitir) return
-    expect(permisoParaOmitir, `La base no respondió: ${intento.fallo}`).toBe(true)
+    expect(permisoParaOmitir, `La base no respondió: ${conElMotivo(intento.fallo)}`).toBe(true)
   })
 })
 

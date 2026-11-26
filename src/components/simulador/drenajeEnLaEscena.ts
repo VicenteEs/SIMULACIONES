@@ -39,6 +39,12 @@ export interface DrenajeEnEscena {
   salidaALaLineaMm: number
   /** Dónde cruza el labio de cada herida que atraviesa: lo que mira la regla de la pesca. */
   cruces: CruceDelDrenaje[]
+  /**
+   * La normal de la piel en la salida y hacia dónde se aparta el tramo de fuera: con la punta, el cruce y la salida, es lo que hace
+   * falta para volver a ponerlo igual al recargar la página (P-018 U6).
+   */
+  normal: THREE.Vector3
+  fuera: THREE.Vector3
 }
 
 /** Los puntos que marcan el camino del tubo bajo la piel, y lo que mide. */
@@ -85,7 +91,7 @@ function noSePica(o: THREE.Object3D) {
 export function colocarElDrenaje(
   escena: THREE.Object3D,
   camino: CaminoDelDrenaje,
-  datos: Omit<DrenajeEnEscena, 'grupo' | 'curva' | 'punta' | 'cruce' | 'salida' | 'dentroMm'>,
+  datos: Omit<DrenajeEnEscena, 'grupo' | 'curva' | 'punta' | 'cruce' | 'salida' | 'dentroMm' | 'normal' | 'fuera'>,
   normal: THREE.Vector3,
   fuera: THREE.Vector3,
   unidadesPorMm: number,
@@ -152,6 +158,8 @@ export function colocarElDrenaje(
     cruce: camino.puntos[2].clone(),
     salida: salida.clone(),
     dentroMm: camino.dentroMm,
+    normal: n.clone(),
+    fuera: fuera.clone(),
   }
 }
 

@@ -3,6 +3,7 @@ import { randomBytes } from 'node:crypto'
 import type { Payload } from 'payload'
 import { COLECCIONES, SLUGS_DE_MODULOS } from '@/collections'
 import { CATALOGOS_DEL_SIMULADOR } from '@/collections/catalogos'
+import { conElMotivo } from './conElMotivo'
 
 /**
  * Qué puede hacer cada rol, comprobado contra una base de verdad.
@@ -105,8 +106,8 @@ describe('la matriz de roles no se omite sola', () => {
       hayPermisoParaOmitir,
       [
         'La matriz de roles no llegó a ejecutarse.',
-        `Causa: ${intento.fallo}`,
-        'Levantar la base con «npm run db:up» y revisar DATABASE_URI y PAYLOAD_SECRET en .env.',
+        `Causa: ${conElMotivo(intento.fallo)}`,
+        'Levantar la base con «npm run db:up», crear la de pruebas con «npm run db:pruebas» y revisar PAYLOAD_SECRET en .env.',
       ].join('\n'),
     ).toBe(true)
   })

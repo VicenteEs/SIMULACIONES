@@ -15587,6 +15587,192 @@ Una sesión de antes que tenga la vieja puesta no se juzga, porque su modelo no 
 
 Desplegado el 2026-11-26 en `2b36105`, en ved y en Contabo: la de 15 renombrada y con su modelo nuevo, y la de 12 y la de 18 cargadas con los suyos. El detalle, en P-017, «Desplegado (2026-11-26)».
 
+### D-455 · 2026-11-26 · vigente · pedido del dueño · P-018 C2, resuelve O-080 y cierra lo de D-447
+**Las pruebas de integración ya no corren contra la base del `.env`. Usan una base de pruebas aparte —`BASE_DE_PRUEBAS`, o la del `.env` con `_pruebas` al final del nombre—, y solo si esa base lleva la marca de desechable, que pone `npm run db:pruebas` al crearla. Sin ella se niegan en rojo y dicen por qué.**
+
+*Qué pasó.* `tests/setup.ts` cargaba el `.env`, y las de integración usaban su `DATABASE_URI`. Ese `.env` es el de la aplicación: en Windows lleva a la base de desarrollo del dueño, y en un servidor a la de producción. Dos veces una pasada dejó o intentó dejar filas de prueba en la base del dueño (O-080 y D-447). `OMITIR_INTEGRACION=1` no protegía: solo omite cuando la base no responde, y la del dueño respondía.
+
+*Qué se hizo.*
+- La regla vive en `src/lib/baseDePruebas.ts`, pura y probada. La base de pruebas es `BASE_DE_PRUEBAS`, y si no está, la del `.env` con `_pruebas` al final: `trauma` se prueba en `trauma_pruebas`, nunca en `trauma`. Se usa solo si su comentario de base de datos es `traumahub:desechable`.
+- `tests/prepararLaBaseDePruebas.ts`, en el `globalSetup`, comprueba la marca una vez por pasada y reparte la decisión con `provide`; `tests/setup.ts` la recoge y la pone en `DATABASE_URI`. Una base rechazada se cambia por `127.0.0.1:1`, que no lleva a ninguna base. Una cadena vacía no valía: `pg` sin cadena va a `localhost:5432`, que en Windows es justo la base del dueño.
+- Las 11 guardias de integración ponen el motivo delante del fallo (`tests/integration/conElMotivo.ts`). Sin eso dirían «connect ECONNREFUSED 127.0.0.1:1».
+- `npm run db:pruebas` (`scripts/base-de-pruebas.ts`) crea la base, la marca y le pone las migraciones; con una migración nueva, la pone al día. No marca nunca una base que ya existía sin la marca: podría ser una de verdad con un nombre parecido. Si por la base pasó `next dev`, se niega y pide `--rehacer`, porque `payload migrate` se quedaría esperando una respuesta.
+- README, AGENTS.md y `.env.example` lo cuentan.
+- La marca se lee con `pg`, y `pg` y `@types/pg` pasan a `devDependencies` con la versión que ya trae `@payloadcms/db-postgres` (8.20.0): el `package-lock.json` solo gana las dos líneas de la raíz. Primero se usó el de esa dependencia sin declararlo, y `tests/unit/dependencias.test.ts` lo rechazó, con razón: es la misma avería que retiró `pg` en D-223.
+
+*Por qué una marca y no un puerto.* El borrador de P-018 proponía una lista de puertos de prueba (55432 a 55439). Un puerto no dice qué hay detrás, y cualquiera puede publicar la base de producción en uno de ellos para mirarla. La marca la lleva la propia base, y no se pone por accidente.
+
+*Cómo se comprobó.*
+- Sin base de pruebas, `acceso.test.ts` falla en rojo: «No se pudo comprobar la base de pruebas 127.0.0.1:5432/trauma_pruebas (database "trauma_pruebas" does not exist)…». No se tocó la del dueño.
+- `npm run db:pruebas` sobre el servidor desechable (55436):
+  - se niega con `limpia`, que existe y no está marcada;
+  - crea, marca y migra `c2_pruebas`;
+  - la segunda pasada solo la pone al día.
+- La regla tiene 13 pruebas unitarias, entre ellas que la contraseña no sale en ningún mensaje.
+
+*Lo que quedó en la base del dueño: nada que borrar.* Se miró en una transacción de solo lectura, tabla por tabla, qué se creó o cambió desde octubre. Desde el 2026-11-16 no se creó ni se cambió ninguna fila. Lo último son la migración y la tarea de conservación de ese día. Las inserciones de la pasada de D-447 fallaron por el esquema atrasado de esa base y no quedaron. Las filas de O-080 ya se habían borrado el 2026-11-03, con permiso del dueño.
+
+*Consecuencias.*
+- (+) Ninguna pasada de pruebas puede escribir en la base de desarrollo ni en la de producción, se olvide lo que se olvide en la shell.
+- (+) La base de pruebas de cada uno sale sola del `.env`: no hay que escribir otra cadena.
+- (−) Hay un paso más antes de la primera pasada, `npm run db:pruebas`, que se repite con cada migración nueva. Sin él, `npm run test:integration` falla, ahora con la causa escrita.
+- (−) La marca la puede poner a mano cualquiera con permiso sobre la base: protege de un descuido, no de quien la ponga a propósito.
+
+### D-456 · 2026-11-26 · vigente · pedido del dueño · P-018 C3, resuelve O-092
+**La línea del registro de acciones se escribe dentro de un punto de guardado propio. Si falla, se vuelve a él, y el acto que anotaba se guarda igual.**
+
+*Qué pasó.* O-092 vio la mitad del problema: dentro de una transacción de PostgreSQL, un error de SQL la deja abortada aunque se capture. La otra mitad apareció al leer `payload`. `payload.create`, al fallar, llama a `killTransaction`, que deshace la transacción de quien anotaba y le borra el `transactionID` (`payload/dist/utilities/killTransaction.js`). Lo que el gancho iba a guardar se perdía. Lo que venía después se escribía fuera de toda transacción. Y la pantalla decía «bien».
+
+*Qué se hizo.* `enSuPuntoDeGuardado`, en `src/lib/registroServidor.ts`, envuelve la escritura así:
+1. abre `savepoint registro_de_acciones` en la conexión de la transacción;
+2. mientras escribe, deja `req.transactionID` envuelto en una promesa del mismo id. `killTransaction` no toca una transacción que llega como promesa, y `getTransaction` e `initTransaction` la esperan y la usan igual;
+3. si la línea entra, `release`; si falla, `rollback to savepoint`, y el fallo sigue al `catch` de siempre, que lo anota en el log;
+4. al terminar, la petición vuelve a tener su `transactionID` como estaba.
+
+Sin transacción, o si el adaptador no la conoce, se escribe como antes. Además, `estructuras.test.ts` crea su propio editor y deja de suponer la cuenta 1.
+
+*Cómo se comprobó.*
+- La prueba nueva, `tests/integration/registroDeAcciones.test.ts`, anota con una cuenta que no existe. La línea falla, pero el acto y una escritura posterior se confirman, y la petición sigue con la misma transacción. Con el código de antes esta prueba falla: la transacción desaparece. La misma prueba comprueba que una línea que entra se confirma y se deshace con su acto.
+- Las 15 de `estructuras.test.ts` pasan en una base recién creada, sin la cuenta 1. Antes fallaban 7.
+
+*Consecuencias.*
+- (+) Un fallo del registro ya no puede deshacer en silencio lo que se guardó, ni sacar de la transacción lo que viene detrás.
+- (−) La línea que falla se pierde. Queda solo en el log del servidor («No se pudo anotar en el registro de acciones»), como antes.
+- (−) Mientras dura la escritura, `req.transactionID` es una promesa. Lo que corra a la vez sobre la misma petición la usa igual, pero si eso falla en esos milisegundos, no deshace la transacción: el fallo vuelve a quien la abrió.
+
+### D-457 · 2026-11-26 · vigente · pedido del dueño · P-018 C1, resuelve O-094
+**La CSP de los archivos subidos está en `next.config.mjs`, en una entrada para sus caminos que va detrás de la general. Es la que llega al navegador, y lleva `sandbox`.**
+
+*Qué pasó.* Desde O-056, la CSP cerrada de los archivos la ponían sus rutas (`cacheDeArchivos.ts`). Nunca llegó. Next escribe primero las cabeceras de `next.config.mjs` y de las de la ruta copia solo las que faltan (`next/dist/server/send-response.js`, `isHeaderPresent`). La general de `/:path*` ya estaba, y la del archivo se descartaba sin aviso (O-094).
+
+*Qué se hizo.*
+- Una entrada por camino, al final de `headers()`, con `script-src 'none'; object-src 'none'; sandbox; frame-ancestors 'none'`. De dos entradas que fijan la misma cabecera, gana la última.
+- Los caminos: `api/medios/file`, `api/medios-pagina/file`, `api/modelos-3d/file`, `api/pagina`, `api/foto-del-equipo` y `pabellon`.
+- No es `default-src 'none'`: `medios` también sirve vídeo, y un vídeo abierto solo en una pestaña se carga con la CSP de su propio documento. Con `media-src 'none'` quedaría en negro.
+- Fuera, a propósito, `api/pdf`: un PDF abierto en una pestaña es el visor del navegador, que con `sandbox` no se abre.
+- El comentario de `cacheDeArchivoPrivado` ya no dice que su CSP sustituye a la general. La de la ruta se queda igual de cerrada, por si Next cambia esa regla.
+- `tests/unit/cabecerasDeArchivos.test.ts` ahora lee la configuración y comprueba lo que de verdad gana en cada camino, no lo que devuelve la función.
+
+*Cómo se comprobó.* En la vista previa, `/pabellon/sala.glb` sale con la CSP del archivo y la página del simulador con la general. Contra `next start` y, después de desplegar, desde fuera en ved: la nota del despliegue lo dice.
+
+*Consecuencias.*
+- (+) Un SVG subido con un guion vuelve a abrirse sin guiones ni cookies. O-056 queda cerrada de verdad.
+- (−) Dos sitios dicen la CSP de los archivos, la configuración y la ruta. Solo la primera manda mientras Next copie así las cabeceras.
+- (−) Un camino nuevo por el que salgan archivos subidos tiene que entrar en esa lista, o sale con la CSP general.
+
+### D-458 · 2026-11-26 · vigente · pedido del dueño · P-018 U2, sobre D-171 y D-452
+**El cierre de cada plano mira dónde cae cada cruce a lo largo de la herida, no solo cuántos hay. Un hueco más ancho que la separación máxima del plano ya no sale «cerrada».**
+
+*Qué pasó.* El cierre se medía por la cuenta: cruces de la sutura contra el largo de la herida dividido por la separación ideal del plano (D-171). Con dos corchetes seguidos de menos en una herida de 75 mm sobraban cruces, y el cuadro decía «cerrada» con 15 mm abiertos en medio (D-452).
+
+*Qué se hizo.*
+- `crucesConSitio` (`src/lib/sutura.ts`) separa los cruces que dicen dónde caen —su incisión y su `t` a lo largo de ella— de los que no lo dicen.
+- `coberturaDeLaHerida` da por cubierto, alrededor de cada cruce, medio tramo a cada lado: el tramo es la separación máxima del plano. Mide sobre el largo menos medio tramo en cada punta, porque la última puntada va a unos milímetros del extremo y no en él. Con varias incisiones, suma el largo de todas.
+- La franja del drenaje no cuenta: ahí las puntadas se corren a un lado del tubo a propósito (D-452).
+- `cierreSegunDondeCaen` se queda con lo menor entre la cuenta y la cobertura. Sin cruces con sitio, o en una herida demasiado corta para medir, manda la cuenta, como antes.
+- Lo usan el cierre por planos (`planosDeLaSutura.ts`) y la sutura de una sola capa, en `refrescarSutura`.
+
+*Cómo se comprobó.*
+- `tests/unit/coberturaDeLaHerida.test.ts`, 18 pruebas. El cierre de un clic de cada plano, hilo y punto sale cerrado en heridas de 18 a 150 mm, también con las puntadas corridas por el drenaje. Dos corchetes de menos dejan la cuenta en 1 y la cobertura por debajo de 0,95.
+- En la vista previa, sobre el caso 2833: piel de 217 mm cerrada de un clic con 32 puntos simples, y fascia, subcutáneo y piel cerrados encima de un drenaje. Los tres salen «cerrada» y ninguna puntada toma el tubo.
+
+*Consecuencias.*
+- (+) El cuadro de cierre y la nota ya no dicen cerrada una herida con un hueco.
+- (−) Una sutura a mano con la separación justa en el límite puede bajar del 100 % por un milímetro. Es la misma separación máxima que ya juzgaba la tensión.
+
+### D-459 · 2026-11-26 · vigente · pedido del dueño · P-018 U3, resuelve O-098
+**El bisturí profundo corta, en cada sitio del trazo, hasta el primer hueso que tiene debajo y un milímetro más. Lo que hay detrás de la tibia ya no se parte.**
+
+*Qué pasó.* El telón del corte hondo bajaba 50 mm por la normal del trazo y partía toda malla de su plano que encontrara. Sobre la cara anteromedial de la tibia, el segundo trazo partía el tibial posterior, la membrana interósea y vasos de detrás del hueso, y la arteria se anotaba como complicación a quien había hecho bien la incisión (O-098).
+
+*Qué se hizo.*
+- `cortarMalla` acepta `profundidades`: la hondura en sitios del trazo (`t` de 0 a 1), interpolada entre ellos por `profundidadEn` y nunca por encima de la hondura de siempre.
+- `hondurasHastaElHueso`, en el lienzo, mide con un rayo por tramo del trazo (24 como mucho) a qué distancia está el primer hueso o fragmento, por la normal. Donde no hay hueso debajo, el tope de siempre.
+- Solo cuenta como hueso lo que el caso o el modelo marcan con ese papel. Sin papeles, el corte baja como antes: tomar por hueso todo lo que no es blando podría pararlo en cualquier cosa.
+- La piel no cambia: su corte es de 14 mm y en su plano no hay nada detrás del hueso.
+
+*Cómo se comprobó.*
+- `tests/unit/corteHastaElHueso.test.ts`, 6 pruebas, con una lámina a 10 mm bajo el trazo. Con la hondura de siempre se parte entera; con el hueso a 5 mm en la mitad, esa mitad queda entera; con el hueso en todo el largo, no se parte nada.
+- En la vista previa, sobre la tibia del caso 2833, dos trazos del bisturí profundo: el primero abrió la fascia crural; el segundo, el tibial anterior, que está delante y al lado del hueso. Ni el tibial posterior, ni los vasos tibiales posteriores, ni el sóleo, que el rayo encuentra detrás de la tibia. Ninguna lesión anotada.
+
+*Consecuencias.*
+- (+) Una incisión correcta sobre el hueso deja de anotar una arteria cortada.
+- (−) Un rayo por tramo puede pasar entre dos huesos donde la malla del hueso tiene un hueco, y ahí el corte baja como antes.
+- (−) O-096, la otra hoja de la fascia que un corte hondo atraviesa, sigue abierta: donde no hay hueso debajo, el telón llega igual que antes.
+
+### D-460 · 2026-11-26 · vigente · pedido del dueño · P-018 U4, resuelve O-095
+**En evaluación, la línea de cada perforación describe el agujero sin juzgarlo, y sale con un tono neutro. En práctica y en el editor, como antes.**
+
+*Qué pasó.* `alPerforar` describía el agujero —calibre, profundidad, si es bicortical, los grados— y detrás le añadía su juicio en los dos modos: «No quedó perpendicular al eje del hueso» o «Se pasó … riesgo para las partes blandas», en verde o en ámbar. Es el veredicto que D-313 sacó de la evaluación, dicho en el registro. Y «perpendicular» es lo que pide un paso que la pida: en un tornillo de tracción en oblicuo, la frase era falsa.
+
+*Qué se hizo.*
+- La línea sale de `lineaDeLaPerforacion` (`src/lib/lineaDeLaPerforacion.ts`), que se puede probar sin montar la consola.
+- El registro tiene una cuarta clase, `neutro`, con su color en `consola.css`: el del texto secundario, sin verde ni ámbar, y el icono de información.
+- En evaluación: la descripción, y si la broca asoma más de 3 mm por la cortical opuesta, «Asoma X mm por la cortical opuesta», como dato. Sin «perpendicular» y sin «riesgo».
+- Cómo se perforó (por la camisa, por la guía, a mano) sale en los dos modos: describe, no juzga.
+
+*Cómo se comprobó.* `tests/unit/lineaDeLaPerforacion.test.ts`, 5 pruebas. La de evaluación sin ayudas sigue pasando: la consola no pregunta por el modo de juego sino por si está en práctica o en el editor.
+
+*Consecuencias.*
+- (+) La evaluación deja de decir en el registro lo que no dice en la lista.
+- (−) En evaluación, quien se pasó 6 mm lee la cifra y no la advertencia. Es lo que se quiere: el juicio llega al final, en la nota.
+
+### D-461 · 2026-11-26 · vigente · pedido del dueño · P-018 U5
+**Cuatro cosas que los manuales del 2026-11-08 contaban de una manera y el simulador hacía de otra. En las cuatro se arregló el código y el manual queda como estaba.**
+
+1. **«Aplicar paso» antes de hacer el gesto no es un fallo.**
+   - Antes, pulsar sin instrumento no se cobraba, pero sí sin haber trazado, perforado, puesto la placa o elegido el músculo: la mitad del paso por un botón pulsado antes de tiempo.
+   - Ahora `esSinGesto` (`src/lib/simulador.ts`) reúne los seis desenlaces de «todavía no»: `SIN_INSTRUMENTO`, `SIN_TRAZO`, `SIN_PERFORACION`, `SIN_PLACA`, `SIN_MUSCULO_ELEGIDO` y `PLANO_SIN_HACER`. No cuentan como fallo, ni en la consola ni en la nota que rehace el servidor (`claseDelIntento`, D-310).
+   - Lo empezado y corto —una incisión corta, una placa con un tornillo de menos, una reducción fuera de los topes— sigue contando: el residente dio el gesto por terminado y no lo estaba.
+2. **La guía de ejes de la escopia juzga con los topes del paso.**
+   - Decía «dentro del tope de 5°» comparando el giro con el tope del giro entero. Un paso con técnica anatómica se juzga con 2° en cada plano (D-305), y la guía decía «dentro» a una reducción que «Aplicar paso» suspendía.
+   - Ahora `juicioDeLaGuiaDeEjes` pregunta lo mismo que el motor, a `reduccionFueraDeLosTopes`, con el desplazamiento y lo de a lo largo a cero: de la medida solo mira el giro. Dice «se pasa, 3° en el plano coronal (hasta 2°)», o los topes de cada plano.
+3. **«Cerrar la herida» pone en la mano lo que cierra.**
+   - Soltaba lo que hubiera y la mano quedaba vacía, también después de cerrar. El manual dice que se cierra con el portaagujas.
+   - Ahora, al armar el cierre de un plano, se coge el portaagujas, o la corchetera si el hilo son corchetes, y se queda en la mano al terminar. Sin portaagujas o sin corchetera en la mesa, no se arma, como desde P-017.
+4. **Un modelo exportado se vuelve a abrir en el taller.**
+   - El taller abre un modelo encendiendo las piezas del atlas de que salió, y las buscaba solo por `part_id`, la marca de los modelos de D-131. La exportación del propio taller escribe `atlasId` en cada pieza suelta, y lo fundido por sistema o por aspecto no dejaba ningún id. Un modelo exportado desde el taller no volvía a abrirse en él.
+   - Ahora `piezasDeUnModelo` lee las tres marcas: `part_id`, `atlasId` y `piezasDelAtlas`, la lista nueva que `exportarAtlas` escribe en cada objeto fundido.
+
+*Cómo se comprobó.*
+- `notaDelRecorrido.test.ts` lista los seis desenlaces y comprueba que no suman fallo.
+- `guiaDeEjes.test.ts` tiene 5 pruebas.
+- `exportarAtlas.test.ts` hace la ida y vuelta: exporta, relee el `.glb` con `piezasDelGlb` y encuentra todas las piezas.
+- En la vista previa: «Aplicar paso» sin instrumento dijo «Seleccione un instrumento» y el marcador quedó en 0. Al cerrar la piel, el portaagujas de Mayo-Hegar estaba en la mano antes y después del clic.
+
+*Consecuencias.*
+- (+) El manual y el simulador dicen lo mismo en los cuatro puntos.
+- (−) Quien pulsa «Aplicar paso» para ver qué falta ya no paga por ello. Si alguien lo usa para tantear, no se nota en la nota; sí en el tiempo.
+- (−) Los modelos exportados antes de hoy no traen `piezasDelAtlas`: se abren con sus piezas sueltas, y lo que se fundió por sistema o por aspecto no se enciende. Se arregla exportándolos otra vez.
+
+### D-462 · 2026-11-26 · vigente · pedido del dueño · P-018 U6, completa D-216
+**Al recargar vuelven también la guía DCP y la roscada, la camisa, el drenaje y la plantilla. Y la herida vuelve en los casos que no declaran sus piezas.**
+
+*Qué pasó.* Lo colocado se guarda en la pestaña (D-216), pero P-017 añadió cosas que no entraron en esa lista: la guía de broca en su agujero (D-442, D-443), la camisa (D-444), el drenaje (D-452) y la plantilla moldeada (D-450). Al recargar, desaparecían.
+
+*Qué se hizo.*
+- `sesionDeLoColocado.ts` guarda y repone las cuatro:
+  - la guía y la camisa, con su modelo si lo traen; sin él, como antes, en su sitio y sin dibujo;
+  - el drenaje, con su punta, su cruce y su salida, solo si hay herida donde ponerlo;
+  - la plantilla, moldeada otra vez en el punto y con la normal donde se apretó.
+- Al terminar de reponer, el lienzo avisa a la consola:
+  - la plantilla vuelve al panel;
+  - la guía vuelve a marcar su agujero;
+  - con el drenaje, la sutura se vuelve a medir, porque se midió antes de que el tubo estuviera y la franja del tubo no cuenta (D-458).
+- **La herida que no volvía.** Las piezas que el caso no declara las pone el modelo (D-176). La consola las suma al leer los nodos del archivo, pero eso es estado de React y llega un pintado después de que el lienzo restaure la pestaña. En un caso sin piezas declaradas, el corte guardado no encontraba piel, y con la herida se perdían el drenaje y lo cosido encima. Ahora el lienzo suma esas piezas él mismo antes de restaurar, con la misma `piezasConLasDelModelo`. La base de desarrollo tiene un caso publicado así (el 1).
+
+*Cómo se comprobó.*
+- `sesionDeLoColocado.test.ts`: ida y vuelta del drenaje, sin herida no hay drenaje, la guía y la camisa sin modelo, y la guía roscada.
+- En la vista previa, sobre el caso 2833, que no declara piezas: piel, fascia crural, drenaje, y fascia, subcutáneo y piel cerrados encima. Al recargar vuelven las tres capas cerradas, el drenaje con las mismas medidas (29,4 mm dentro, salida a 13,6 mm de la incisión), las 49 puntadas, y el cuadro dice «cerrada» en la fascia y en la piel.
+- Antes del arreglo de las piezas, la misma recarga devolvía la sutura sin herida y sin drenaje.
+- Para que la vista previa guarde el avance en la cuenta hay que darle su propio origen: con el de Tailscale del `.env`, la lista CSRF de Payload descarta la cookie en las acciones que llegan con `Origin: http://localhost:3105`, y todo guardado dice «Su sesión ya no está activa». Es del entorno, no del código.
+
+*Consecuencias.*
+- (+) Recargar ya no se lleva nada de lo que P-017 puso en el paciente.
+- (+) Un caso sin piezas declaradas recupera su herida.
+- (−) El celular subcutáneo cerrado no vuelve: es una anotación de la consola, sin malla, y al recargar el cuadro lo da por abierto aunque la piel encima siga cerrada.
+- (−) Lo guardado en una pestaña antes de hoy no trae estas cuatro cosas, y no hay de dónde sacarlas.
+
 ### O-014 · 2026-09-06 · alta · resuelta
 **Anotar el último acceso dejaba el inicio de sesión colgado varios minutos.**
 El gancho `afterLogin` escribía la fecha con `payload.update` sin pasarle el
@@ -16921,7 +17107,7 @@ sigue visible al mostrar una lista de piezas, no se enciende si había decidido 
 entra en la lista de piezas.
 (−) No hay prueba con WebGL de que la cinta se *vea*; está probado el estado, y lo demás en pantalla.
 
-### O-080 · 2026-11-03 · media · abierta
+### O-080 · 2026-11-03 · media · resuelta en D-455 (2026-11-26)
 **`npm run test:coverage` sin `DATABASE_URI` corre la integración contra la base del `.env`, y si su esquema está atrasado deja datos de prueba sin borrar.**
 *Qué pasó.* Al probar D-244 se corrió `test:coverage` con `OMITIR_INTEGRACION=1` y sin apuntar `DATABASE_URI` a la base desechable. Ese permiso solo omite las pruebas cuando la base **no responde** (`tests/integration/acceso.test.ts`). La del `.env` era la base de desarrollo del dueño, que respondía, así que las pruebas corrieron contra ella. Esa base no tenía las columnas de P-007 (`etapa_de_formacion`, entre otras): fallaron todas las que leen `usuarios`, y los `afterAll`, que borran con `.catch(() => {})`, fallaron igual sin decir nada. Quedaron:
 - 6 cirugías (`carpetas-d7566733 …`, `bandeja-09abad18 …`) con sus versiones;
@@ -16958,7 +17144,7 @@ Todo entre las 14:27:38 y las 14:27:56 de ese día. Ninguna de esas pruebas toc�
 *Qué hacer.* Darles «Corte» a los dos bisturís en el catálogo de ved (y su categoría en el guion), y recortar la pierna con su piel, o marcarla en «Piezas», antes de usar ese caso con residentes.
 *Resuelta en parte el 2026-11-05 (D-270).* No hizo falta tocar el catálogo de ved: la mesa pone en «Corte» los dos bisturís, y en su familia los otros nueve que caían en «Brocas y guías». El guion ya los crea con categoría. Lo de la piel sigue abierto: en P-010 se recortó una pierna con su piel, pero nada impide exportar una sin ella ni avisa (O-084).
 
-### O-084 · 2026-11-05 · media · abierta
+### O-084 · 2026-11-05 · media · abierta; la reducción regalada, resuelta en D-304 y D-306
 **Lo que se vio al llevar una pierna nueva del taller anatómico al simulador (P-010): el trozo sale desplazado y el caso lo da por reducido, el hueso es la malla más pobre y la exportación repetida no se distingue.**
 *Dónde se ve.* La pierna izquierda se recortó en el taller, del tercio distal del muslo al pie y con su piel: 144 piezas. La tibia se partió con 42-A3 al 50 %, y el taller anguló el fragmento distal 11°. Se exportó como modelo y con ella se escribió el caso «Pierna izquierda · tibia 42-A3 · auditoría», operado como residente a 1366 × 657, el alto útil de Chrome en una pantalla de 1366 × 768. Todo en la base desechable.
 - **La reducción regalada.** La consola lee 0 mm de desplazamiento, 0° de angulación y 0 mm de diástasis sobre un fragmento que se ve angulado.
@@ -16987,6 +17173,12 @@ Todo entre las 14:27:38 y las 14:27:56 de ese día. Ninguna de esas pruebas toc�
 
 *Propuesta, sin aplicar.* Están en P-010: que la exportación escriba la posición reducida de cada trozo (es la inversa del desplazamiento que el taller acaba de aplicar), y que el editor no publique un caso con reducción y fragmento sin ella.
 
+*La reducción regalada, resuelta (comprobado en P-018 U7, 2026-11-26).* Las dos propuestas ya estaban hechas:
+- la exportación del taller escribe `posicionReducida` en el fragmento, y el lienzo la lee de su `userData` aunque la fila del caso no la traiga (D-304);
+- `motivoSinNadaQueReducir` impide publicar un paso de reducción cuyo fragmento empieza ya en su sitio (`exigeElRangoDeSuObjetivo`, en `Cirugias.ts`), y un paso así da 0 puntos y no se aprueba solo (D-306).
+
+Lo demás de esta observación sigue abierto: el hueso de malla pobre, los vasos con rol de músculo y sin nervios, las dos exportaciones iguales, «Reducir» en la barra y el lienzo a 1366.
+
 ### O-090 · 2026-11-05 · media · resuelta (D-291)
 **Payload deja en la base las preferencias de pantalla de una cuenta eliminada, sin dueño y con su contenido.**
 *Dónde se ve.* En `tests/integration/privacidad.test.ts` (Payload 3.90.2, PostgreSQL 17): después de `payload.delete` sobre una cuenta con una fila en `payload-preferences`, la fila sigue ahí, y su vínculo en `payload_preferences_rels` ya no existe.
@@ -17000,7 +17192,7 @@ Todo entre las 14:27:38 y las 14:27:56 de ese día. Ninguna de esas pruebas toc�
 *Por qué importa.* Falla sin que nada haya cambiado en el código, y lleva a buscar en el último cambio lo que no está ahí. El cálculo está bien: cuenta el tiempo de verdad transcurrido. La que depende de la zona es la expectativa.
 *Qué hacer.* Armar las fechas de la prueba en UTC (`Date.UTC`), y medir contra un worktree de `origin/main` antes de culpar a un cambio propio. Ojo: desde el bash de Git, `TZ=…` no le llega a Node; hay que ponerla desde PowerShell (`$env:TZ`).
 
-### O-092 · 2026-11-05 · media · abierta
+### O-092 · 2026-11-05 · media · resuelta en D-456 (2026-11-26)
 **Si la línea del registro falla dentro de una transacción, PostgreSQL anula la transacción entera, y la operación responde «bien» sin haber guardado nada.**
 *Dónde se ve.* Las 7 de `tests/integration/estructuras.test.ts` que fallan sobre una base recién creada. D-222 y D-223 las daban por fallos que ya había en `main` y que «dependen de con qué corren a la vez». Dependen, en realidad, de que la cuenta 1 exista cuando corren, y eso depende de las pruebas que pasaron antes por la base. La prueba sube la planilla a nombre de un editor de mentira con `id: 1` que no existe en esa base:
 - la línea del registro viola la clave foránea `registro_de_acciones_usuario_id_usuarios_id_fk`;
@@ -17018,14 +17210,14 @@ Con una cuenta 1 en la base, las 15 pasan (comprobado en P-011).
 *Por qué importa.* En desarrollo no hay datos de personas (D-295), pero sí las contraseñas de quien desarrolla. Y esa consola no se queda en la pantalla: cuando un agente arranca el servidor con la vista previa, la lee y la guarda en la transcripción de la conversación, fuera del repositorio.
 *Qué hacer, sin aplicar.* `logging: { serverFunctions: false }` en `next.config.mjs`. Se pierde la traza de las acciones en la consola de desarrollo, que sirve para depurar; por eso lo decide el dueño.
 
-### O-094 · 2026-11-05 · alta · abierta
+### O-094 · 2026-11-05 · alta · resuelta en D-457 (2026-11-26)
 **La CSP que una ruta le pone a un archivo no llega al navegador: llega la general de `next.config.mjs`, que no lleva `sandbox`. El arreglo de O-056 no protege, y un SVG subido a `medios` vuelve a poder ejecutar guiones.**
 *Dónde se ve.* En ved, al comprobar D-277. `api/foto-del-equipo/3300` sale con una sola `Content-Security-Policy`, la de `/:path*` (`frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'`), y no con la que le pone la ruta (`default-src 'none'; sandbox; frame-ancestors 'none'`). Las cabeceras de la ruta que `next.config.mjs` no fija sí llegan: `Cache-Control` y `Cross-Origin-Resource-Policy`. En la vista previa con `next dev` pasa lo mismo.
 *Lo que se sabe.* Next 16.3.8 escribe primero en la respuesta las cabeceras de `next.config.mjs`, y de las de la ruta copia solo las que todavía no están (`next/dist/server/send-response.js`, `isHeaderPresent`). Las únicas que se suman a una ya puesta son `set-cookie`, `www-authenticate`, `proxy-authenticate` y `vary`. Los archivos de `medios`, `medios-pagina` y `modelos-3d` salen por la ruta de Payload, que para Next es una ruta más, con la CSP de `cacheDeArchivoPrivado`. Esa no se miró en ved, porque pide sesión, pero pasa por el mismo `send-response.js`. El comentario de `cacheDeArchivoPrivado` da por hecho lo contrario («esta cabecera sustituye a la de `next.config.mjs`»), y lo mismo `espaciosDeLaPagina.ts`. `tests/unit/cabecerasDeArchivos.test.ts` mira lo que devuelve la función, no lo que llega.
 *Por qué importa.* Es O-056 otra vez abierta: un editor sube un SVG con `<script>`, le pasa la dirección a un administrador, y el guion corre en el origen de la plataforma con la sesión de este. Hoy ved no tiene ningún SVG en `medios` (0 de 3.299), así que no hay ninguno con el que aprovecharlo. En `api/pagina` y `api/foto-del-equipo`, que solo sirven PNG, JPG o WEBP y con `nosniff`, la CSP perdida era una segunda capa.
 *Qué hacer, sin aplicar.* Fijar la CSP de los archivos en `next.config.mjs`, en una entrada para sus caminos detrás de la de `/:path*`: ahí, de dos entradas que fijan la misma cabecera, gana la última. Y comprobarlo en la respuesta y no en la función: contra `next start`, o desde fuera después de desplegar.
 
-### O-095 · 2026-11-06 · media · abierta
+### O-095 · 2026-11-06 · media · resuelta en D-460 (2026-11-26)
 **En evaluación, el registro de la perforación todavía juzga. Dice «No quedó perpendicular al eje del hueso» o «Se pasó … de la cortical opuesta», y la línea sale en ámbar o en verde.**
 *Dónde se ve.* En `alPerforar`, en la consola, al hacer D-330. El registro describe cada agujero —calibre, profundidad, si es bicortical, los grados— y detrás le añade su juicio, en los dos modos. D-313 quitó el juicio de la lista y de las medidas, pero esta línea no la miró.
 *Por qué importa.* Es el veredicto que D-313 quería fuera de la evaluación, dicho en el registro. Y «perpendicular» es el juicio de un paso que la pida: en un tornillo de tracción en oblicuo, la frase es falsa.
@@ -17044,7 +17236,7 @@ Con una cuenta 1 en la base, las 15 pasan (comprobado en P-011).
 *Por qué importa.* Poco: el panel y el registro dicen lo que hay en la mano. Pero la barra habla de un instrumento que ya no está.
 *Qué hacer, sin aplicar.* Vaciarla al soltar el instrumento que la escribió, como se vacía al cambiar de modo.
 
-### O-098 · 2026-11-15 · media · abierta
+### O-098 · 2026-11-15 · media · resuelta en D-459 (2026-11-26)
 **El bisturí profundo corta a través del hueso: lo que hay detrás de la tibia sale partido, y un vaso de ahí cuenta como lesión.**
 *Dónde se vio.* En E0 de P-015, sobre la cara anteromedial de la tibia derecha, donde bajo la piel y la fascia no hay músculo. El segundo trazo del bisturí profundo —el que corta «el músculo»— partió el poplíteo, el sóleo, el tibial posterior, la membrana interósea, la arteria tibial anterior y una vena genicular. Todos están detrás del hueso o a su lado, a más de 30 mm de la piel por dentro de la tibia.
 *Por qué pasa.* El telón del corte baja 50 mm desde el trazo por la normal de la piel (`profundidad`, en `aplicarElCorte`) y parte toda malla del plano que encuentre en ese tramo. No sabe que en medio hay un hueso.
@@ -22249,6 +22441,95 @@ Cada instrumento pasa por los diez pasos, en este orden. Un paso que no aplica s
 - **Un modelo que no se parece:** su lámina se pone junto a las fotos antes de cargarlo, y se le da al dueño.
 - **El lienzo, de más de doce mil líneas:** las reglas nuevas van a `src/lib`, puras y probadas. En el lienzo queda solo el cableado.
 - **El tamaño de la vuelta:** se avanza por etapas cerradas. Cada una queda hecha, probada y anotada antes de pasar a la siguiente. Si la conversación se corta, esta lista dice dónde se quedó.
+
+### P-018 · 2026-11-26 · en curso: lo crítico y lo urgente que eligió el dueño (C1 a C3, U1 a U9)
+
+#### De dónde sale
+
+El dueño pidió, el 2026-11-26, «un plan para mejorar todo lo que me falta, primero con lo critico, lo urgente, lo ideal y al final lo que no importe tanto». El borrador juntaba lo abierto en la bitácora en cuatro niveles: las observaciones marcadas «abierta», lo que P-017 dejó en «Lo que quedó abierto», lo que los manuales encontraron y no se corrigió, y lo que falta de P-016.
+
+El dueño lo devolvió recortado: «quiero que hagas esto.. nada mas de esta lista, elimine algunos puntos», con «si no sabes algo investiga como hacerlo». Y al final: «subelo al github y despliega en ved y contabo, no quiero que se rompa nada en produccion».
+
+Quedó fuera lo siguiente, que sigue anotado donde estaba:
+- lo legal antes del primer piloto (E8 de P-016, D-407);
+- todo lo ideal:
+  - la sangre (D-453);
+  - la placa en gancho de verdad (D-454);
+  - el PFNA completo (D-447);
+  - las cifras de la escena con su fuente;
+  - un caso de fémur;
+  - lo que queda de la piel (O-099, O-100, O-102);
+  - las fascias del taller (P-006);
+  - el catálogo ordenado (D-428);
+  - las propuestas sin decidir;
+- todo lo menor: las observaciones viejas, O-093, el entorno de Windows, O-097, O-082 y lo que vence solo;
+- dentro de U5, los textos de evaluación viejos y el aviso de «tres cortes» del taller.
+
+Antes de ordenarlo se comprobaron tres cosas:
+- Ni ved ni Contabo tienen un SVG subido (0 de 3.299 medios en cada uno). O-094 está abierta, pero nadie la ha usado.
+- `tests/setup.ts` vacía `SMTP_HOST` (O-062), pero sigue tomando `DATABASE_URI` del `.env`. Así fue como una pasada de E11 de P-017 corrió contra la base de desarrollo del dueño (D-447).
+- `next.config.mjs` sigue sin `sandbox` (O-094).
+
+Quién hace cada punto: **Claude** (código y pruebas), **el dueño** (una cuenta, una sesión o un tercero) o **los dos**.
+
+#### Crítico
+
+- [x] **C1 · La CSP de los archivos subidos (O-094).** Claude.
+  - *Por qué.* Un editor sube un SVG con un guion y le pasa la dirección a un administrador. El guion corre entonces en el origen de la plataforma, con la sesión del administrador. Next 16 deja la CSP general de `next.config.mjs` y descarta la que pone la ruta.
+  - *Cómo.* Una entrada en `next.config.mjs` con `default-src 'none'; sandbox; frame-ancestors 'none'` para los caminos por los que salen los archivos subidos. Va detrás de la de `/:path*`: de dos entradas que fijan la misma cabecera, gana la última.
+  - *Cómo se comprueba.* En la respuesta, no en la función. Primero contra `next start`, y después de desplegar, por fuera en ved.
+  - **Hecho en D-457.** La CSP lleva `script-src 'none'` en vez de `default-src 'none'`, para que un vídeo de `medios` se siga viendo.
+- [x] **C2 · Que ninguna prueba toque una base de verdad (O-080, O-062, D-447).** Claude. La limpieza de la base del dueño es de los dos.
+  - *Por qué.* Hoy basta olvidar `DATABASE_URI` para que la integración cree y deje filas en la base del `.env`. En Windows es la de desarrollo del dueño; en un servidor, la de producción. Ya pasó dos veces (D-244 y D-447).
+  - *Cómo.* La integración exige una base declarada como desechable. Si no la tiene, se niega con un mensaje que lo dice. Con `EXIGIR_INTEGRACION=1` (D-108), eso es un fallo y no una omisión.
+  - *Después, con el OK del dueño.* Listar en su base de desarrollo (5432) las filas que dejó D-447, mostrárselas y borrar solo esas.
+  - **Hecho en D-455.** No quedó nada que borrar: desde el 2026-11-16 no se creó ni se cambió ninguna fila en esa base.
+- [x] **C3 · Que el registro de acciones no deshaga en silencio lo que anota (O-092).** Claude.
+  - *Por qué.* Si la línea del registro falla dentro de una transacción, PostgreSQL anula la transacción entera, y la pantalla dice «bien» sin haber guardado nada.
+  - *Cómo.* `registrarAccion` escribe dentro de un punto de guardado (`SAVEPOINT`), para que un fallo suyo no arrastre la operación.
+  - *Cómo se comprueba.* Una prueba de integración fuerza el fallo del registro y ve la operación guardada.
+  - **Hecho en D-456.**
+
+#### Urgente
+
+- [ ] **U1 · Mirar en pantalla lo cargado el 2026-11-26.** Los dos: el dueño entra en el navegador del panel y Claude recorre.
+  - *Qué mirar:* las tres placas en gancho en la caja, un clavo curvo, la Weber y la Verbrugge, y la guía roscada que diga «LCP 2,8».
+- [x] **U2 · El cierre que no ve los huecos (D-452, sobre D-171).** Claude.
+  - *Por qué.* Con dos corchetes seguidos de menos, el cuadro sigue diciendo «cerrada». Esa medida le miente al residente.
+  - *Cómo.* La medida del cierre mira dónde cae cada punto a lo largo de la herida, no solo cuántos hay.
+  - **Hecho en D-458.**
+- [x] **U3 · El bisturí profundo que atraviesa el hueso (O-098, con O-096).** Claude.
+  - *Por qué.* Detrás de la tibia parte vasos y músculos. La arteria cortada se anota entonces como complicación a quien hizo bien la incisión.
+  - *Cómo.* La hondura del corte se acota, nodo a nodo del trazo, al primer hueso que haya debajo.
+  - **Hecho en D-459.** O-096 sigue abierta: donde no hay hueso debajo, el corte de la fascia llega igual que antes.
+- [x] **U4 · La evaluación que todavía juzga la perforación (O-095).** Claude.
+  - *Por qué.* En modo evaluación, el registro dice «no quedó perpendicular» y pinta la línea en verde o ámbar. D-313 sacó ese veredicto de la evaluación, y en un tornillo de tracción oblicuo la frase es además falsa.
+  - *Cómo.* Una clase neutra en el registro, y en evaluación solo la medida, sin el juicio.
+  - **Hecho en D-460.**
+- [x] **U5 · Lo que los manuales dicen y el simulador no hace** (manuales del 2026-11-08). Claude, uno por uno:
+  - «Aplicar paso» con un gesto a medias cuenta como fallo;
+  - la guía de ejes dice un tope de 5° y juzga con 2°;
+  - «Cerrar la herida» vacía la mano;
+  - un modelo exportado no se vuelve a abrir en el taller.
+  - En cada uno se decide si se arregla el código o se cambia el manual. Por omisión, el código.
+  - **Hecho en D-461**, los cuatro en el código.
+- [x] **U6 · Lo que no vuelve al recargar (D-442, D-443, D-444, D-450, D-452).** Claude.
+  - *Por qué.* Al recargar se pierden la guía DCP y la roscada, la camisa, el drenaje y la plantilla puestos.
+  - **Hecho en D-462.** Al recorrerlo apareció algo peor: en un caso sin piezas declaradas, la herida misma no volvía. También se arregló ahí.
+- [x] **U7 · La pierna del taller que el caso da por reducida (O-084).** Claude.
+  - *Por qué.* Si el modelo viene del atlas sin pasar por «Reducir automáticamente», la medida de la reducción es cero y el paso se regala.
+  - **Ya estaba resuelto, sin código nuevo.** D-304 hace que la exportación del taller escriba la posición reducida y que el lienzo la lea del archivo. D-306 impide publicar un paso de reducción sin nada que reducir, y le da 0 puntos. Anotado en O-084, que sigue abierta por lo demás.
+- [ ] **U8 · La prueba de carga, otra vez (E4 de P-016, D-392).** Los dos: el dueño escribe la cuenta y Claude la corre.
+  - *Por qué.* La de noviembre se hizo con un solo proceso, y desde D-393 corren 4.
+- [ ] **U9 · El certificado del correo (O-103).** Del dueño, antes de la renovación de enero. Claude averigua qué mirar y cómo pedirlo.
+  - *Mirado el 2026-11-26.* Sigue igual: en 993 y en 465, el comodín de Let's Encrypt con `*.chesscore.cl`, `chesscore.cl`, `*.traumahub.cl` y `traumahub.cl`, que vence el 2027-02-03.
+  - *Qué hace el dueño.* La primera semana de enero de 2027, mirar si la renovación conservó los nombres de traumahub.cl. Si los perdió, dos salidas:
+    - poner `mail.chesscore.cl` en los programas de correo, que es el mismo servidor y su nombre sí queda en el certificado;
+    - o pedir a Freehost que emita el certificado de `mail.traumahub.cl` validándolo por HTTP. Un comodín solo se valida por DNS, y el DNS ya no es suyo (D-380); un nombre suelto que apunta a su servidor sí lo pueden validar.
+
+#### Cómo se va
+
+Primero lo crítico, que es de código y no espera a nadie: C2, C1 y C3. Después, de U2 a U7, cada uno con sus pruebas, su entrada y su recorrido en la vista previa sobre la base desechable. U1, U8 y U9 necesitan al dueño y van al final. Todo sale en una vuelta, después de las cinco puertas de «Antes de subir»: primero ved, y después Contabo, con su respaldo verificado antes.
 
 ---
 

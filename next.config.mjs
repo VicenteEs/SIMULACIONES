@@ -230,6 +230,45 @@ const nextConfig = {
             : []),
         ],
       },
+      // Los archivos subidos no ejecutan nada (O-056, O-094, P-018 C1). Va al
+      // final a propósito: de dos entradas que fijan la misma cabecera, la que
+      // llega al navegador es la última, y esta tiene que pisar la CSP general
+      // de `/:path*`.
+      //
+      // Hasta aquí la CSP de los archivos la ponían sus rutas
+      // (`cacheDeArchivos.ts`), y no llegaba nunca. Next escribe primero en la
+      // respuesta las cabeceras de esta configuración, y de las de la ruta copia
+      // solo las que todavía no están (`next/dist/server/send-response.js`,
+      // `isHeaderPresent`). La CSP general ya estaba, así que la del archivo se
+      // descartaba sin aviso, y un SVG de `medios` abierto solo en una pestaña
+      // volvía a correr sus guiones con la sesión de quien lo abriera.
+      //
+      // `sandbox` abre el documento en un origen aparte, sin guiones ni
+      // cookies, y `script-src 'none'` dice lo mismo para el navegador que no
+      // entienda lo primero. No es `default-src 'none'`, como en las fotos de
+      // las páginas públicas, porque `medios` también sirve vídeo, y un vídeo
+      // abierto solo en una pestaña se carga por la CSP de su propio documento:
+      // con `media-src` en `'none'` se quedaría en negro. Ni guiones ni
+      // `<object>` hacen falta para mirar una imagen, un vídeo o un modelo.
+      //
+      // Fuera, a propósito, `api/pdf`: un PDF abierto en una pestaña es el
+      // visor del navegador, que con `sandbox` no se abre.
+      ...[
+        '/api/medios/file/:archivo*',
+        '/api/medios-pagina/file/:archivo*',
+        '/api/modelos-3d/file/:archivo*',
+        '/api/pagina/:archivo*',
+        '/api/foto-del-equipo/:archivo*',
+        '/pabellon/:archivo*',
+      ].map((source) => ({
+        source,
+        headers: [
+          {
+            key: 'Content-Security-Policy',
+            value: "script-src 'none'; object-src 'none'; sandbox; frame-ancestors 'none'",
+          },
+        ],
+      })),
     ]
   },
 }

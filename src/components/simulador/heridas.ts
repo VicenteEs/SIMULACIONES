@@ -172,6 +172,8 @@ export const cadenaDeLaMalla = (malla: THREE.Mesh): readonly HeridaEnCapa[] => C
 export interface ParametrosDeCorte {
   /** Cuánto penetra el corte hacia dentro de la malla, en unidades del mundo. */
   profundidad: number
+  /** La hondura a lo largo del trazo, en unidades del mundo, si no es la misma en todo él (`OpcionesDeCorte.profundidades`). */
+  profundidades?: readonly { t: number; profundidad: number }[]
   /** Cuánto tejido se arrastra al abrir, en unidades del mundo. */
   alcance: number
   /** Hasta dónde llega lo arrastrado, si es más que `alcance` (`OpcionesDeCorte.arrastre`), en unidades del mundo. */
@@ -474,6 +476,7 @@ export function cortarCapa(
     },
     {
       profundidad: parametros.profundidad / escala,
+      profundidades: parametros.profundidades?.map((m) => ({ t: m.t, profundidad: m.profundidad / escala })),
       alcance: alcanceLocal,
       // Más que la arista más larga que pueda cruzarse: el corte mira solo la
       // franja que rodea a la incisión. Y hasta donde llega lo arrastrado, que fuera de ella no tendría lado.

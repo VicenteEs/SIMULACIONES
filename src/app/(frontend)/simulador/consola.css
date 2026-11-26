@@ -74,6 +74,8 @@
   --tono-bien: var(--c-bien);
   --tono-atencion: var(--c-atencion);
   --tono-grave: var(--c-grave);
+  /* La línea que describe sin juzgar (O-095): el gris del texto secundario, que no se lee como ninguno de los otros tres. */
+  --tono-neutro: var(--c-texto-2);
   --tono-fondo: rgba(255, 255, 255, 0.04);
   /* Lo que separa dos mandos dentro de un mismo recuadro. */
   --c-separador: rgba(255, 255, 255, 0.2);
@@ -1426,6 +1428,7 @@ main:has(.consola:not(.consola-editor)) .consola:not(.consola-editor) {
 .registro-bien { --tono: var(--tono-bien); }
 .registro-atencion { --tono: var(--tono-atencion); }
 .registro-grave { --tono: var(--tono-grave); }
+.registro-neutro { --tono: var(--tono-neutro); }
 
 /* ---------- pie: la hoja clínica, en claro ---------- */
 .consola-pie {
@@ -1441,6 +1444,7 @@ main:has(.consola:not(.consola-editor)) .consola:not(.consola-editor) {
   --tono-bien: var(--verde);
   --tono-atencion: var(--ambar);
   --tono-grave: var(--alerta);
+  --tono-neutro: var(--mudo);
   --tono-fondo: var(--superficie-2);
 }
 .consola-pie .consola-subtitulo { color: var(--mudo); }
@@ -2955,6 +2959,7 @@ body:has(.consola-completa) { overflow: hidden; }
 .consola-riel-resultado.bien { color: var(--c-bien); }
 .consola-riel-resultado.atencion { color: var(--c-atencion); }
 .consola-riel-resultado.grave { color: var(--c-grave); }
+.consola-riel-resultado.neutro { color: var(--c-texto-2); }
 
 /* La ficha de la herramienta, con el nombre de lo que hay en la mano arriba y su botón de plegar. */
 .consola-herramienta-cabecera { display: flex; align-items: center; justify-content: space-between; gap: var(--e-2); min-width: 0; }

@@ -19,9 +19,9 @@
 
 import {
   SEPARACION_IDEAL_MM,
-  cierreConTension,
-  cierreDeLaHerida,
+  cierreSegunDondeCaen,
   medirLaSutura,
+  traccionDelHilo,
   type HiloDeSutura,
   type MedidaDeLaSutura,
   type PuntoDeSutura,
@@ -137,15 +137,21 @@ export function cierresPorPlano(
   porPlano: Partial<Record<PlanoBlando, MedidaDeLaSutura>>,
   largosMm: Partial<Record<PlanoBlando, number>>,
   tensiones: Partial<Record<PlanoBlando, number>>,
+  /**
+   * Lo que cubren los cruces de cada plano mirando dónde caen (`coberturaDeLaHerida`, P-018 U2). Donde falta, se cierra
+   * por la cuenta, como antes.
+   */
+  coberturas: Partial<Record<PlanoBlando, number | null>> = {},
 ): Partial<Record<PlanoBlando, CierreDeUnPlano>> {
   const salida: Partial<Record<PlanoBlando, CierreDeUnPlano>> = {}
   for (const plano of Object.keys(largosMm) as PlanoBlando[]) {
     const cruces = porPlano[plano]?.cruces ?? 0
     const largo = largosMm[plano] ?? 0
     const tramo = SEPARACION_IDEAL_POR_PLANO[plano].max
+    const cierreMaximo = cierreSegunDondeCaen(cruces, largo, tramo, coberturas[plano])
     salida[plano] = {
-      cierre: cierreConTension(cruces, largo, tensiones[plano] ?? 0, tramo),
-      cierreMaximo: cierreDeLaHerida(cruces, largo, tramo),
+      cierre: cierreMaximo * traccionDelHilo(tensiones[plano] ?? 0),
+      cierreMaximo,
     }
   }
   return salida

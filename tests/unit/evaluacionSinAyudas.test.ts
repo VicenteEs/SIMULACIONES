@@ -142,7 +142,7 @@ describe('en evaluación nada dice si se acierta (D-313)', () => {
     expect(consola.match(/ayudas=\{ayudasDeLaEscopia\}/g)).toHaveLength(2)
     expect(consola).toContain('ayudaDeAprendizaje: ayudasDeLaEscopia.objetivo')
     expect(consola).toContain('objetivoPermitido={enPractica}')
-    expect(consola).toContain("topeDeAngulacion={enPractica && objetivo === 'reduccion' && topes ? topes.angulacion : null}")
+    expect(consola).toContain("juicioDeLosEjes={enPractica && objetivo === 'reduccion' && topes ? juicioDeLaGuiaDeEjes(reduccion, topes) : null}")
     // El interruptor se queda, apagado y con el porqué.
     expect(escopia).toContain('checked={ayudas.objetivo && objetivoPermitido}')
     expect(escopia).toContain('disabled={!hayFragmento || !objetivoPermitido}')

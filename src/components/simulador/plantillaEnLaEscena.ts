@@ -21,7 +21,9 @@ import { lugarDelSitio, type MesaDeModelado } from './mesaDeModelado'
  * largo por el eje del hueso, y las holguras que deja su cara de abajo son lo que tiene que copiar. No se suma a los implantes del paciente
  * —va en unos propios, que nadie atornilla— y no sale en la fluoroscopia: la plantilla se moldea y se retira antes de poner la placa.
  *
- * Como la mesa de modelado, no se guarda con la sesión: es un paso de preparación que se rehace con un clic.
+ * Se guarda con la sesión desde P-018 U6, y no la mesa de modelado: de la plantilla se guarda dónde se apretó y con qué modelo, y al
+ * recargar se vuelve a moldear ahí (`sesionDeLoColocado.ts`). Antes no se guardaba —«un paso de preparación que se rehace con un
+ * clic»—, pero el clic ya no se puede rehacer cuando la placa está atornillada encima.
  */
 export interface PlantillaEnElHueso {
   /** La plantilla apoyada en el hueso, ya doblada con lo que copió. */
@@ -35,6 +37,8 @@ export interface PlantillaEnElHueso {
   junto: THREE.Object3D | null
   /** Lo que se midió bajo la plantilla recta, antes de doblarla: de ahí salió lo que copió, y la sonda lo enseña para comprobarlo. */
   huesoDeLaRecta: HuesoBajoLaPlantilla | null
+  /** Dónde se apretó y con qué modelo (P-018 U6): con esto se vuelve a moldear al recargar la página. */
+  apretada?: { url: string; punto: THREE.Vector3; normal: THREE.Vector3 }
 }
 
 /** Lo que la consola dice de la plantilla. */

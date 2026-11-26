@@ -31,6 +31,8 @@ import {
   rangoDelDeslizadorDeFuerza,
   rangoDeTrazoEnTexto,
   RESULTADOS,
+  esSinGesto,
+  juicioDeLaGuiaDeEjes,
   topesDeReduccion,
   topesDelFoco,
   visibilidadDelPaso,
@@ -106,7 +108,8 @@ import { nombreDeLaTalla, textoDelAvellanado } from '@/lib/tallaDelAgujero'
 import { textoDelTornilloQueEntra } from '@/lib/tornilloQueEntra'
 import { diametroDelTornilloDeLaPlaca, NOMBRE_DE_LA_TECNICA } from '@/lib/compresion'
 import type { ExtremoDeLaGuia } from '@/lib/guiaDeBrocaDcp'
-import { textoAMano, textoDeLaProteccion, vaEnElMotor } from '@/lib/camisaYMotor'
+import { vaEnElMotor } from '@/lib/camisaYMotor'
+import { lineaDeLaPerforacion } from '@/lib/lineaDeLaPerforacion'
 import { PanelDeCompresion } from './PanelDeCompresion'
 import { ElegirPlacaRecta } from './ElegirPlacaRecta'
 import {
@@ -2294,7 +2297,10 @@ export function ConsolaQuirurgica({
       // Pulsar sin instrumento no cuenta en ninguno de los dos. Ahí la consola
       // se para antes de evaluar nada —no llegó a tocarse al paciente— y ese
       // aviso es el que explica el botón que antes estaba gris y mudo:
-      // cobrárselo sería cobrar por leer la instrucción.
+      // cobrárselo sería cobrar por leer la instrucción. Lo mismo pulsar antes
+      // de trazar, perforar, poner la placa o elegir el músculo (`esSinGesto`,
+      // P-018 U5): se cobraba la mitad del paso por un botón pulsado antes de
+      // tiempo, y el manual decía que no.
       const anotarEn = (poner: typeof setFallados) =>
         poner((previos) => (previos.has(paso.id) ? previos : new Set(previos).add(paso.id)))
       if (evaluacion.complicacion) {
@@ -2319,7 +2325,7 @@ export function ConsolaQuirurgica({
         const nuevas = [...complicaciones, nueva].slice(-MAXIMO_DE_COMPLICACIONES)
         setComplicaciones(nuevas)
         guardarRecorrido(puntaje, nuevas, insumos)
-      } else if (evaluacion.resultado !== RESULTADOS.SIN_INSTRUMENTO) anotarEn(setFallados)
+      } else if (!esSinGesto(evaluacion.resultado)) anotarEn(setFallados)
       return
     }
 
@@ -2781,16 +2787,22 @@ export function ConsolaQuirurgica({
    */
   const armarElCierre = (plano: PlanoQueSeCierra, hilo: HiloDeSutura) => {
     // Sin portaagujas en la mesa tampoco se cierra de un clic (P-017 E15): es el mismo hilo con la misma aguja.
-    if (hilo.tipo !== 'corchete' && !caso.instrumental.some((i) => comportamientoDelInstrumento(i).montaLaAguja)) {
+    const portaagujas = caso.instrumental.find((i) => comportamientoDelInstrumento(i).montaLaAguja)
+    if (hilo.tipo !== 'corchete' && !portaagujas) {
       anotar(avisoSinPortaagujas(), 'atencion')
       return
     }
     // Y los corchetes, sin corchetera en la mesa, tampoco (P-017 E16): son los suyos, no salen de la nada.
-    if (hilo.tipo === 'corchete' && !caso.instrumental.some((i) => comportamientoDelInstrumento(i).sutura?.tipo === 'corchete')) {
+    const corchetera = caso.instrumental.find((i) => comportamientoDelInstrumento(i).sutura?.tipo === 'corchete')
+    if (hilo.tipo === 'corchete' && !corchetera) {
       anotar(avisoSinCorchetera(), 'atencion')
       return
     }
-    elegirInstrumento(null)
+    // En la mano, lo que cierra (P-018 U5): el portaagujas o la corchetera. Se soltaba lo que hubiera y la mano quedaba vacía,
+    // también después de cerrar, y el manual decía otra cosa: que se cierra con el portaagujas. Coger va antes de armar,
+    // porque coger desarma el cierre.
+    const conQue = hilo.tipo === 'corchete' ? corchetera : portaagujas
+    if (conQue && conQue.id !== instrumento) elegirInstrumento(conQue.id)
     setModo('coser')
     setCierreArmado({ plano, hilo })
     anotar(`Pique sobre ${EL_PLANO[plano]}: queda cerrada entera con ${hilo.tipo === 'corchete' ? 'corchetes' : hilo.nombre}.`, 'bien')
@@ -4720,6 +4732,7 @@ export function ConsolaQuirurgica({
     bien: CheckCircle2,
     atencion: AlertTriangle,
     grave: XCircle,
+    neutro: Info,
   }
   const lineaDeRegistro = (linea: Anotacion, clave: string | number) => {
     const Icono = ICONO_DEL_TONO[linea.clase]
@@ -7686,8 +7699,9 @@ instrumentoElegido ? (
                   categoria: 'suturas',
                 }),
               )
-              // Cerrado el plano, el clic deja de coser: vuelve a lo del paso, como al soltar un instrumento.
-              elegirInstrumento(null)
+              // Cerrado el plano, el clic deja de cerrar de una vez, y la mano se queda con lo que cerró (P-018 U5): soltarlo la
+              // dejaba vacía. Con el portaagujas o la corchetera sigue en «Coser», que es lo suyo.
+              setCierreArmado(null)
             }}
             avisoAlRecuperar={avisoAlRecuperar}
             pistas={enPractica}
@@ -7715,23 +7729,10 @@ instrumentoElegido ? (
             alPerforar={(hecha) => {
               usarElDeLaMano()
               if (paso) setUltimaPerforacion({ paso: paso.id, hecha })
-              const mm = (n: number) => n.toFixed(1).replace('.', ',')
-              const partes = [
-                `Perforación de Ø ${String(hecha.diametroMm).replace('.', ',')} mm y ${mm(hecha.profundidadMm)} mm`,
-                hecha.bicortical ? 'bicortical' : 'solo la cortical cercana',
-                `${Math.round(hecha.anguloConElEje)}° con el eje del hueso`,
-              ]
-              const torcida = Math.abs(90 - hecha.anguloConElEje) > 10
-              const larga = hecha.sePasoMm > 3
-              // Cómo se perforó (P-017 E8): por la camisa o la guía roscada a través de la piel, y a mano. El aviso de la que entró por
-              // la piel sin protección ya salió al entrar.
-              const protegida = hecha.partesBlandas ? textoDeLaProteccion(hecha.partesBlandas.proteccion, hecha.partesBlandas.cruzaLaPiel) : null
-              anotar(
-                `${partes.join(', ')}.${
-                  larga ? ` Se pasó ${mm(hecha.sePasoMm)} mm de la cortical opuesta: riesgo para las partes blandas.` : ''
-                }${torcida ? ' No quedó perpendicular al eje del hueso.' : ''}${protegida ? ` ${protegida}` : ''}${hecha.aMano ? ` ${textoAMano()}` : ''}`,
-                larga || torcida ? 'atencion' : 'bien',
-              )
+              // En evaluación, la línea describe y no juzga (O-095, P-018 U4): el veredicto se da al final (D-313). En el editor y en
+              // práctica, sí, que es donde sirve el aviso al momento.
+              const linea = lineaDeLaPerforacion(hecha, enPractica || editor !== undefined)
+              anotar(linea.texto, linea.clase)
               // Después de decir qué agujero es: el registro lee «perforación de…» y debajo por qué cuesta el paso.
               const trayectoria: TrayectoriaDeLaBroca = { entradaMm: hecha.entradaMm, direccion: hecha.direccion }
               vigilarElGestoDeMas('trayectoria', (hecho) => conTrayectoria(hecho, trayectoria))
@@ -8137,7 +8138,8 @@ instrumentoElegido ? (
               hayFragmento={piezas.some((p) => p.rol === 'fragmento')}
               angulacion={reduccion.angulacion}
               // El «dentro del tope» es el verde de la lista dicho en la escopia: en evaluación, los grados sin juicio (E4 de P-012).
-              topeDeAngulacion={enPractica && objetivo === 'reduccion' && topes ? topes.angulacion : null}
+              // Con los topes con que juzga el paso, plano a plano si los pide (P-018 U5): comparaba siempre con el del giro entero.
+              juicioDeLosEjes={enPractica && objetivo === 'reduccion' && topes ? juicioDeLaGuiaDeEjes(reduccion, topes) : null}
               lienzo={lienzoDeFluoroscopia}
               desplazamiento={desplazamientoDeFluoroscopia}
               alDesplazar={setDesplazamientoDeFluoroscopia}
@@ -8437,13 +8439,10 @@ instrumentoElegido ? (
             {/* Lo último que pasó: con la columna plegada no se lee entero, pero se ve de qué color fue y se oye. */}
             {resultado ? (
               <span className={`consola-riel-resultado ${resultado.clase}`} role="status" title={resultado.texto}>
-                {resultado.clase === 'bien' ? (
-                  <CheckCircle2 size={18} aria-hidden />
-                ) : resultado.clase === 'grave' ? (
-                  <XCircle size={18} aria-hidden />
-                ) : (
-                  <AlertTriangle size={18} aria-hidden />
-                )}
+                {(() => {
+                  const Icono = ICONO_DEL_TONO[resultado.clase]
+                  return <Icono size={18} aria-hidden />
+                })()}
                 <span className="sr-only">{resultado.texto}</span>
               </span>
             ) : null}

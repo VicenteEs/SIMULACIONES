@@ -180,7 +180,8 @@ describe('el cableado en el lienzo, la consola y la sonda', () => {
     const poner = tramo('if (inst.guiaDeBroca) {', 'if (inst.mide) {')
     expect(poner).toContain('avisoAlPonerLaGuia({')
     expect(poner).toContain('desviacionDeLaGuia(extremo, lado ?? 1)')
-    expect(poner).toContain('t.guiaEnElAgujero = { indice: agujero, extremo, calibreMm, modelo }')
+    // Con el archivo de la guía, para volver a ponerla al recargar la pestaña (P-018 U6).
+    expect(poner).toContain('t.guiaEnElAgujero = { indice: agujero, extremo, calibreMm, modelo, url: inst.url }')
     // Con la broca que pasa por ella, para que la secuencia encadenada dé esa (P-017 E7).
     expect(poner).toContain("decirYAvisar({ tipo: 'guia', texto: textoDeLaGuiaPuesta(extremo, agujero + 1), atencion: false, agujero, ...(calibreMm ? { brocaMm: calibreMm } : {}) })")
   })

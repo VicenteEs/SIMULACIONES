@@ -271,7 +271,8 @@ describe('el cableado en el lienzo, la consola y la sonda', () => {
     expect(poner).toContain('const aviso = avisoAlPonerLaGuiaRoscada({')
     expect(poner).toContain("modelo.position.copy(posicionDelAgujero(placa, agujero, 'abajo'))")
     expect(poner).toContain("modelo.name = 'guia-roscada-puesta'")
-    expect(poner).toContain("t.guiaEnElAgujero = { indice: agujero, extremo: 'roscada', calibreMm, modelo }")
+    // Con el archivo de la guía, para volver a ponerla al recargar la pestaña (P-018 U6).
+    expect(poner).toContain("t.guiaEnElAgujero = { indice: agujero, extremo: 'roscada', calibreMm, modelo, url: inst.url }")
     expect(poner).toContain('...(calibreMm ? { brocaMm: calibreMm } : {}),')
   })
 

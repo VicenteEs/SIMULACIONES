@@ -77,7 +77,7 @@ export function PanelDeFluoroscopia({
   ayudas,
   hayFragmento,
   angulacion,
-  topeDeAngulacion,
+  juicioDeLosEjes,
   lienzo,
   desplazamiento,
   alDesplazar,
@@ -120,8 +120,11 @@ export function PanelDeFluoroscopia({
   hayFragmento: boolean
   /** Los grados entre el eje del hueso fijo y el del fragmento. */
   angulacion: number
-  /** El tope de angulación del paso, si el paso mide la reducción y se puede decir si se está dentro (solo en práctica). */
-  topeDeAngulacion: number | null
+  /**
+   * Si el giro está dentro de los topes del paso, dicho detrás de los grados (`juicioDeLaGuiaDeEjes`). Solo en práctica y
+   * en un paso que mide la reducción; en los demás, los grados sin juicio.
+   */
+  juicioDeLosEjes: string | null
   /** Donde se dibuja la imagen: el lienzo 2D que `mando.dibujarFluoroscopia` rellena. */
   lienzo: RefObject<HTMLCanvasElement | null>
   /** Cuánto se ha corrido el miembro bajo el arco, en radios del círculo. */
@@ -601,11 +604,7 @@ export function PanelDeFluoroscopia({
         {ayudas.ejes ? (
           <p className="consola-escopia-lectura">
             Entre los dos ejes hay <strong className="u-num">{angulacion}°</strong>
-            {topeDeAngulacion !== null
-              ? angulacion > topeDeAngulacion
-                ? `: se pasa del tope de ${topeDeAngulacion}°.`
-                : `: dentro del tope de ${topeDeAngulacion}°.`
-              : '.'}
+            {juicioDeLosEjes ?? '.'}
           </p>
         ) : null}
         {modo === 'video' && segundos > SEGUNDOS_DE_ESCOPIA_ALTOS ? (

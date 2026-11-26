@@ -289,6 +289,10 @@ export function aspectoParaGlb(
  *  - `trozo`, solo en los dos trozos de un hueso partido: `proximal` o
  *    `distal`. Es lo que `prepararExportacion` busca para saber qué nodo salió
  *    de cada lado, sin tener que adivinarlo por el nombre.
+ *  - `piezasDelAtlas`, solo en lo fundido: los `id` de las piezas que lleva
+ *    dentro (P-018 U5). Sin ellos el taller no podía volver a abrir un modelo
+ *    exportado: buscaba `part_id`, que este archivo no escribe, y de un sistema
+ *    fundido no quedaba ningún id que buscar. `piezasDelGlb` lee los tres.
  */
 export function agruparParaGlb(
   piezas: PiezaLeida[],
@@ -370,6 +374,7 @@ export function agruparParaGlb(
         rol: rolDeSistema(sistema),
         etiqueta: nombresDeSistema[sistema] || sistema,
         sistema,
+        piezasDelAtlas: grupo.map((p) => p.id),
       },
     })
   }
@@ -385,6 +390,7 @@ export function agruparParaGlb(
         etiqueta: aspectoPropioDe(delGrupo[0].nombre)?.etiqueta ?? grupo,
         sistema,
         aspecto: grupo,
+        piezasDelAtlas: delGrupo.map((p) => p.id),
       },
     })
   }

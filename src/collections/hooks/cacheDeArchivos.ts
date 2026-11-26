@@ -32,8 +32,15 @@
  * que leer; `script-src 'none'` dice lo mismo para el navegador que no entienda
  * lo primero. Nada de esto afecta a cómo se ve el archivo dentro de una ficha:
  * la CSP de una respuesta solo gobierna a esa respuesta cuando es ella el
- * documento. `frame-ancestors` se repite porque esta cabecera sustituye a la de
- * `next.config.mjs` en estas respuestas, y no debe perderse por el camino.
+ * documento.
+ *
+ * **Esta CSP no es la que llega al navegador** (O-094, P-018 C1). Se creyó que
+ * sustituía a la de `next.config.mjs`, y es al revés: Next escribe primero las
+ * cabeceras de la configuración y de las de la ruta copia solo las que faltan,
+ * así que esta se descartaba sin aviso. La que llega está en `next.config.mjs`,
+ * en una entrada para los caminos de los archivos, detrás de la general. Esta
+ * se queda igual de cerrada por si Next cambia esa regla, y porque es la que
+ * leen las pruebas de la función.
  *
  * `nosniff` cierra la otra mitad: que el navegador no decida por su cuenta que
  * un archivo con tipo de imagen «parece» HTML.

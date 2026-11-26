@@ -6,7 +6,7 @@ import {
   pasosSinNadaQueReducir,
   puntajeMaximo,
   puntosDelPaso,
-  RESULTADOS,
+  esSinGesto,
   topesDelFoco,
   type Gesto,
   type LesionDeEstructura,
@@ -92,8 +92,8 @@ function claseDelIntento(paso: PasoQuirurgico, gesto: Gesto): 'acierto' | 'compl
   const evaluacion = evaluarGesto(paso, gesto)
   if (evaluacion.avanza) return 'acierto'
   if (evaluacion.complicacion) return 'complicacion'
-  // Pulsar sin instrumento no se cobra (`aplicarPaso`): ahí no llegó a tocarse al paciente.
-  return evaluacion.resultado === RESULTADOS.SIN_INSTRUMENTO ? null : 'fallo'
+  // Pulsar sin instrumento, o sin haber hecho el gesto que mide el paso, no se cobra (`esSinGesto`, P-018 U5).
+  return esSinGesto(evaluacion.resultado) ? null : 'fallo'
 }
 
 /** El elemento del paso, nuevo si no estaba, y el recorrido con él cambiado. */

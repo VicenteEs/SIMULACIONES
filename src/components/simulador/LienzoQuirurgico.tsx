@@ -26,7 +26,14 @@ import {
 import { crearGizmo, escalaDelGizmo, type AsaDelGizmo } from '@/atlas/gizmo'
 import { desplazamientoDelArrastre, giroDelArrastre } from '@/atlas/transformar'
 import { ajustarAlSalto, barridoEnPantalla, centroLocalDe, colocarEnElMundo, moverPiezaPorEje } from './asasDelHueso'
-import { esEstructuraNoble, propuestaDelNodo, traducirMuestra, type PiezaEnEdicion, type RolDePieza } from '@/lib/piezasDelCaso'
+import {
+  esEstructuraNoble,
+  piezasConLasDelModelo,
+  propuestaDelNodo,
+  traducirMuestra,
+  type PiezaEnEdicion,
+  type RolDePieza,
+} from '@/lib/piezasDelCaso'
 import { esCasiIdentidad, reducirPorLasCarasDeCorte, type ResultadoDeLaReduccion, type TransformacionRigida } from '@/lib/reduccionAutomatica'
 import { transformacionValida } from '@/lib/transformacionRigida'
 import { anguloDelGiro, lecturaDelDesvio, type LecturaClinica } from '@/atlas/lecturaClinica'
@@ -252,12 +259,15 @@ import {
   type MallaConReposo,
 } from './trazoEnReposo'
 import {
+  SEPARACION_IDEAL_MM,
   TENSION_DE_CIERRE,
-  cierreDeLaHerida,
-  cierreConTension,
+  cierreSegunDondeCaen,
+  coberturaDeLaHerida,
+  crucesConSitio,
   juicioDeLaPuntada,
   juicioDeLaTension,
   medirLaSutura,
+  traccionDelHilo,
   type HiloDeSutura,
   type MedidaDeLaSutura,
   type PuntoDeSutura,
@@ -497,6 +507,7 @@ import {
   juicioDelHiloEnElPlano,
   medirPorPlanos,
   planoDeLaPuntada,
+  repartirPorPlanos,
   puntoComun,
   resumirPorPlanos,
   type ResumenDeUnPlano,
@@ -539,6 +550,7 @@ import {
   textoAlQuitarElCorchete,
 } from '@/lib/corchetes'
 import {
+  PESCA_MM,
   RADIO_DEL_DRENAJE_MM,
   apartarDelDrenaje,
   avisoDeLaPuntaDelDrenaje,
@@ -1396,12 +1408,14 @@ const DURACION_DE_LA_VUELTA_MS = 1100
  * una sola, como en pabellón, donde la sostiene una mano: se va con la broca que pasó por ella, al ponerla en otro agujero y al
  * elegir el punto a mano en el panel de compresión.
  */
-interface GuiaEnElAgujero {
+export interface GuiaEnElAgujero {
   indice: number
   /** El extremo de la guía doble que apoya, o `roscada`: la guía roscada de la LCP, enroscada en el agujero (P-017 E7). */
   extremo: ExtremoDeLaGuia | 'roscada'
   calibreMm: number | null
   modelo: THREE.Object3D | null
+  /** La dirección del modelo, para volver a abrirlo al recargar la página (P-018 U6). */
+  url?: string
 }
 
 function quitarLaGuia(t: { guiaEnElAgujero?: GuiaEnElAgujero; pedirDibujo?: () => void }) {
@@ -1415,7 +1429,9 @@ function quitarLaGuia(t: { guiaEnElAgujero?: GuiaEnElAgujero; pedirDibujo?: () =
  * La camisa de protección puesta sobre el hueso, a través de la piel (P-017 E8): dónde apoya, por dónde va la broca que entre por
  * ella, cuánto tejido aparta y su modelo. Una sola, como la guía: se va con la broca que pasa por ella y al poner otra.
  */
-interface CamisaPuesta {
+export interface CamisaPuesta {
+  /** La dirección del modelo, para volver a abrirlo al recargar la página (P-018 U6). */
+  url?: string
   entrada: THREE.Vector3
   dirEntra: THREE.Vector3
   salida: THREE.Vector3
@@ -3917,6 +3933,11 @@ export function LienzoQuirurgico({
           etapa: siguienteDeLaSecuencia(tray.estado, !!tray.atornillada),
         })
       }
+      // Lo de P-018 U6: la plantilla vuelve al panel; la guía, a marcar su agujero; y con el drenaje se vuelve a medir el cierre, que
+      // deja sin contar la franja junto al tubo y se midió al reponer la sutura, cuando el drenaje todavía no estaba.
+      if (tt.plantilla) u.alCambiarLaPlantilla?.(estadoDeLaPlantilla(tt.plantilla))
+      if (tt.guiaEnElAgujero) tt.marcarElPuntoDeBrocado?.(tt.guiaEnElAgujero.indice)
+      if (tt.drenaje && tt.sutura) refrescarSutura(tt, u.milimetrosPorUnidad || 1000, u.alCoser, null, u.alHerir)
       tt.decir?.(u.avisoAlRecuperar ?? 'Se recuperó lo que había puesto en el paciente.')
       tt.pedirDibujo?.()
     }
@@ -4268,6 +4289,18 @@ export function LienzoQuirurgico({
         // donde ya no había nada: el modelo se veía, pero el cursor no
         // encontraba superficie porque el rayo pasaba de largo.
         ultimas.current.alCargar?.()
+        // Las piezas que el caso no declara las pone el modelo (D-176): la consola las suma al leer sus nodos en `alCargar`,
+        // pero eso es estado de React y llega en el pintado siguiente, después de estas líneas. En un caso sin piezas
+        // declaradas, lo guardado en la pestaña se restauraba con la lista vacía: el corte no encontraba piel, la herida no
+        // volvía, y con ella tampoco el drenaje ni lo que se cosió encima (P-018 U6). Se suman aquí, como lo hará la
+        // consola, y su pintado las vuelve a poner iguales. Solo si hay sesión que restaurar.
+        if (claveActual()) {
+          const conLasDelModelo = piezasConLasDelModelo(ultimas.current.piezas, datosDeLosNodos(raiz))
+          if (conLasDelModelo.length !== ultimas.current.piezas.length) {
+            ultimas.current = { ...ultimas.current, piezas: conLasDelModelo }
+            taller.current.cierrePorPlanos = conLasDelModelo.some((p) => p.rol === 'fascia')
+          }
+        }
         // Después de avisar a la consola, que en `alCargar` se pone a cero: lo recuperado de la sesión se avisa
         // a continuación y es lo que se queda.
         restaurarSesion()
@@ -5313,9 +5346,16 @@ export function LienzoQuirurgico({
         naceDelCorte.length > 0
           ? naceDelCorte.map((n) => ({ incision: n.incision, punto: deP3(n.punto), lado: puntoDelMedio(puntos) }))
           : undefined
+      // Lo profundo se corta hasta el hueso que tiene debajo, y no más (P-018 U3, O-098). La piel no: su corte es de 14 mm,
+      // y en su plano no hay nada detrás del hueso que partir.
+      const honduras =
+        plano === 'piel'
+          ? undefined
+          : hondurasHastaElHueso(t, ultimas.current.piezas, puntos, normales, PROFUNDIDAD_DEL_CORTE_HONDO_MM * unidadesPorMm, unidadesPorMm)
       const parametrosDe = (malla: THREE.Mesh) => ({
         // La piel es fina; la fascia y los planos profundos empiezan bajo ella y bajo la grasa.
         profundidad: (plano === 'piel' ? 14 : PROFUNDIDAD_DEL_CORTE_HONDO_MM) * unidadesPorMm,
+        profundidades: honduras,
         alcance: 30 * unidadesPorMm,
         // La piel arrastra más lejos que lo de debajo: la aparta un Farabeuf (D-421).
         arrastre: plano === 'piel' ? ARRASTRE_DE_LA_PIEL_MM * unidadesPorMm : undefined,
@@ -5650,6 +5690,7 @@ export function LienzoQuirurgico({
         modelo.updateMatrixWorld(true)
       }
       t.camisaPuesta = {
+        url: ultimas.current.instrumento?.url,
         entrada: tr.entrada.clone(),
         dirEntra: tr.dirEntra.clone(),
         salida: tr.salida.clone(),
@@ -7900,6 +7941,9 @@ export function LienzoQuirurgico({
       }
       // Una sola plantilla: la de antes se endereza y se vuelve a moldear donde se pide.
       if (t.plantilla) quitarLaPlantilla(t.plantilla)
+      // Con dónde se apretó y con qué modelo, para volver a moldearla igual al recargar la página (P-018 U6).
+      const url = ultimas.current.instrumento?.url
+      if (url) nueva.apretada = { url, punto: golpe.point.clone(), normal: normalDelGolpe(golpe) }
       t.plantilla = nueva
       if (t.mesa) {
         ponerJuntoALaPlaca(nueva, t.mesa)
@@ -10289,7 +10333,7 @@ export function LienzoQuirurgico({
           t.escena.add(modelo)
           modelo.updateMatrixWorld(true)
         }
-        t.guiaEnElAgujero = { indice: agujero, extremo, calibreMm, modelo }
+        t.guiaEnElAgujero = { indice: agujero, extremo, calibreMm, modelo, url: inst.url }
         t.marcarElPuntoDeBrocado?.(agujero)
         decirYAvisar({ tipo: 'guia', texto: textoDeLaGuiaPuesta(extremo, agujero + 1), atencion: false, agujero, ...(calibreMm ? { brocaMm: calibreMm } : {}) })
         return
@@ -10336,7 +10380,7 @@ export function LienzoQuirurgico({
           t.escena.add(modelo)
           modelo.updateMatrixWorld(true)
         }
-        t.guiaEnElAgujero = { indice: agujero, extremo: 'roscada', calibreMm, modelo }
+        t.guiaEnElAgujero = { indice: agujero, extremo: 'roscada', calibreMm, modelo, url: inst.url }
         t.marcarElPuntoDeBrocado?.(agujero)
         decirYAvisar({
           tipo: 'guia',
@@ -12419,6 +12463,9 @@ export type Taller = {
   mesa?: MesaDeModelado
   /** La plantilla de aluminio moldeada en el hueso (P-017 E14). */
   plantilla?: PlantillaEnElHueso
+  /** La guía de broca puesta en un agujero de la placa, y la camisa puesta en el hueso (P-017 E6 a E8). */
+  guiaEnElAgujero?: GuiaEnElAgujero
+  camisaPuesta?: CamisaPuesta
   /** El periostio despegado (P-005 E2). */
   periostio?: PeriostioEnLaEscena
   /** Las agujas de Kirschner que se dejaron puestas (P-005 E3). */
@@ -13508,6 +13555,56 @@ function mallasDeHuesoVisibles(t: Taller, piezas: PiezaDelCaso[]): THREE.Mesh[] 
         const rol = rolDe.get(m.name)
         return rol !== 'piel' && rol !== 'fascia' && rol !== 'musculo' && rol !== 'implante' && !esEstructuraNoble(rol)
       })
+}
+
+/** Lo que el bisturí profundo se pasa de la cara del hueso: lo pegado al periostio se corta, lo de detrás no. */
+const MAS_ALLA_DEL_HUESO_MM = 1
+
+/** Cuántos rayos, como mucho, por trazo: la cara de un hueso cambia de hondura despacio, y cada rayo recorre la malla entera. */
+const RAYOS_HASTA_EL_HUESO = 24
+
+/**
+ * Hasta dónde baja el corte hondo a lo largo del trazo (P-018 U3, O-098): en cada sitio, hasta el primer hueso o fragmento
+ * que haya debajo, por la normal del trazo, y un milímetro más. Donde no hay hueso debajo, el tope de siempre.
+ *
+ * Solo con piezas que digan su papel. `mallasDeHuesoVisibles`, sin papeles, toma por hueso todo lo que no es blando, y aquí
+ * eso podría parar el corte en cualquier cosa: sin papeles, el corte baja como antes. `undefined` si no hay nada que acotar.
+ */
+function hondurasHastaElHueso(
+  t: Taller,
+  piezas: PiezaDelCaso[],
+  puntos: readonly THREE.Vector3[],
+  normales: readonly THREE.Vector3[],
+  tope: number,
+  unidadesPorMm: number,
+): { t: number; profundidad: number }[] | undefined {
+  if (!t.raiz || puntos.length < 2 || normales.length !== puntos.length) return undefined
+  const rolDe = new Map(piezas.map((p) => [p.nodo, p.rol]))
+  const huesos: THREE.Mesh[] = []
+  t.raiz.traverse((o) => {
+    const m = o as THREE.Mesh
+    const rol = rolDe.get(m.name)
+    if (m.isMesh && m.visible && (rol === 'hueso' || rol === 'fragmento')) huesos.push(m)
+  })
+  if (huesos.length === 0) return undefined
+  const acumulado = [0]
+  for (let i = 1; i < puntos.length; i++) acumulado.push(acumulado[i - 1] + puntos[i].distanceTo(puntos[i - 1]))
+  const largo = acumulado[acumulado.length - 1]
+  if (!(largo > 0)) return undefined
+  const cuantos = Math.min(puntos.length, RAYOS_HASTA_EL_HUESO)
+  const rayo = new THREE.Raycaster()
+  rayo.far = tope
+  const salida: { t: number; profundidad: number }[] = []
+  let acotado = false
+  for (let k = 0; k < cuantos; k++) {
+    const i = Math.round((k * (puntos.length - 1)) / (cuantos - 1))
+    rayo.set(puntos[i], normales[i].clone().normalize().negate())
+    const golpe = rayo.intersectObjects(huesos, false)[0]
+    const hondura = golpe ? Math.min(tope, golpe.distance + MAS_ALLA_DEL_HUESO_MM * unidadesPorMm) : tope
+    if (hondura < tope) acotado = true
+    salida.push({ t: acumulado[i] / largo, profundidad: hondura })
+  }
+  return acotado ? salida : undefined
 }
 
 /** Las mallas visibles de las piezas con alguno de estos papeles (la piel, el músculo). */
@@ -15073,11 +15170,39 @@ export function refrescarSutura(
   const largosMm: Partial<Record<PlanoBlando, number>> = {}
   for (const p of planosConHerida) largosMm[p] = largoQueSeCierraMm(taller, taller.heridas?.get(p) ?? [], unidadesPorMm)
   const porPlano = porPlanos ? medirPorPlanos(puntosMedidos, milimetrosPorUnidad) : {}
-  const cierres = porPlanos ? cierresPorPlano(porPlano, largosMm, sutura.tensiones) : {}
+
+  // Dónde caen los cruces, y no solo cuántos son (P-018 U2): con dos corchetes seguidos de menos, la cuenta seguía dando la
+  // herida por cerrada. Lo que el drenaje cruza no se cose, y no se cuenta como abierto: es de donde el cierre de un clic
+  // corre sus puntadas (`apartarDelDrenaje`, que las deja a `PESCA_MM + 1` del tubo).
+  const delDrenaje = (plano?: PlanoBlando) =>
+    (taller.drenaje?.cruces ?? []).filter((c) => !plano || c.plano === plano).map((c) => ({ incision: c.incision, t: c.t }))
+  const queSeCierran = (lista: readonly HeridaEnCapa[]) => lista.map((h) => ({ incision: h.incision, largoMm: h.largo / unidadesPorMm }))
+  const coberturas: Partial<Record<PlanoBlando, number | null>> = {}
+  if (porPlanos) {
+    const repartidos = repartirPorPlanos(puntosMedidos)
+    for (const p of planosConHerida) {
+      coberturas[p] = coberturaDeLaHerida(
+        queSeCierran(taller.heridas?.get(p) ?? []),
+        crucesConSitio(repartidos.get(p) ?? []),
+        SEPARACION_IDEAL_POR_PLANO[p].max,
+        delDrenaje(p),
+        PESCA_MM + 1,
+      )
+    }
+  }
+  const cierres = porPlanos ? cierresPorPlano(porPlano, largosMm, sutura.tensiones, coberturas) : {}
   const cierreDeCada = porPlanos ? cierreDeCadaHerida(cierres, planosConHerida) : {}
 
-  const cierreMaximo = porPlanos ? (cierres[planoActivo]?.cierreMaximo ?? 0) : cierreDeLaHerida(medida.cruces, largoMm)
-  const cierreSinPlanos = cierreConTension(medida.cruces, largoMm, sutura.tension)
+  const cierreMaximoSinPlanos = porPlanos
+    ? 0
+    : cierreSegunDondeCaen(
+        medida.cruces,
+        largoMm,
+        SEPARACION_IDEAL_MM.max,
+        coberturaDeLaHerida(queSeCierran(heridas), crucesConSitio(puntosMedidos), SEPARACION_IDEAL_MM.max, delDrenaje(), PESCA_MM + 1),
+      )
+  const cierreMaximo = porPlanos ? (cierres[planoActivo]?.cierreMaximo ?? 0) : cierreMaximoSinPlanos
+  const cierreSinPlanos = cierreMaximoSinPlanos * traccionDelHilo(sutura.tension)
   const cierre = porPlanos ? cierreDeTodoElCierre(cierreDeCada, planosConHerida) : cierreSinPlanos
   const cierreDeLaHeridaDe = (plano: PlanoBlando) => (porPlanos ? (cierreDeCada[plano] ?? 0) : cierreSinPlanos)
   const hayCierre = porPlanos ? Object.values(cierreDeCada).some((c) => c > 0) : cierreSinPlanos > 0

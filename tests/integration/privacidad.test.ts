@@ -1,6 +1,7 @@
 import { randomBytes } from 'node:crypto'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import type { CollectionSlug, Payload } from 'payload'
+import { conElMotivo } from './conElMotivo'
 
 /**
  * Lo que el aviso de privacidad promete sobre los datos de una cuenta, contra
@@ -52,7 +53,7 @@ const permisoParaOmitir = process.env.OMITIR_INTEGRACION === '1' && !seExigen
 describe('las pruebas de privacidad no se omiten solas', () => {
   it('la base respondió, o alguien pidió omitirlas por escrito', () => {
     if (intento.fallo === null || permisoParaOmitir) return
-    expect(permisoParaOmitir, `La base no respondió: ${intento.fallo}`).toBe(true)
+    expect(permisoParaOmitir, `La base no respondió: ${conElMotivo(intento.fallo)}`).toBe(true)
   })
 })
 

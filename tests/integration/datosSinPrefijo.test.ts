@@ -3,6 +3,7 @@ import { randomBytes } from 'node:crypto'
 import type { Payload } from 'payload'
 import { sql } from 'drizzle-orm'
 import sharp from 'sharp'
+import { conElMotivo } from './conElMotivo'
 
 /**
  * La base sin el prefijo de la instalación, contra una base de verdad (D-370).
@@ -41,7 +42,7 @@ const permisoParaOmitir = process.env.OMITIR_INTEGRACION === '1' && !seExigen
 describe('las pruebas de la base sin prefijo no se omiten solas', () => {
   it('la base respondió, o alguien pidió omitirlas por escrito', () => {
     if (intento.fallo === null || permisoParaOmitir) return
-    expect(permisoParaOmitir, `La base no respondió: ${intento.fallo}`).toBe(true)
+    expect(permisoParaOmitir, `La base no respondió: ${conElMotivo(intento.fallo)}`).toBe(true)
   })
 })
 

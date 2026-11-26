@@ -167,6 +167,121 @@ export function cierreDeLaHerida(cruces: number, largoDeLaHeridaMm: number, tram
 }
 
 /**
+ * Dónde cae, a lo largo de la herida, un tramo de hilo que la cruza: la incisión y cuánto lleva de ella, de 0 a 1.
+ */
+export interface SitioEnLaHerida {
+  incision: number
+  t: number
+}
+
+/** Una herida que se cierra, para la cobertura: su incisión y lo que mide. */
+export interface HeridaQueSeCierra {
+  incision: number
+  largoMm: number
+}
+
+/**
+ * Los cruces de una sutura con el sitio donde caen (P-018 U2). El sitio es el medio de los dos extremos del tramo, y solo
+ * se sabe cuando los dos van cosidos al labio de la misma incisión y dicen dónde (`ref.incision` y `ref.t`). Un tramo que va
+ * de una incisión a otra —por el cruce de una T—, o lo guardado antes de que las puntadas dijeran su sitio, cuenta en
+ * `sinSitio`: cierra lo mismo que antes, pero no se sabe dónde.
+ */
+export function crucesConSitio(puntos: readonly PuntoDeSutura[]): { conSitio: SitioEnLaHerida[]; sinSitio: number } {
+  const conSitio: SitioEnLaHerida[] = []
+  let sinSitio = 0
+  for (let i = 1; i < puntos.length; i += 1) {
+    const actual = puntos[i]
+    if (actual.nuevaLinea) continue
+    const anterior = puntos[i - 1]
+    if (anterior.lado === 0 || actual.lado === 0 || anterior.lado === actual.lado) continue
+    const a = anterior.ref
+    const b = actual.ref
+    if (a?.incision !== undefined && a.incision === b?.incision && typeof a.t === 'number' && typeof b.t === 'number') {
+      conSitio.push({ incision: a.incision, t: (a.t + b.t) / 2 })
+    } else {
+      sinSitio += 1
+    }
+  }
+  return { conSitio, sinSitio }
+}
+
+/**
+ * Cuánto de la herida cubren los cruces, de 0 a 1, mirando **dónde** caen (P-018 U2), o `null` si no hay largo que medir.
+ *
+ * `cierreDeLaHerida` cuenta: cada cruce cierra un tramo de `tramoMm`, sin mirar dónde está. Con eso, nueve corchetes en
+ * 75 mm sobraban aunque faltaran dos seguidos, y el cuadro decía «cerrada» con un hueco de 20 mm en el que el extractor
+ * acababa de decir que los bordes se separan (D-452). Aquí cada cruce cierra su tramo **alrededor de donde cae**, medio
+ * tramo a cada lado, y lo que no cubre ninguno queda abierto.
+ *
+ * No se cuenta como abierto lo que no se cose:
+ *   - las puntas de la herida, medio tramo en cada extremo, que se cierran solas; la primera puntada de un cierre bien
+ *     hecho va a menos de un tramo de la punta;
+ *   - lo que dicen `exentos`, con su ancho a cada lado: donde el drenaje cruza el labio no se puede coser sin pescarlo, y
+ *     el cierre de un clic corre de ahí sus puntadas (`apartarDelDrenaje`).
+ *
+ * Cada incisión se mide por su herida más larga, como `largoQueSeCierraMm`: la piel y la fascia superficial cortadas por
+ * el mismo trazo son la misma línea. Los cruces sin sitio cierran un tramo cada uno, donde haga falta, como antes.
+ */
+export function coberturaDeLaHerida(
+  heridas: readonly HeridaQueSeCierra[],
+  cruces: { conSitio: readonly SitioEnLaHerida[]; sinSitio: number },
+  tramoMm: number,
+  exentos: readonly SitioEnLaHerida[] = [],
+  anchoExentoMm = 0,
+): number | null {
+  const largos = new Map<number, number>()
+  for (const h of heridas) {
+    if (h.largoMm > 0) largos.set(h.incision, Math.max(largos.get(h.incision) ?? 0, h.largoMm))
+  }
+  const medio = tramoMm / 2
+  let total = 0
+  let cubierto = 0
+  let sinSitio = cruces.sinSitio
+  for (const c of cruces.conSitio) if (!largos.has(c.incision)) sinSitio += 1
+  for (const [incision, largo] of largos) {
+    const desde = medio
+    const hasta = largo - medio
+    if (!(hasta > desde)) continue
+    total += hasta - desde
+    const tramos: [number, number][] = []
+    for (const c of cruces.conSitio) {
+      if (c.incision === incision) tramos.push([c.t * largo - medio, c.t * largo + medio])
+    }
+    for (const e of exentos) {
+      if (e.incision === incision && anchoExentoMm > 0) tramos.push([e.t * largo - anchoExentoMm, e.t * largo + anchoExentoMm])
+    }
+    tramos.sort((x, y) => x[0] - y[0])
+    // La unión de los tramos, recortada a lo que se mide: lo que cubren dos cruces que se pisan se cuenta una vez.
+    let hastaAqui = desde
+    for (const [a, b] of tramos) {
+      const inicio = Math.max(a, hastaAqui)
+      const fin = Math.min(b, hasta)
+      if (fin > inicio) {
+        cubierto += fin - inicio
+        hastaAqui = fin
+      }
+    }
+  }
+  if (!(total > 0)) return null
+  return Math.min(1, (cubierto + sinSitio * tramoMm) / total)
+}
+
+/**
+ * Lo que cierran las puntadas con el hilo bien tirado: lo que permite su número (`cierreDeLaHerida`, D-171) y, si se sabe
+ * dónde caen, lo que cubren (`coberturaDeLaHerida`). Manda lo menor. Así ninguna herida que antes quedaba abierta sale
+ * cerrada, y la que tenía un hueco deja de salir cerrada por tener puntadas de sobra en otra parte.
+ */
+export function cierreSegunDondeCaen(
+  cruces: number,
+  largoDeLaHeridaMm: number,
+  tramoMm: number,
+  cobertura: number | null | undefined,
+): number {
+  const porCuenta = cierreDeLaHerida(cruces, largoDeLaHeridaMm, tramoMm)
+  return typeof cobertura === 'number' ? Math.min(porCuenta, cobertura) : porCuenta
+}
+
+/**
  * Lo que de verdad se cierra: lo que las puntadas permiten, por lo que se ha tirado del hilo.
  *
  * Con el hilo flojo (tensión 0) la herida sigue abierta aunque las puntadas ya crucen: coser y tirar son dos

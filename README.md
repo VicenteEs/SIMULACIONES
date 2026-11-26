@@ -69,14 +69,33 @@ levanta la base y arranca el servidor con doble clic.
 | `npx tsx scripts/sembrar-estructuras.ts` | Crea la ficha vacía de cada pieza del atlas en el listado de estructuras. Sin `--aplicar` solo simula; no pisa nada escrito (D-179) |
 | `npx tsx scripts/pierna-derecha-en-el-caso.ts` | Exporta una preparación del atlas con la tibia partida según la fractura del caso y la pone en el caso de prueba. `--tibia izquierda`, `--nuevo "<nombre>"` (un caso nuevo, copia del de prueba), `--clasificacion A3` (la fractura del nuevo) y `--separar` (cada estructura como objeto propio). Sin `--aplicar` solo simula (D-241) |
 
-Las pruebas de integración hablan con PostgreSQL, y la base tiene que existir
-**y tener el esquema**. `npm run db:up` solo levanta el contenedor: las
-migraciones no se aplican solas fuera de producción —bajo Vitest `NODE_ENV`
-vale `test`, así que no corre ni el `push` de desarrollo ni las migraciones de
-producción—, y quien las está poniendo hoy, sin que se note, es el `npm run dev`
-de ayer. Sobre una base recién creada hay que ejecutar `npm run db:migrate`
-antes de la suite; sin eso el fallo es `relation "segmentos" does not exist`, un
-error que no menciona ni el esquema ni las migraciones.
+Las pruebas de integración hablan con PostgreSQL, pero **no con la base del
+`.env`** (P-018, C2). Crean y borran filas de verdad, y el `.env` es el de la
+aplicación: en Windows lleva a la base de desarrollo, y en un servidor a la de
+producción. Dos veces dejaron filas de prueba en una base que no era de pruebas
+(O-080, D-447). Ahora corren contra una base aparte, y solo si esa base está
+marcada como desechable:
+
+```bash
+npm run db:up        # el contenedor de PostgreSQL
+npm run db:pruebas   # crea la base de pruebas, la marca y le pone las migraciones
+```
+
+La base de pruebas es `BASE_DE_PRUEBAS`, si está puesta (en la shell o en el
+`.env`), o si no la del `.env` con `_pruebas` al final del nombre: `trauma`
+se prueba en `trauma_pruebas`, del mismo servidor y con las mismas credenciales.
+La marca es un comentario de la base (`traumahub:desechable`) que solo pone
+`npm run db:pruebas`, y solo sobre una base que crea él mismo. Una base sin la
+marca no se usa aunque se nombre en `BASE_DE_PRUEBAS`: la integración recibe una
+dirección que no lleva a ninguna parte y la guardia dice en rojo por qué (la
+regla está en `src/lib/baseDePruebas.ts`).
+
+`npm run db:pruebas` también la pone al día cuando llega una migración nueva,
+porque bajo Vitest no corre ni el `push` de desarrollo ni las migraciones de
+producción: sin ellas el fallo es `relation "segmentos" does not exist`. Si por
+la base pasó `next dev`, `payload migrate` se quedaría esperando una respuesta
+(ver «Antes de subir» en `AGENTS.md`), y el guion se niega:
+`npm run db:pruebas -- --rehacer` la borra y la rehace desde cero.
 
 Sin base, la suite **no** sale en verde. Esas pruebas son las únicas que
 comprueban que la política de acceso llega hasta la consulta, así que su

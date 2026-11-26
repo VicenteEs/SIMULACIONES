@@ -205,7 +205,10 @@ describe('el cableado en el lienzo, la consola y la sonda', () => {
     expect(consola).toContain("{brocaEnElMotor ? 'Broca en el motor' : 'Broca en el motor (ahora a mano: avanza a un cuarto)'}")
     expect(consola).toContain('{bloqueDeLaCamisa}')
     expect(consola).toContain('{bloqueDelMotor}')
-    expect(consola).toContain("${protegida ? ` ${protegida}` : ''}${hecha.aMano ? ` ${textoAMano()}` : ''}")
+    // La línea de la perforación se arma fuera de la consola desde P-018 U4, para que en evaluación describa sin juzgar.
+    expect(consola).toContain('const linea = lineaDeLaPerforacion(hecha, enPractica || editor !== undefined)')
+    const linea = leer('src/lib/lineaDeLaPerforacion.ts')
+    expect(linea).toContain("protegida ? ` ${protegida}` : ''\n  }${hecha.aMano ? ` ${textoAMano()}` : ''}`")
   })
 
   it('la sonda dice dónde está la camisa y si el motor y la broca se ven', () => {

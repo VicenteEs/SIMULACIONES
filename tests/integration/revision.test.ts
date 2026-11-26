@@ -4,6 +4,7 @@ import type { Payload } from 'payload'
 import { Patologias } from '@/admin/esquema'
 import { depurarDocumento } from '@/admin/depurar'
 import { textoLlanoALexical } from '@/lib/textoRico'
+import { conElMotivo } from './conElMotivo'
 
 /**
  * La revisión del contenido contra una base de verdad (D-142).
@@ -38,7 +39,7 @@ const permisoParaOmitir = process.env.OMITIR_INTEGRACION === '1' && !seExigen
 describe('las pruebas de la revisión no se omiten solas', () => {
   it('la base respondió, o alguien pidió omitirlas por escrito', () => {
     if (intento.fallo === null || permisoParaOmitir) return
-    expect(permisoParaOmitir, `La base no respondió: ${intento.fallo}`).toBe(true)
+    expect(permisoParaOmitir, `La base no respondió: ${conElMotivo(intento.fallo)}`).toBe(true)
   })
 })
 

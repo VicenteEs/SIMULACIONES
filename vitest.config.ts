@@ -4,6 +4,9 @@ import path from 'node:path'
 export default defineConfig({
   test: {
     environment: 'node',
+    // Decide la base de las de integración una vez por pasada, y solo si está
+    // marcada como desechable (P-018, C2; ver `src/lib/baseDePruebas.ts`).
+    globalSetup: ['tests/prepararLaBaseDePruebas.ts'],
     setupFiles: ['tests/setup.ts'],
     include: ['tests/unit/**/*.test.ts', 'tests/integration/**/*.test.ts'],
     coverage: {

@@ -72,6 +72,30 @@ export const RESULTADOS = {
 
 export type Resultado = (typeof RESULTADOS)[keyof typeof RESULTADOS]
 
+/**
+ * Los desenlaces que dicen «todavía no» (P-018 U5): el paso se aplicó sin el gesto que mide, o con el gesto sin empezar.
+ *
+ * Pulsar sin instrumento ya no se cobraba: no llegó a tocarse al paciente, y cobrarlo era cobrar por leer la instrucción.
+ * Pulsar sin haber trazado, perforado, puesto la placa o elegido el músculo es lo mismo, y sí se cobraba: la mitad del
+ * paso, por un botón pulsado antes de tiempo. El manual del simulador ya decía que no.
+ *
+ * Lo que se empezó y quedó corto —una incisión corta, una placa con un tornillo de menos, una reducción fuera de los
+ * topes— sí cuenta: el residente dio el gesto por terminado y no lo estaba. Y el músculo separado menos de lo que pide el
+ * paso entra aquí, porque `PLANO_SIN_HACER` es también «todavía no lo cortó»: separarlo un poco no hace daño ni lo juzga
+ * nadie en pabellón, se sigue abriendo.
+ */
+const TODAVIA_NO: ReadonlySet<Resultado> = new Set<Resultado>([
+  RESULTADOS.SIN_INSTRUMENTO,
+  RESULTADOS.SIN_TRAZO,
+  RESULTADOS.SIN_PERFORACION,
+  RESULTADOS.SIN_PLACA,
+  RESULTADOS.SIN_MUSCULO_ELEGIDO,
+  RESULTADOS.PLANO_SIN_HACER,
+])
+
+/** Si el desenlace es de un paso aplicado antes de hacer su gesto: no cuenta como fallo ni en la consola ni en la nota. */
+export const esSinGesto = (resultado: Resultado): boolean => TODAVIA_NO.has(resultado)
+
 export type Objetivo = 'instrumento' | 'trazo' | 'reduccion' | 'fuerza' | 'perforacion' | 'fijacion' | 'planos'
 
 /** Cuánto tiene que haber retraído un músculo, como mínimo, para dar por hecho «separarlo» (P-003 E10). */
@@ -339,6 +363,30 @@ export function reduccionFueraDeLosTopes(gesto: MedidaDeLaReduccion, topes: Tope
     mira(gesto.angulacion ?? Infinity, topes.angulacion, 'de angulación', '°')
   }
   return fuera
+}
+
+/**
+ * Lo que dice la guía de ejes de la escopia sobre el giro, detrás de «Entre los dos ejes hay 4°» (P-018 U5).
+ *
+ * Comparaba el giro total con `angulacion`, el tope del giro entero, y lo decía así: «dentro del tope de 5°». Un paso con
+ * técnica anatómica o con topes por plano (D-305) no se juzga con esa cifra sino con 2° en cada plano, y la guía decía
+ * «dentro» a una reducción que «Aplicar paso» suspendía. Ahora pregunta lo mismo que el motor, a
+ * `reduccionFueraDeLosTopes`, con el desplazamiento y lo de a lo largo puestos a cero: de la medida solo mira el giro.
+ */
+export function juicioDeLaGuiaDeEjes(medida: MedidaDeLaReduccion, topes: TopesDeReduccion): string {
+  const soloElGiro: MedidaDeLaReduccion = {
+    desplazamiento: 0,
+    diastasis: 0,
+    angulacion: medida.angulacion,
+    lectura: medida.lectura ? { ...medida.lectura, axial: 0 } : medida.lectura,
+  }
+  const fuera = reduccionFueraDeLosTopes(soloElGiro, topes)
+  if (fuera.length > 0) return `: se pasa, ${fuera.join(' · ')}.`
+  const { coronal, sagital, rotacion } = topes
+  if (coronal === null || sagital === null || rotacion === null) return `: dentro del tope de ${conComa(topes.angulacion)}°.`
+  // Sin la lectura clínica no se sabe de qué plano es el giro, y el motor le exige al total el más estricto.
+  if (!medida.lectura) return `: dentro de ${conComa(Math.min(coronal, sagital, rotacion))}°, el tope más estricto de los planos.`
+  return `: dentro de los topes de cada plano (${conComa(coronal)}° coronal, ${conComa(sagital)}° sagital, ${conComa(rotacion)}° de rotación).`
 }
 
 /**

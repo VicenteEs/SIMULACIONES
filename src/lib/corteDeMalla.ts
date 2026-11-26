@@ -98,6 +98,17 @@ export interface OpcionesDeCorte {
    * cortaría también la piel de abajo, que está justo debajo del mismo trazo.
    */
   profundidad: number
+  /**
+   * La hondura del corte a lo largo del trazo, cuando no es la misma en todo él (P-018 U3, O-098): muestras de dónde —de 0
+   * a 1 del largo del trazo— y cuánto, en las unidades de la malla. Entre dos muestras se interpola, y nunca pasa de
+   * `profundidad`, que sigue siendo el tope y el margen de lo que se mira.
+   *
+   * Es lo que para al bisturí en el hueso. Con una sola `profundidad`, el telón del bisturí profundo bajaba 50 mm desde el
+   * trazo y partía todo lo del plano que hubiera en ese tramo: sobre la cara anteromedial de la tibia, el poplíteo, el
+   * sóleo y la arteria tibial anterior, detrás del hueso, salían partidos, y la arteria se anotaba como lesión a quien
+   * había hecho bien la incisión.
+   */
+  profundidades?: readonly { t: number; profundidad: number }[]
   /** Cuánto se arrastra el tejido a los lados al abrir. */
   alcance: number
   /**
@@ -558,6 +569,26 @@ interface Proyeccion {
    * tramo que sube casi por su normal (ver `ABANICO_DE_LOS_QUIEBRES`).
    */
   aLoLargo: number
+}
+
+/**
+ * Hasta dónde baja el corte en este sitio del trazo (`t`, de 0 a 1): lo que dicen `profundidades`, interpolado, o la
+ * `profundidad` de siempre si no hay muestras. Antes de la primera y después de la última, la de la punta.
+ */
+export function profundidadEn(opciones: Pick<OpcionesDeCorte, 'profundidad' | 'profundidades'>, t: number): number {
+  const muestras = opciones.profundidades
+  if (!muestras || muestras.length === 0) return opciones.profundidad
+  const acotar = (v: number) => Math.min(opciones.profundidad, Math.max(0, v))
+  if (t <= muestras[0].t) return acotar(muestras[0].profundidad)
+  for (let i = 1; i < muestras.length; i++) {
+    const b = muestras[i]
+    if (t <= b.t) {
+      const a = muestras[i - 1]
+      const u = b.t > a.t ? (t - a.t) / (b.t - a.t) : 1
+      return acotar(a.profundidad + (b.profundidad - a.profundidad) * u)
+    }
+  }
+  return acotar(muestras[muestras.length - 1].profundidad)
 }
 
 /** Dónde cae un punto respecto de la incisión. */
@@ -1545,7 +1576,7 @@ export function cortarMalla(entrada: MallaPlana, incision: IncisionSobreLaMalla,
     // curvas, lo haya cruzado por casualidad lejos de la línea.
     const tolerancia = Math.max(1e-9, 0.35 * largo(resta(pb, pa)))
     if (!pr.dentro || Math.abs(pr.lateral) > tolerancia) return false
-    if (pr.altura < -opciones.profundidad || pr.altura > opciones.profundidad * 0.5) return false
+    if (pr.altura < -profundidadEn(opciones, pr.t) || pr.altura > opciones.profundidad * 0.5) return false
     // Ni más allá de un quiebre del trazo, fuera del abanico que cuelga de él: ahí la hoja no pasó.
     if (fueraDelAbanico(pr) > tolerancia) return false
     partidas.set(clave, { a, b, k, posicion: m, t: enElLargo(m, pr), mas: -1, menos: -1, pasa: false })
@@ -1743,7 +1774,7 @@ export function cortarMalla(entrada: MallaPlana, incision: IncisionSobreLaMalla,
     const p = leer(posiciones, i)
     if (i < nVertices && Number.isNaN(campo[i])) continue
     const pr = proyectar(curva, p)
-    if (!porLaSuperficie && (pr.altura < -opciones.profundidad || pr.altura > opciones.profundidad * 0.5)) continue
+    if (!porLaSuperficie && (pr.altura < -profundidadEn(opciones, pr.t) || pr.altura > opciones.profundidad * 0.5)) continue
     // A qué altura del largo cae, hacia dónde se aparta y cuánto se arrastra, con la curva de apertura (`deApertura`):
     // con el trazo quebrado, las tres cosas saltaban de un vértice al vecino. Lo que se arrastra, sobre todo en hondo:
     // la normal del trazo crudo cabecea hasta 20° de un nodo a otro, y a 24 mm bajo él el lateral de dos vértices de la

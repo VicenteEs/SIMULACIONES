@@ -79,10 +79,17 @@ dos órdenes salen verdes y quien va a desplegar cree haber comprobado el
 control de acceso sin haber comprobado nada. Las dos variables están explicadas
 en `README.md`.
 
-Las de integración hablan con PostgreSQL, así que hace falta `npm run db:up`. Y
-sobre una base recién creada, además `npm run db:migrate`: las migraciones no se
-aplican solas fuera de producción, y sin ellas el fallo es `relation "segmentos"
-does not exist`, que no menciona ni el esquema ni las migraciones.
+Las de integración hablan con PostgreSQL, así que hace falta `npm run db:up`. Pero
+no con la base del `.env`, que es la de la aplicación: en Windows la de
+desarrollo, en un servidor la de producción. Corren contra una base de pruebas
+marcada como desechable, y se niegan si no la hay (P-018, C2). La crea, la marca
+y le pone las migraciones `npm run db:pruebas`; con una migración nueva se vuelve
+a correr. Sin migraciones el fallo sería `relation "segmentos" does not exist`,
+que no menciona ni el esquema ni las migraciones. Cuál es esa base y por qué
+basta la marca está en `README.md` y en `src/lib/baseDePruebas.ts`.
+
+Lo que sigue sobre `npm run db:migrate` vale para la base de desarrollo, la que
+abre `next dev`.
 
 `npm run db:migrate` solo vale para esa base recién creada, y conviene saber por
 qué antes de escribirlo en ningún guion. En cuanto la base ha arrancado una vez

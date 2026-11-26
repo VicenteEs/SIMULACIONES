@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { escribirGlb, nombreDeNodo, type ObjetoParaGlb } from '@/lib/glb'
+import { piezasDelGlb } from '@/lib/piezasDeUnModelo'
 import {
   agruparParaGlb,
   colorDeGltf,
@@ -64,6 +65,17 @@ describe('agrupar para exportar', () => {
       pieza('c', 'esqueleto', 2),
     ])
     expect(objetos.map((o) => o.nombre).sort()).toEqual(['esqueleto', 'muscular'])
+  })
+
+  it('un modelo exportado se vuelve a abrir en el taller con todas sus piezas (P-018 U5)', () => {
+    // Lo suelto lleva su `atlasId`; lo fundido, la lista de lo que lleva. Antes el taller buscaba `part_id`, que no se
+    // escribe, y el modelo salía como «no se puede abrir».
+    const objetos = agruparParaGlb(
+      [pieza('Right tibia', 'esqueleto'), pieza('otro hueso', 'esqueleto', 2), pieza('m1', 'muscular'), pieza('m2', 'muscular', 2)],
+      { protagonistas: ['Right tibia'] },
+    )
+    expect(objetos.find((o) => o.nombre === 'muscular')?.extras?.piezasDelAtlas).toEqual(['m1', 'm2'])
+    expect(piezasDelGlb(escribirGlb(objetos, 'prueba')).sort()).toEqual(['Right tibia', 'm1', 'm2', 'otro hueso'])
   })
 
   it('un sistema que se queda sin piezas no escribe un objeto vacío', () => {

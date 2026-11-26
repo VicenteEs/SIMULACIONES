@@ -15,7 +15,7 @@ import {
   TOPE_DEL_RECORRIDO,
   type RecorridoDelCaso,
 } from '@/lib/notaDelRecorrido'
-import { evaluarGesto, puntosDelPaso, RESULTADOS, type Gesto, type PasoQuirurgico } from '@/lib/simulador'
+import { esSinGesto, evaluarGesto, puntosDelPaso, RESULTADOS, type Gesto, type PasoQuirurgico } from '@/lib/simulador'
 import { avanceValido, type AvanceDelCaso } from '@/lib/avanceDelCaso'
 
 /**
@@ -50,11 +50,13 @@ const G = {
   bisturi: { instrumento: 'bisturi' },
   pinzaEnElPrimero: { instrumento: 'pinza' },
   sinInstrumento: { instrumento: null },
+  sinTrazo: { instrumento: 'bisturi', trazo: 0 },
   trazoCorto: { instrumento: 'bisturi', trazo: 30 },
   trazoLargo: { instrumento: 'bisturi', trazo: 80 },
   trazoBueno: { instrumento: 'bisturi', trazo: 50 },
   reducido: { instrumento: 'pinza', desplazamiento: 1, diastasis: 0.5, angulacion: 2, lectura: null },
   sinReducir: { instrumento: 'pinza', desplazamiento: 4, diastasis: 0.5, angulacion: 2, lectura: null },
+  sinPlaca: { instrumento: 'tornillo' },
   fijado: { instrumento: 'tornillo', fijacion: { placa: true, tornillos: 2, bicorticales: 2, largos: 0 } },
   faltaUnTornillo: { instrumento: 'tornillo', fijacion: { placa: true, tornillos: 1, bicorticales: 1, largos: 0 } },
   tornilloLargo: { instrumento: 'tornillo', fijacion: { placa: true, tornillos: 2, bicorticales: 2, largos: 1 } },
@@ -81,6 +83,26 @@ describe('la nota del recorrido es la regla de D-059', () => {
     expect(notaDelRecorrido(PASOS, recorrer([[P1, G.pinzaEnElPrimero], [P1, G.bisturi]])).puntaje).toBe(5)
     expect(conIntento(RECORRIDO_VACIO, P1, G.sinInstrumento)).toBe(RECORRIDO_VACIO)
     expect(notaDelRecorrido(PASOS, recorrer([[P1, G.sinInstrumento], [P1, G.bisturi]])).puntaje).toBe(10)
+  })
+
+  it('aplicar el paso antes de hacer su gesto tampoco cuenta; empezarlo y quedarse corto, sí (P-018 U5)', () => {
+    expect(evaluarGesto(P2, G.sinTrazo).resultado).toBe(RESULTADOS.SIN_TRAZO)
+    expect(conIntento(RECORRIDO_VACIO, P2, G.sinTrazo)).toBe(RECORRIDO_VACIO)
+    expect(conIntento(RECORRIDO_VACIO, P4, G.sinPlaca)).toBe(RECORRIDO_VACIO)
+    expect(notaDelRecorrido(PASOS, recorrer([[P2, G.sinTrazo], [P2, G.trazoBueno]])).puntaje).toBe(10)
+    expect(notaDelRecorrido(PASOS, recorrer([[P4, G.sinPlaca], [P4, G.fijado]])).puntaje).toBe(10)
+    // La placa con un tornillo de menos ya es un gesto: se dio por terminado y no lo estaba.
+    expect(notaDelRecorrido(PASOS, recorrer([[P4, G.faltaUnTornillo], [P4, G.fijado]])).puntaje).toBe(5)
+    expect(notaDelRecorrido(PASOS, recorrer([[P2, G.trazoCorto], [P2, G.trazoBueno]])).puntaje).toBe(5)
+  })
+
+  it('los desenlaces sin gesto son los de «todavía no»', () => {
+    for (const r of [RESULTADOS.SIN_INSTRUMENTO, RESULTADOS.SIN_TRAZO, RESULTADOS.SIN_PERFORACION, RESULTADOS.SIN_PLACA, RESULTADOS.SIN_MUSCULO_ELEGIDO, RESULTADOS.PLANO_SIN_HACER]) {
+      expect(esSinGesto(r), r).toBe(true)
+    }
+    for (const r of [RESULTADOS.INSTRUMENTO_INCORRECTO, RESULTADOS.TRAZO_CORTO, RESULTADOS.REDUCCION_INSUFICIENTE, RESULTADOS.TORNILLOS_INSUFICIENTES, RESULTADOS.PERFORACION_CALIBRE, RESULTADOS.CORRECTO]) {
+      expect(esSinGesto(r), r).toBe(false)
+    }
   })
 
   it('de cada paso se guarda el primer gesto de cada clase, y nada más', () => {
@@ -111,16 +133,16 @@ describe('la nota del recorrido es la regla de D-059', () => {
             break
           }
           if (e.complicacion) complicacion = true
-          else if (e.resultado !== RESULTADOS.SIN_INSTRUMENTO) fallo = true
+          else if (!esSinGesto(e.resultado)) fallo = true
         }
       }
       return total
     }
     const POZO: Record<string, Gesto[]> = {
       p1: [G.bisturi, G.pinzaEnElPrimero, G.sinInstrumento],
-      p2: [G.trazoCorto, G.trazoLargo, G.trazoBueno, G.sinInstrumento],
+      p2: [G.trazoCorto, G.trazoLargo, G.trazoBueno, G.sinInstrumento, G.sinTrazo],
       p3: [G.reducido, G.sinReducir, G.sinInstrumento],
-      p4: [G.fijado, G.faltaUnTornillo, G.tornilloLargo, G.sinInstrumento],
+      p4: [G.fijado, G.faltaUnTornillo, G.tornilloLargo, G.sinInstrumento, G.sinPlaca],
     }
     // Un generador con semilla, para que una diferencia se pueda repetir.
     let semilla = 20261105

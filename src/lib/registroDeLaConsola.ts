@@ -13,10 +13,16 @@
  * que está entero.
  */
 
-/** Una línea del registro, con su tono. */
+/**
+ * Una línea del registro, con su tono.
+ *
+ * `neutro` es la que describe sin juzgar (O-095, P-018 U4). En evaluación, el veredicto se da al final y no paso a paso
+ * (D-313), y una línea en verde o en ámbar ya es un veredicto aunque el texto se calle: sin un tono propio, describir
+ * obligaba a elegir entre los dos.
+ */
 export interface Anotacion {
   texto: string
-  clase: 'bien' | 'atencion' | 'grave'
+  clase: 'bien' | 'atencion' | 'grave' | 'neutro'
 }
 
 /**

@@ -9,12 +9,16 @@ import type { RangosDelAjuste } from '@/lib/ejesAnatomicos'
 import type { Huella } from '@/lib/periostio'
 import type { AjustesDeInstrumento } from '@/instrumental/modelo'
 import type { PerforacionDeLaTrayectoria, CompresionTotal } from '@/lib/compresion'
+import type { ExtremoDeLaGuia } from '@/lib/guiaDeBrocaDcp'
+import type { CruceDelDrenaje } from '@/lib/drenaje'
 import { ajustarPlaca, clonarConRecursos, colocarPlaca, crearImplantes } from './implantesEnLaEscena'
 import { cambiarLaGuia, colocarElClavo, colocarElDedo, colocarLaGuia, crearEnclavado, istmoDelHueso, medirElCanal, ponerElCanal, ponerLaEntrada } from './enclavadoEnLaEscena'
 import { colocarInstrumento } from './exposicionEnLaEscena'
 import { abrirElFemur, actualizarLaCefalica, crearLaGuiaCefalica, crearLaHoja, medirLaEntradaEnElFemur } from './caderaEnLaEscena'
 import { colocarBloque, crearInjerto, MAXIMO_DE_TROZOS } from './injertoEnLaEscena'
 import { reponerHuellas, crearPeriostio } from './periostioEnLaEscena'
+import { caminoBajoLaPiel, colocarElDrenaje } from './drenajeEnLaEscena'
+import { moldearLaPlantilla } from './plantillaEnLaEscena'
 import type { Taller } from './LienzoQuirurgico'
 
 /**
@@ -26,6 +30,10 @@ import type { Taller } from './LienzoQuirurgico'
  *
  * Se guardan **transformaciones y medidas, no geometría**: la posición, el giro y la escala de cada pieza colocada, y los números con que se juzgó. Al volver se vuelve a cargar el
  * modelo de cada instrumento por su dirección y se le aplica lo guardado. Es una cuenta por cada cosa, y no una copia de la escena.
+ *
+ * Desde P-018 U6 vuelven también las cuatro cosas de P-017 que se perdían: la guía de broca (la doble de la DCP o la roscada de la LCP) puesta
+ * en un agujero, la camisa puesta en el hueso, el drenaje en la herida y la plantilla de aluminio moldeada. Las cuatro eran «al recargar, hay
+ * que volver a ponerla», y el drenaje no se podía: con la fascia cerrada encima ya no hay lecho donde ponerlo.
  */
 
 type V3 = [number, number, number]
@@ -116,6 +124,33 @@ export interface LoColocadoGuardado {
     trozos: number[]
     bloque?: { centro: V3; eje: V3; largoMm: number }
   }
+  /** La guía puesta en un agujero de la placa (P-017 E6 y E7): sin el modelo, se repone igual y la broca la sigue. */
+  guia?: { indice: number; extremo: ExtremoDeLaGuia | 'roscada'; calibreMm: number | null; url?: string; t?: Transformacion }
+  camisa?: {
+    entrada: V3
+    dirEntra: V3
+    salida: V3
+    anguloConElEje: number
+    agujero?: number
+    orificio?: string
+    tejidoMm: number | null
+    url?: string
+    t?: Transformacion
+  }
+  /** El drenaje (P-017 E16): sus tres puntos, la piel en la salida y lo que se juzgó. El camino entre ellos se rehace igual. */
+  drenaje?: {
+    punta: V3
+    cruce: V3
+    salida: V3
+    normal: V3
+    fuera: V3
+    perforadoDentroMm: number
+    recorteMm: number
+    salidaALaLineaMm: number
+    cruces: CruceDelDrenaje[]
+  }
+  /** La plantilla de aluminio (P-017 E14): dónde se apretó y con qué modelo. Se vuelve a moldear ahí. */
+  plantilla?: { url: string; punto: V3; normal: V3 }
 }
 
 const redondear = (n: number) => Math.round(n * 1e6) / 1e6
@@ -159,7 +194,13 @@ export function serializarLoColocado(t: Taller): string {
     (t.fragmento.position.distanceToSquared(t.origenDelFragmento.posicion) > 1e-12 ||
       Math.abs(t.fragmento.rotation.x - t.origenDelFragmento.rotacion.x) + Math.abs(t.fragmento.rotation.y - t.origenDelFragmento.rotacion.y) + Math.abs(t.fragmento.rotation.z - t.origenDelFragmento.rotacion.z) > 1e-9)
 
-  const hayAlgo = !!placa || tornillos.length > 0 || agujeros.length > 0 || alambres.length > 0 || !!periostio || hayEnclavado || !!inj || !!t.trayectoriaDelTornillo || piezasMovidas.length > 0 || fragmentoMovido || !!t.limitadorNm
+  const guia = t.guiaEnElAgujero
+  const camisa = t.camisaPuesta
+  const drenaje = t.drenaje
+  const plantilla = t.plantilla?.apretada
+  const hayAlgo =
+    !!placa || tornillos.length > 0 || agujeros.length > 0 || alambres.length > 0 || !!periostio || hayEnclavado || !!inj || !!t.trayectoriaDelTornillo ||
+    piezasMovidas.length > 0 || fragmentoMovido || !!t.limitadorNm || !!guia || !!camisa || !!drenaje || !!plantilla
   if (!hayAlgo) return ''
 
   const datos: LoColocadoGuardado = { v: 1 }
@@ -268,6 +309,40 @@ export function serializarLoColocado(t: Taller): string {
       bloque: inj.bloque ? { centro: v3(inj.bloque.malla.position), eje: v3(eje.applyQuaternion(inj.bloque.malla.quaternion)), largoMm: inj.bloque.largoMm } : undefined,
     }
   }
+  if (guia) {
+    datos.guia = {
+      indice: guia.indice,
+      extremo: guia.extremo,
+      calibreMm: guia.calibreMm,
+      ...(guia.url && guia.modelo ? { url: guia.url, t: transformacion(guia.modelo) } : {}),
+    }
+  }
+  if (camisa) {
+    datos.camisa = {
+      entrada: v3(camisa.entrada),
+      dirEntra: v3(camisa.dirEntra),
+      salida: v3(camisa.salida),
+      anguloConElEje: camisa.anguloConElEje,
+      ...(camisa.agujero !== undefined ? { agujero: camisa.agujero } : {}),
+      ...(camisa.orificio ? { orificio: camisa.orificio } : {}),
+      tejidoMm: camisa.tejidoMm,
+      ...(camisa.url && camisa.modelo ? { url: camisa.url, t: transformacion(camisa.modelo) } : {}),
+    }
+  }
+  if (drenaje) {
+    datos.drenaje = {
+      punta: v3(drenaje.punta),
+      cruce: v3(drenaje.cruce),
+      salida: v3(drenaje.salida),
+      normal: v3(drenaje.normal),
+      fuera: v3(drenaje.fuera),
+      perforadoDentroMm: drenaje.perforadoDentroMm,
+      recorteMm: drenaje.recorteMm,
+      salidaALaLineaMm: drenaje.salidaALaLineaMm,
+      cruces: drenaje.cruces.map((c) => ({ ...c })),
+    }
+  }
+  if (plantilla) datos.plantilla = { url: plantilla.url, punto: v3(plantilla.punto), normal: v3(plantilla.normal) }
   return JSON.stringify(datos)
 }
 
@@ -468,8 +543,33 @@ export async function restaurarLoColocado(texto: string, c: ContextoDeLaRestaura
     if (e.clavo) actualizarLaCefalica(escena, e, c.huesos(), c.ejeLargo, mm)
   }
 
-  // --- la placa y los tornillos: esperan a sus modelos ------------------------------------------------------------------
-  const urls = [...new Set([g.placa?.url, ...(g.tornillos ?? []).map((x) => x.url)].filter((x): x is string => !!x))]
+  // --- el drenaje ---------------------------------------------------------------------------------------------------------
+  // Solo con herida: va en su lecho, y sin ella quedaría flotando. La herida volvió antes, con `serializarSesion`.
+  const hayHerida = [...(t.heridas?.values() ?? [])].some((lista) => lista.length > 0)
+  if (g.drenaje && hayHerida && !t.drenaje) {
+    const q = g.drenaje
+    const unidadesPorMm = 1 / mm
+    const normal = vector(q.normal)
+    const camino = caminoBajoLaPiel(vector(q.punta), vector(q.cruce), vector(q.salida), normal, unidadesPorMm)
+    t.drenaje = colocarElDrenaje(
+      escena,
+      camino,
+      { perforadoDentroMm: q.perforadoDentroMm, recorteMm: q.recorteMm, salidaALaLineaMm: q.salidaALaLineaMm, cruces: q.cruces.map((x) => ({ ...x })) },
+      normal,
+      vector(q.fuera),
+      unidadesPorMm,
+    )
+  }
+
+  // --- la placa y los tornillos, la guía, la camisa y la plantilla: esperan a sus modelos ----------------------------------
+  // La guía y la camisa sin modelo guardado vuelven igual, sin dibujo: lo que guía a la broca son sus números, no el modelo.
+  if (g.guia && !g.guia.url) t.guiaEnElAgujero = { indice: g.guia.indice, extremo: g.guia.extremo, calibreMm: g.guia.calibreMm, modelo: null }
+  if (g.camisa && !g.camisa.url) t.camisaPuesta = camisaGuardada(g.camisa, null)
+  const urls = [
+    ...new Set(
+      [g.placa?.url, ...(g.tornillos ?? []).map((x) => x.url), g.guia?.url, g.camisa?.url, g.plantilla?.url].filter((x): x is string => !!x),
+    ),
+  ]
   if (urls.length > 0) {
     const plantillas = new Map<string, HerramientaCargada | null>()
     await Promise.all(
@@ -520,8 +620,70 @@ export async function restaurarLoColocado(texto: string, c: ContextoDeLaRestaura
       grupo.updateMatrixWorld(true)
       imp.tornillos.set(q.id, { grupo, datos: { ...q.datos }, url: q.url })
     }
+    // La guía y la camisa, con su modelo donde quedó y sin que el rayo las toque: el clic que sigue es el de la broca (P-018 U6).
+    const ponerElModelo = (url: string | undefined, transformado: Transformacion | undefined, nombre: string, esconder?: RegExp) => {
+      const plantilla = url ? plantillas.get(url) : null
+      if (!plantilla || !transformado) return null
+      const modelo = clonarConRecursos(plantilla.raiz, true)
+      aplicarTransformacion(modelo, transformado)
+      modelo.traverse((o) => {
+        o.raycast = () => {}
+        if (esconder?.test(o.name)) o.visible = false
+      })
+      modelo.name = nombre
+      escena.add(modelo)
+      modelo.updateMatrixWorld(true)
+      return modelo
+    }
+    if (g.guia?.url) {
+      const nombre = g.guia.extremo === 'roscada' ? 'guia-roscada-puesta' : 'guia-de-broca-puesta'
+      t.guiaEnElAgujero = {
+        indice: g.guia.indice,
+        extremo: g.guia.extremo,
+        calibreMm: g.guia.calibreMm,
+        modelo: ponerElModelo(g.guia.url, g.guia.t, nombre),
+        url: g.guia.url,
+      }
+    }
+    // El trocar ya había salido cuando se guardó: se esconde, como al ponerla.
+    if (g.camisa?.url) t.camisaPuesta = camisaGuardada(g.camisa, ponerElModelo(g.camisa.url, g.camisa.t, 'camisa-puesta', /^trocar|collarin_trocar/))
+    // La plantilla se vuelve a moldear donde se apretó, sobre el hueso ya en su sitio: lo que copia sale del hueso, no se guarda.
+    const deLaPlantilla = g.plantilla ? plantillas.get(g.plantilla.url) : null
+    if (g.plantilla && deLaPlantilla && !t.plantilla) {
+      const eje = c.ejeLargo === 'x' ? new THREE.Vector3(1, 0, 0) : c.ejeLargo === 'z' ? new THREE.Vector3(0, 0, 1) : new THREE.Vector3(0, 1, 0)
+      const punto = vector(g.plantilla.punto)
+      const normal = vector(g.plantilla.normal)
+      const moldeada = moldearLaPlantilla({
+        escena,
+        modelo: deLaPlantilla.raiz,
+        nombre: deLaPlantilla.meta?.nombre ?? 'Plantilla',
+        agujerosMm: deLaPlantilla.meta?.agujeros ?? [],
+        meta: deLaPlantilla.meta,
+        punto,
+        normal,
+        ejeDelHueso: eje,
+        milimetrosPorUnidad: mm,
+        huesos: c.huesos(),
+      })
+      if (moldeada) t.plantilla = { ...moldeada, apretada: { url: g.plantilla.url, punto, normal } }
+    }
   }
   t.pedirDibujo?.()
   return true
+}
+
+/** La camisa como la deja `ponerLaCamisa`, con el modelo que se le pase. */
+function camisaGuardada(q: NonNullable<LoColocadoGuardado['camisa']>, modelo: THREE.Object3D | null): NonNullable<Taller['camisaPuesta']> {
+  return {
+    ...(q.url ? { url: q.url } : {}),
+    entrada: vector(q.entrada),
+    dirEntra: vector(q.dirEntra),
+    salida: vector(q.salida),
+    anguloConElEje: q.anguloConElEje,
+    ...(q.agujero !== undefined ? { agujero: q.agujero } : {}),
+    ...(q.orificio ? { orificio: q.orificio } : {}),
+    tejidoMm: q.tejidoMm,
+    modelo,
+  }
 }
 

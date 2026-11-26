@@ -2,6 +2,7 @@ import { afterAll, describe, expect, it } from 'vitest'
 import { randomBytes } from 'node:crypto'
 import type { Payload } from 'payload'
 import { dondeSeUsanLosModelos, modelosEnUso, reemplazarModelo, usosDelModelo } from '@/lib/usosDeUnModeloServidor'
+import { conElMotivo } from './conElMotivo'
 
 /**
  * Un modelo en uso no se borra, contra una base de verdad (D-372).
@@ -35,7 +36,7 @@ const permisoParaOmitir = process.env.OMITIR_INTEGRACION === '1' && !seExigen
 describe('las pruebas de los modelos en uso no se omiten solas', () => {
   it('la base respondió, o alguien pidió omitirlas por escrito', () => {
     if (intento.fallo === null || permisoParaOmitir) return
-    expect(permisoParaOmitir, `La base no respondió: ${intento.fallo}`).toBe(true)
+    expect(permisoParaOmitir, `La base no respondió: ${conElMotivo(intento.fallo)}`).toBe(true)
   })
 })
 

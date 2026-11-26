@@ -4,10 +4,16 @@ import { open } from 'node:fs/promises'
  * Qué piezas del atlas lleva dentro un modelo `.glb` (D-131).
  *
  * Casi todos los modelos del catálogo salieron del propio atlas: los exporta el
- * taller, y cada malla viaja con `extras.part_id`, el identificador de la pieza
- * de la que salió. Eso es lo que permite abrirlos en el taller sin cargar su
- * geometría: se encienden esas piezas del atlas y quedan al alcance de todas
- * sus herramientas.
+ * taller, y cada malla dice de qué piezas salió. Eso es lo que permite abrirlos
+ * en el taller sin cargar su geometría: se encienden esas piezas del atlas y
+ * quedan al alcance de todas sus herramientas.
+ *
+ * Se leen tres marcas, porque hubo tres (P-018 U5). `part_id` es la de los
+ * modelos de D-131, y era la única que se buscaba, cuando la exportación del
+ * taller (`agruparParaGlb`) escribe `atlasId` en cada pieza suelta: un modelo
+ * exportado desde el taller no volvía a abrirse en él. `piezasDelAtlas` es la
+ * lista de lo fundido en un sistema, que antes no dejaba ningún id; los modelos
+ * exportados antes de ella se abren solo con sus piezas sueltas.
  *
  * Solo se lee la cabecera y el bloque JSON del archivo, nunca la geometría: un
  * `.glb` de tres megabytes tiene un JSON de unos kilobytes al principio, y el
@@ -35,16 +41,22 @@ export function piezasDelGlb(bytes: Uint8Array): string[] {
   const largo = vista.getUint32(12, true)
   if (vista.getUint32(16, true) !== BLOQUE_JSON || 20 + largo > bytes.byteLength) return []
 
-  let documento: { nodes?: { mesh?: number; extras?: { part_id?: unknown } }[] }
+  let documento: { nodes?: { mesh?: number; extras?: { part_id?: unknown; atlasId?: unknown; piezasDelAtlas?: unknown } }[] }
   try {
     documento = JSON.parse(new TextDecoder().decode(bytes.subarray(20, 20 + largo)))
   } catch {
     return []
   }
   const vistas = new Set<string>()
-  for (const nodo of documento.nodes ?? []) {
-    const id = nodo?.extras?.part_id
+  const anotar = (id: unknown) => {
     if (typeof id === 'string' && id) vistas.add(id)
+  }
+  for (const nodo of documento.nodes ?? []) {
+    const extras = nodo?.extras
+    if (!extras) continue
+    anotar(extras.part_id)
+    anotar(extras.atlasId)
+    if (Array.isArray(extras.piezasDelAtlas)) extras.piezasDelAtlas.forEach(anotar)
   }
   return [...vistas]
 }

@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeAll, afterAll } from 'vitest'
 import type { Payload } from 'payload'
+import { conElMotivo } from './conElMotivo'
 
 /**
  * Pruebas de integración: exigen PostgreSQL en marcha.
@@ -99,7 +100,7 @@ describe('las pruebas de control de acceso no se omiten solas', () => {
       // `.env`—, pero por eso mismo el aviso serio es la aserción de abajo y
       // no un mensaje de consola, que fue justo lo que falló antes.
       console.warn(
-        'Se omiten las pruebas de integración por OMITIR_INTEGRACION=1. Causa: ' + intento.fallo,
+        'Se omiten las pruebas de integración por OMITIR_INTEGRACION=1. Causa: ' + conElMotivo(intento.fallo),
       )
       return
     }
@@ -108,8 +109,8 @@ describe('las pruebas de control de acceso no se omiten solas', () => {
       hayPermisoParaOmitir,
       [
         'Las pruebas de control de acceso no llegaron a ejecutarse.',
-        `Causa: ${intento.fallo}`,
-        'Levantar la base con «npm run db:up» y revisar DATABASE_URI y PAYLOAD_SECRET en .env.',
+        `Causa: ${conElMotivo(intento.fallo)}`,
+        'Levantar la base con «npm run db:up», crear la de pruebas con «npm run db:pruebas» y revisar PAYLOAD_SECRET en .env.',
         seExigenLasPruebas
           ? 'Aquí no se pueden omitir: CI o EXIGIR_INTEGRACION=1 las declara obligatorias.'
           : 'Para omitirlas a sabiendas: OMITIR_INTEGRACION=1 npx vitest run.',

@@ -15,6 +15,7 @@ import {
 } from '@/components/simulador/enclavadoEnLaEscena'
 import { colocarBloque, crearInjerto, depositarPunado } from '@/components/simulador/injertoEnLaEscena'
 import { crearPeriostio, sembrarHuella } from '@/components/simulador/periostioEnLaEscena'
+import { caminoBajoLaPiel, colocarElDrenaje } from '@/components/simulador/drenajeEnLaEscena'
 import type { Taller } from '@/components/simulador/LienzoQuirurgico'
 
 /**
@@ -263,6 +264,86 @@ describe('restaurar lo colocado en una escena nueva', () => {
     await restaurarLoColocado(JSON.stringify(viejo), contexto(c))
     expect(c.enclavado?.dedoPuesto).toBe(true)
     expect(c.enclavado?.dedo ?? null).toBeNull()
+  })
+
+  // P-018 U6: la guía, la camisa, el drenaje y la plantilla se perdían al recargar (D-442, D-443, D-444, D-450, D-452).
+  describe('lo que P-017 dejó sin guardar', () => {
+    /** Un drenaje de 40 mm por el lecho, cruzando el labio de la incisión 0 y saliendo a 2 cm. */
+    const ponerUnDrenaje = (t: Taller) => {
+      const mm = 1 / MM
+      const normal = new THREE.Vector3(0, 0, 1)
+      const camino = caminoBajoLaPiel(new THREE.Vector3(0, 0, 0), new THREE.Vector3(0.01, 0.02, -0.005), new THREE.Vector3(0.03, 0.02, 0), normal, mm)
+      t.drenaje = colocarElDrenaje(
+        t.escena!,
+        camino,
+        { perforadoDentroMm: 30, recorteMm: 10, salidaALaLineaMm: 22, cruces: [{ plano: 'piel', incision: 0, t: 0.4, lado: 1, largoMm: 80 }] },
+        normal,
+        new THREE.Vector3(1, 0, 0),
+        mm,
+      )
+      return t.drenaje
+    }
+    const conHerida = (t: Taller) => {
+      t.heridas = new Map([['piel', [{ incision: 0 }]]]) as unknown as Taller['heridas']
+      return t
+    }
+
+    it('el drenaje vuelve por el mismo camino, con lo que se juzgó y dónde cruza el labio', async () => {
+      const a = conHerida(escenaConHuesoPartido())
+      const puesto = ponerUnDrenaje(a)
+      const texto = serializarLoColocado(a)
+      expect(texto).not.toBe('')
+
+      const b = conHerida(escenaConHuesoPartido())
+      expect(await restaurarLoColocado(texto, contexto(b))).toBe(true)
+      const d = b.drenaje!
+      expect(d.grupo.parent).toBe(b.escena)
+      expect(d.punta.distanceTo(puesto.punta)).toBeLessThan(1e-9)
+      expect(d.cruce.distanceTo(puesto.cruce)).toBeLessThan(1e-9)
+      expect(d.salida.distanceTo(puesto.salida)).toBeLessThan(1e-9)
+      expect(d.dentroMm).toBeCloseTo(puesto.dentroMm, 6)
+      expect(d).toMatchObject({ perforadoDentroMm: 30, recorteMm: 10, salidaALaLineaMm: 22, cruces: puesto.cruces })
+    })
+
+    it('sin herida, el drenaje no vuelve: quedaría flotando', async () => {
+      const a = conHerida(escenaConHuesoPartido())
+      ponerUnDrenaje(a)
+      const texto = serializarLoColocado(a)
+      const b = escenaConHuesoPartido()
+      await restaurarLoColocado(texto, contexto(b))
+      expect(b.drenaje).toBeUndefined()
+    })
+
+    it('la guía y la camisa vuelven con sus números aunque no haya modelo que abrir', async () => {
+      const a = escenaConHuesoPartido()
+      a.guiaEnElAgujero = { indice: 2, extremo: 'carga', calibreMm: 3.2, modelo: null }
+      a.camisaPuesta = {
+        entrada: new THREE.Vector3(0.01, 0, 0.015),
+        dirEntra: new THREE.Vector3(0, 0, -1),
+        salida: new THREE.Vector3(0, 0, 1),
+        anguloConElEje: 88,
+        agujero: 2,
+        tejidoMm: 14.5,
+        modelo: null,
+      }
+      const texto = serializarLoColocado(a)
+
+      const b = escenaConHuesoPartido()
+      expect(await restaurarLoColocado(texto, contexto(b))).toBe(true)
+      expect(b.guiaEnElAgujero).toEqual({ indice: 2, extremo: 'carga', calibreMm: 3.2, modelo: null })
+      const c = b.camisaPuesta!
+      expect(c).toMatchObject({ anguloConElEje: 88, agujero: 2, tejidoMm: 14.5, modelo: null })
+      expect(c.entrada.distanceTo(a.camisaPuesta.entrada)).toBeLessThan(1e-9)
+      expect(c.dirEntra.distanceTo(a.camisaPuesta.dirEntra)).toBeLessThan(1e-9)
+    })
+
+    it('la guía roscada también, con su extremo', async () => {
+      const a = escenaConHuesoPartido()
+      a.guiaEnElAgujero = { indice: 0, extremo: 'roscada', calibreMm: 2.8, modelo: null }
+      const b = escenaConHuesoPartido()
+      await restaurarLoColocado(serializarLoColocado(a), contexto(b))
+      expect(b.guiaEnElAgujero?.extremo).toBe('roscada')
+    })
   })
 
   it('un texto roto o de otra versión no rompe nada', async () => {

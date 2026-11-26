@@ -3,6 +3,7 @@ import { randomBytes } from 'node:crypto'
 import type { Payload, PayloadRequest } from 'payload'
 import { initTransaction, killTransaction } from 'payload'
 import type { CatalogoDelAtlas, PiezaDelAtlas } from '@/atlas/formato'
+import { conElMotivo } from './conElMotivo'
 
 /**
  * El listado global de estructuras contra una base de verdad (D-179, P-003 E8).
@@ -43,7 +44,7 @@ const permisoParaOmitir = process.env.OMITIR_INTEGRACION === '1' && !seExigen
 describe('las pruebas de las estructuras no se omiten solas', () => {
   it('la base respondió, o alguien pidió omitirlas por escrito', () => {
     if (intento.fallo === null || permisoParaOmitir) return
-    expect(permisoParaOmitir, `La base no respondió: ${intento.fallo}`).toBe(true)
+    expect(permisoParaOmitir, `La base no respondió: ${conElMotivo(intento.fallo)}`).toBe(true)
   })
 })
 
@@ -172,7 +173,11 @@ describe.skipIf(intento.payload === null)('la planilla de estructuras, contra Po
     paquetes: [],
   } as unknown as CatalogoDelAtlas
 
-  const editor = { id: 1, rol: 'editor', activo: true, nombre: `Editor ${marca}`, email: `editor-${marca}@prueba.invalid` }
+  // La cuenta del editor la crea la prueba. Antes suponía la 1, que en una base
+  // recién creada no existe: la línea del registro fallaba por su clave ajena y,
+  // hasta O-092, arrastraba la subida entera (P-018, C2 y C3). El `id` se llena
+  // en el `beforeAll`; el objeto es el mismo que ven todas las pruebas.
+  const editor = { id: 0, rol: 'editor', activo: true, nombre: `Editor ${marca}`, email: `editor-${marca}@prueba.invalid` }
   const archivo = `prueba-${marca}.xlsx`
 
   /** Una planilla con las filas dadas: id, original y textos. */
@@ -225,12 +230,25 @@ describe.skipIf(intento.payload === null)('la planilla de estructuras, contra Po
     return { vista, resultado }
   }
 
+  beforeAll(async () => {
+    const drizzle = (payload.db as unknown as { drizzle: { execute: (c: unknown) => Promise<{ rows: { id: number }[] }> } })
+      .drizzle
+    // Por SQL y no con `payload.create`: una cuenta de Payload pide contraseña y
+    // dispara sus ganchos (la invitación, el registro), y aquí solo hace falta
+    // la fila a la que apuntan las líneas del registro.
+    const { rows } = await drizzle.execute(
+      sql`INSERT INTO "usuarios" ("nombre", "rol", "email") VALUES (${editor.nombre}, 'editor', ${editor.email}) RETURNING "id"`,
+    )
+    editor.id = Number(rows[0].id)
+  })
+
   afterAll(async () => {
     // Las fichas de prueba y sus versiones: `parent_id` se queda a nulo al borrar la ficha, así que se borran por el id del atlas.
     const drizzle = (payload.db as unknown as { drizzle: { execute: (c: unknown) => Promise<unknown> } }).drizzle
     await drizzle.execute(sql`DELETE FROM "_estructuras_anatomicas_v" WHERE "version_atlas_id" LIKE ${`FJ-T${marca}-%`}`)
     await drizzle.execute(sql`DELETE FROM "estructuras_anatomicas" WHERE "atlas_id" LIKE ${`FJ-T${marca}-%`}`)
     await drizzle.execute(sql`DELETE FROM "registro_de_acciones" WHERE "titulo" = ${`Planilla «${archivo}»`}`)
+    if (editor.id) await drizzle.execute(sql`DELETE FROM "usuarios" WHERE "id" = ${editor.id}`)
   }, 120_000)
 
   it('subir la planilla dos veces no duplica ni cambia nada: la segunda no escribe una fila ni una versión', async () => {
