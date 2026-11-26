@@ -15585,6 +15585,8 @@ Una sesión de antes que tenga la vieja puesta no se juzga, porque su modelo no 
 - (−) Con el gancho en línea, la placa que mejor juzga el gancho no es la que mejor asienta en la clavícula.
 - (−) El pinzamiento y la erosión no se juzgan: solo los nombra la cabecera de la regla.
 
+Desplegado el 2026-11-26 en `2b36105`, en ved y en Contabo: la de 15 renombrada y con su modelo nuevo, y la de 12 y la de 18 cargadas con los suyos. El detalle, en P-017, «Desplegado (2026-11-26)».
+
 ### O-014 · 2026-09-06 · alta · resuelta
 **Anotar el último acceso dejaba el inicio de sesión colgado varios minutos.**
 El gancho `afterLogin` escribía la fecha con `payload.update` sin pasarle el
@@ -21856,7 +21858,7 @@ E2 va después de E1, para copiar una base ya limpia. E5 necesita el comodín de
 - Un contenedor propio para la institución que lo exija por contrato (D-371).
 - Las medidas descartadas por ahora contra las cuentas compartidas: equipos registrados y marca de agua (D-374).
 
-### P-017 · 2026-11-25 · hecho el 2026-11-26: E1 a E18 (D-435 a D-454; la sangre de E15, apagada en D-453), sin commit hasta el OK del dueño
+### P-017 · 2026-11-25 · hecho el 2026-11-26: E1 a E18 (D-435 a D-454; la sangre de E15, apagada en D-453), en `2b36105` y desplegado en ved y Contabo el mismo día
 **Cada instrumento que hoy no cumple su función real, uno por uno: cómo se usa de verdad, su modelo en Blender, su regla, sus pruebas y su recorrido en el navegador, con capturas para el dueño.**
 
 #### De dónde sale
@@ -21954,11 +21956,37 @@ Lo que cada decisión dejó dicho y conviene tener a la vista junto. El detalle,
   - el cuarto de avance de la broca a mano;
   - los 20 mm mínimos de tramo perforado del drenaje;
   - los ±2 mm del gancho.
-- **Producción no tiene nada de esto.**
+- **Producción no tiene nada de esto.** *(Cargado el 2026-11-26 en los dos servidores, salvo la fusión de D-428: ver «Desplegado (2026-11-26)», abajo.)*
   - Lo nuevo del catálogo y sus modelos se cargaron solo en la base desechable.
   - Varios modelos de `medios/modelos/` se rehicieron con su mismo nombre: el avellanador y el machuelo (E1), la guía doble (E6), la guía roscada de 2,8 (E7), la camisa y el motor (E8), los clavos y el brazo del PFNA (E12), la Weber y la Verbrugge (E13), la plantilla (E14) y la placa en gancho de 15 (E17).
   - La placa en gancho de 15 de producción, además, se renombra (D-454).
   - Fusionar las trece filas antiguas de D-428 sigue fuera, como se dijo.
+
+#### Desplegado (2026-11-26)
+
+En `2b36105`, a pedido del dueño («realiza el comint y despliega en ved y contabo»). El commit lleva también D-428 a D-434, de la misma sesión y de antes de P-017. Las puertas corrieron en esta máquina después del último cambio de código:
+- `typecheck` y `lint` sin errores;
+- `test:coverage` con la integración: 8171 pasan, y fallan solo las tres de siempre por el entorno (las dos de `directorioDeRespaldos` y la de `respaldoEnWindows`, por la zona horaria);
+- el `build`.
+
+Los despliegues:
+- ved terminó a las 09:40 (Chile), en 2 min, con respaldo `base-20261126-093833`, en claro como manda D-384. El ensayo dio 2 casos, 0 errores y los 2 avisos de siempre. Corren 4 procesos, la salud da 200 por fuera y `sala.glb` sin cookie sigue en 403 con `no-store`.
+- Contabo terminó a las 10:31 (Chile), en 22 min, con su propio respaldo `base-20261126-100901`, cifrado. Antes se hizo un respaldo verificado y cifrado, `base-`/`medios-20261126-095023`. El override era igual a la plantilla. El ensayo dio 2 casos, 0 errores y los mismos 2 avisos. Corren 4 procesos, la salud da 200 por fuera y `sala.glb` sin cookie sigue en 403 con `no-store`.
+- En los dos, el código servido trae la propiedad `grosorDelAcromionMm`, de D-454.
+
+*El catálogo y los modelos* se cargaron en los dos servidores, después de desplegar. Primero se miró, sin tocar nada, lo que tenía cada uno: los dos estaban igual, con 84 fichas (11 sin modelo) y los mismos modelos de instrumental.
+- **28 fichas nuevas**, cada una con su modelo: las de E2, E3, E6, E7, E9, E11, E15, E16 y E17 (de la pinza mosquito a las placas en gancho de 12 y de 18). La broca de 2,8 sigue fuera a propósito, como desde D-425: el SQL aborta si aparece.
+- **13 modelos rehechos** se reemplazaron con su mismo nombre de archivo: avellanador, machuelo, guía doble, guía roscada, camisa, motor, los tres clavos, la Weber, la Verbrugge, la plantilla y la placa en gancho de 15. Antes se comprobó por su huella que el de cada servidor era uno de antes. Se escribieron al lado y se cambiaron de nombre de una vez, como en D-427. Ninguno tenía retoques guardados, así que no quedó ningún ajuste apuntando a nodos que ya no están.
+  - El respaldo local de la placa en gancho no era el del servidor: aquí había quedado una anterior a D-427, y los servidores tenían la de D-427. Por eso la comparación se hizo contra la huella de cada servidor y contra lo que dejó D-427, no solo contra los respaldos de esta máquina.
+  - Los demás modelos de esta máquina que no tocó P-017 no se subieron, aunque tres difieran del servidor (la T, la L y la anatómica de tibia): aquí están viejos.
+- **25 textos** se pusieron como en el código de ahora, cada uno solo si el servidor tenía todavía el valor que se miró:
+  - 21 cambiaron en P-017, entre ellos el nombre de la placa en gancho de 15 (D-454);
+  - 4 eran de un código anterior a `e03f345` (D-300) que nunca llegó a los servidores: la descripción de la broca de 2,5 y la de 2,0, y el nombre y las especificaciones de la guía roscada, que se seguía llamando «LCP 2,5» (lo anotó D-443). Se buscaron en la historia de `src/lib/instrumental.ts` antes de tocarlos: eran del código, no ediciones del equipo.
+  - No se tocaron la «Fresa flexible», que es una fila del caso de prueba viejo (D-428), ni las categorías, que se leen al vuelo (D-270).
+- El SQL salió de `scripts/instrumental-a-sql.ts` sobre los 41 modelos, filtrado a las 28 fichas nuevas. Termina en un bloque que aborta la transacción si un texto no quedó como el código o una ficha no quedó con su modelo y su tamaño. Se ensayó en la base desechable, con los 28 apartados y los textos como en los servidores, dos veces seguidas: la segunda pasada no cambia nada. Luego se deshizo con `ROLLBACK`.
+- Quedan 112 fichas en cada uno, 11 sin modelo (las viejas de D-428), y los 41 modelos con su huella y del usuario de la aplicación (1001:1000 en ved, 1001:1001 en Contabo). Sin sesión, los modelos nuevos dan 403, igual que los de antes.
+- Quien tenía el simulador abierto puede seguir hasta una hora con el modelo de antes, por la caché de `private, max-age=3600`.
+- No se probó en la pantalla de los servidores: el navegador de esta máquina no tiene sesión en ellos. El recorrido de cada instrumento se hizo en la vista previa, sobre la base desechable.
 
 #### El ciclo de cada instrumento
 
