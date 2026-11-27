@@ -15902,6 +15902,13 @@ Un modelo en uso no se puede borrar solo, así que se le preguntó qué borrar y
 - (−) Mientras se prepara, cada PDF ocupa unos 3 MB más de memoria, 6 MB con los dos que se dejan a la vez.
 - (−) Si un proceso de la aplicación muere a media impresión, el perfil se queda en `/dev/shm` hasta que se reinicie el contenedor. El `finally` lo borra en todos los demás casos.
 
+*Desplegado el 2026-11-27 (`8fad3dd`).*
+- En ved terminó a las 07:28, con su respaldo `base-20261127-072642.sql.gz`, sin cifrar como siempre allí.
+- En Contabo, de las 07:31 a las 07:59, con su respaldo cifrado `base-20261127-073257.sql.gz.age`.
+- En los dos quedaron 4 procesos y la salud contesta 200 por fuera.
+- *El PDF en producción, con la sesión del dueño:* dos seguidos de la misma ficha salieron en 6,0 y 4,0 s, de 447 KB cada uno, con `/dev/shm` vacío al terminar.
+- *Lo que no arregla:* el primero, pedido medio minuto después de levantar el contenedor, falló de otra forma. Chromium arrancó, pero la página de la ficha tardó más de 30 s en cargar (`Navigation timeout`): fue la primera vez que el servidor la armaba, y la armaba leyendo del disco lento. Contestó el 500 de siempre. Queda en O-105.
+
 ### O-014 · 2026-09-06 · alta · resuelta
 **Anotar el último acceso dejaba el inicio de sesión colgado varios minutos.**
 El gancho `afterLogin` escribía la fecha con `payload.update` sin pasarle el
@@ -17435,6 +17442,8 @@ Lo que toca el servidor va paso a paso, con el OK del dueño.
 
 *El PDF, resuelto el 2026-11-27 en D-465:* el perfil de Chromium va a memoria, tiene 60 s para arrancar, y si no arranca la ruta contesta 503 con «vuelve a intentarlo en un minuto». Siguen abiertos el disco (punto 1) y los zombis (punto 3).
 
+*Lo que el arreglo no cubre, visto al desplegarlo:* el primer PDF después de levantar el contenedor puede fallar con `Navigation timeout`. Ahí no es el navegador: la página de la ficha tarda más de 30 s en armarse la primera vez, leyendo del disco lento, y la ruta contesta el 500 genérico. El segundo ya sale en unos segundos. Si se repite fuera de un despliegue, el siguiente paso es contestar también ahí el 503 de D-465.
+
 ### O-106 · 2026-11-27 · media · abierta
 **La lista de seguridad que trajo el dueño, revisada en Contabo y en Cloudflare: la red y el SSH están bien; `fail2ban` está encendido pero no ve los intentos; en Cloudflare faltan las reglas, y hay un reinicio pendiente.**
 *De dónde sale.* El dueño trajo una lista de once puntos para el perímetro, la red y el servidor, y pidió saber qué tiene, qué no, y el paso a paso de lo que falta. Se miró el 2026-11-27, solo leyendo: en Contabo por SSH, y desde fuera contra `traumahub.cl` y la IP. El panel de Cloudflare no se pudo mirar: el token del servidor es solo «Analytics: Read» (D-409).
@@ -17463,6 +17472,11 @@ Lo que toca el servidor va paso a paso, con el OK del dueño.
   - **Bot Fight Mode y el límite de tasa**, sin saber si están: se miran en el panel. En el plan gratuito, Bot Fight Mode no admite excepciones, y el límite de tasa es una regla de ventana de 10 s, por IP. El monitoreo (`estado-del-servidor.sh`) no pasa por Cloudflare, y el PDF y la prueba de carga tampoco: Bot Fight Mode no los toca;
   - **el modo SSL/TLS.** Con el túnel no decide nada para la plataforma, porque el tramo de Cloudflare al servidor va por el túnel. Full (strict) protege los registros que pasen por Cloudflare sin túnel. Antes de ponerlo, mirar que ningún registro con la nube naranja apunte a otro servidor, como el correo de Freehost.
 - ved no se revisó: no está detrás de Cloudflare, y sus otros proyectos tienen su propia puerta.
+*Comprobado después en la documentación de Cloudflare, el mismo día,* antes de dar el paso a paso:
+- En el plan gratuito, la regla de límite de tasa solo puede mirar la ruta: ni el método ni el anfitrión. Cuenta también las visitas a `/entrar`, y no solo los envíos, y vale igual en los subdominios de las instituciones. Por eso el umbral que se le dio al dueño es holgado, 30 cada 10 s, pensando en un hospital entero detrás de una sola IP. El freno fino sigue siendo el de la aplicación.
+- Las reglas propias son 5 y no admiten expresiones regulares (`matches` es del plan Business), pero sí `starts_with`, `ends_with` y `lower`.
+- Bot Fight Mode mete un script servido desde `/cdn-cgi/challenge-platform/`. La CSP de las páginas no tiene `script-src` (`next.config.mjs`), así que no lo frena.
+- `/api/` no lleva límite en Cloudflare: una sola ficha pide decenas de imágenes y modelos por `/api/medios/file/…`, y con la ventana de 10 s por IP se cortaría a un curso entero. La única regla del plan gratuito va a entrar, pedir cuenta y pedir clave.
 *Qué hacer.* El paso a paso se le dio al dueño en la conversación del 2026-11-27. Lo del servidor va de uno en uno con su OK; lo del panel de Cloudflare lo hace él, y después se comprueba desde fuera que la plataforma sigue entera.
 
 ---
