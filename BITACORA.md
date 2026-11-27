@@ -11795,7 +11795,7 @@ La pidió D-376 antes del primer piloto. El dueño eligió hacerla en el momento
   2. **la caché del contenido publicado**, el paso 3 de D-376, que baja lo que cuesta cada página;
   3. **ETag y Cloudflare para lo estático**, los pasos 4 y 5. Los estáticos ya salen baratos, así que van al final;
   4. **más conexiones a la base, solo si hace falta.** Hay que hacerlo si, con varios procesos, la base pasa a ser el cuello. Cada proceso trae su propio pool de 10, y PostgreSQL acepta 100 por omisión;
-  5. **repetir la prueba**, con fichas publicadas y con el PDF.
+  5. **repetir la prueba**, con fichas publicadas y con el PDF. *(Repetida el 2026-11-27 con los cuatro procesos: D-464.)*
 
   *Cambiado el 2026-11-16 en D-395:* la caché pasa detrás de la prueba repetida, que es la que decide si hace falta.
 - **Los guiones** quedan en Contabo, en `~/carga`, junto al informe (`informe.json`, `salida.txt`) y a las muestras de CPU y memoria cada 5 s (`muestras.txt`):
@@ -11873,6 +11873,8 @@ D-392 ponía la caché justo después de los varios procesos. Se cambia el orden
 - **No se sabe todavía qué parte de esos 240 ms es consulta y qué parte es pintar.** Si es pintar, una caché de las consultas no ganaría casi nada.
 
 Qué la decide: la prueba repetida, con fichas publicadas y con el PDF. Si con 300 personas el p95 del caso o de la ficha sigue por encima de unos pocos segundos, o la CPU de los cuatro procesos llega al techo, la caché va, empezando por medir dónde se van esos 240 ms.
+
+*Decidido el 2026-11-27 en D-464:* pasaron las dos cosas, así que la caché va. El p95 con 300 personas fue de 7,9 s en el caso y de 7,3 s en la ficha, y los cuatro procesos estuvieron a un núcleo cada uno.
 
 *Consecuencias.*
 - (+) No se escribe una caché con riesgo de servir contenido viejo antes de saber si hace falta.
@@ -15807,6 +15809,61 @@ Un modelo en uso no se puede borrar solo, así que se le preguntó qué borrar y
 - (−) `scripts/pierna-derecha-en-el-caso.ts` toma por omisión el caso de `caso-de-prueba.ts`, también con `--nuevo`, que lo copia. En los servidores ya no está, así que hay que nombrar otro con `--caso`, por ejemplo el 11. Si no, el guion no encuentra el caso y lista los que hay: es un fallo que se ve.
 - (−) Quien vuelva a correr `caso-de-prueba.ts` en un servidor resiembra el caso, porque el guion no sabe que se borró a propósito.
 
+### D-464 · 2026-11-27 · vigente · pedido del dueño · P-018 U8, repite D-392 con los cuatro procesos de D-393 · cumple la condición de D-395
+**La prueba de carga, repetida con cuatro procesos: atiende el doble que en noviembre, sin un solo error ni con 300 personas, y con 150 el p95 baja de 8,5 s a 0,9 s. El techo sigue en la CPU, ahora la de los cuatro procesos. El PDF de la ficha no salió: contestó 500 las dos veces (O-105).**
+
+*Qué se hizo.* El dueño creó una cuenta lector de prueba, aceptó el aviso y la guardó en Contabo. La prueba corrió con los mismos guiones y las mismas etapas que D-392, el 2026-11-27 de 06:35 a 06:43 en Chile, con nadie más en la plataforma.
+- **La cuenta llegó con el correo y la clave pegados.**
+  - El guion de PowerShell que la guarda le pasaba a ssh un `printf "%s\n%s\n"`. PowerShell 5.1 quita las comillas dobles, y el shell dejó cada `\n` en una `n`: todo quedó en una línea, sin saltos.
+  - Se separó en el servidor sin mostrarlo. El corte bueno era el único cuyo correo existía en la base.
+  - El guion arreglado, sin comillas dobles, pasa al repositorio (`scripts/carga/guardar-cuenta.ps1`). Se probó con PowerShell 5.1 y una clave de juguete con un espacio y un asterisco, y el de antes, con las mismas comillas, dejó 0 líneas.
+- **La sesión tardó 8 minutos en abrirse, y el primer intento se cortó.** `abrir-sesion.sh` cortaba a los 5 minutos, y con el disco de Contabo tan lento (O-105) `tsx` no alcanzó a cargar la configuración de Payload. En noviembre fue cosa de segundos. El corte pasa a 15 minutos.
+- **Se sumó una muestra por proceso**, `scripts/carga/procesos.sh`: la CPU y la memoria de cada uno de los cuatro, y cuánto tarda el disco. `muestras.sh` solo da la suma del contenedor.
+- Las dos muestras esperan ahora hasta un minuto a que aparezca el generador. Antes miraban a los 3 s y, si no estaba, terminaban sin anotar nada.
+- Los resultados del 16 de noviembre quedaron en `~/carga/2026-11-16/`, y los de hoy en `~/carga`. La cuenta y la sesión se borraron con `shred` al terminar.
+- **Lo medido**, al lado de D-392:
+
+  | Personas | Peticiones por segundo | Mediana | p95 | Errores |
+  |---|---|---|---|---|
+  | 50 | 16,7 → 18,7 | 0,25 → 0,08 s | 1,7 → 0,36 s | 0 de 2001 → 0 de 2235 |
+  | 150 | 27,1 → 53,7 | 2,4 → 0,16 s | 8,5 → 0,88 s | 0 de 3253 → 0 de 6454 |
+  | 300 | 29,4 → 62,4 | 5,7 → 1,9 s | 27,6 → 5,8 s | 56 de 5495 → 0 de 11395 |
+
+  - Por página, con 300 personas:
+    - el caso del simulador, 4,2 s de mediana y 7,9 s de p95. Eran 27,9 y 30 s, y de ahí venían los 56 cortes;
+    - la ficha, 3,5 y 7,3 s;
+    - la portada, 1,9 s de mediana;
+    - un archivo estático, 0,4 s.
+  - La salud contestó las 85 veces que se le preguntó. La más lenta tardó 0,84 s; eran 2,8.
+- **Lo que dice:**
+  - **El trabajo se reparte parejo, y el techo sigue en la CPU.**
+    - Con 300 personas, cada uno de los cuatro procesos estuvo entre 93 y 94 % de media: un núcleo cada uno. La aplicación, entre 350 y 494 % en total.
+    - La carga del servidor llegó a 10 con 6 núcleos.
+    - De 150 a 300 personas, las peticiones atendidas pasaron de 54 a 62 por segundo. Otra vez, lo que sube es la espera.
+  - **La base trabaja más, pero no es el cuello.** Estuvo entre 46 y 92 % de CPU, con 41 conexiones: las 10 de cada proceso y la de la medición. Más conexiones, el paso 4 de D-392, siguen sin hacer falta.
+  - **El generador no fue el límite.** Llegó al 75 % del núcleo que tiene.
+  - **No hay fuga de memoria.** Cada proceso subió de unos 200 MB a entre 650 y 940, 2,8 GB entre los cuatro. A los siete minutos de terminar estaban otra vez entre 205 y 220 MB.
+- **Qué significa en personas de verdad**, con la cuenta de D-392: una página cada 30 s por persona, sin contar los estáticos.
+  - La etapa de 150, con el p95 bajo 1 s, sirvió unas 42 páginas por segundo: unas 1250 personas estudiando a la vez. Eran 375.
+  - El techo, unas 48 páginas por segundo, equivale a unas 1450 personas. Eran 650.
+  - Una clase de 50 que abre el mismo caso a la vez: cada caso ocupa unos 0,2 s de uno de cuatro hilos (su mediana con 50 personas), así que los últimos esperan del orden de 2,5 s. Eran 10.
+- **En qué no es igual a noviembre.**
+  - Hoy hay fichas: 2 publicadas, que se pidieron 3554 veces y están entre lo más caro. En noviembre no había ninguna.
+  - De casos hay 1, el 11. En noviembre había 2.
+  - En los últimos 40 s empezó la actualización automática del sistema (`unattended-upgrades`, a las 06:42), que también usa el disco.
+- **Por la regla de D-395, la caché va.**
+  - D-395 la pedía si con 300 personas el p95 del caso o de la ficha seguía por encima de unos pocos segundos, o si los cuatro procesos llegaban al techo. Pasaron las dos cosas.
+  - Lo primero, como dice D-395, es medir dónde se van los 0,2 s de un caso en reposo.
+  - No es urgente: con 150 personas, más de mil de verdad, el p95 más alto fue el de un modelo 3D, 1,6 s, y el del caso, 1,2 s.
+- **El PDF no salió.** En reposo y con 300 personas contestó 500, a los 71 y a los 30 s. El Chromium que lo imprime no alcanzó a arrancar en los 30 s que le da puppeteer, y el culpable es el disco: O-105.
+- Los guiones arreglados llegan a los servidores con el próximo despliegue: el clon de Contabo sigue en `0ac2c23`.
+
+*Consecuencias.*
+- (+) Los cuatro procesos de D-393 hicieron lo que se esperaba: el doble de peticiones, y ningún corte ni con 300 personas.
+- (+) La prueba es más fácil de repetir. La cuenta se guarda bien desde Windows, la sesión espera lo que haga falta, y hay muestras por proceso y del disco.
+- (−) La caché, la pieza difícil de D-395, entra en la cola.
+- (−) El PDF falla en producción, y esta prueba no pudo medirlo.
+
 ### O-014 · 2026-09-06 · alta · resuelta
 **Anotar el último acceso dejaba el inicio de sesión colgado varios minutos.**
 El gancho `afterLogin` escribía la fecha con `payload.update` sin pasarle el
@@ -17314,6 +17371,29 @@ La plataforma no lo nota: manda por `mail.chesscore.cl` (`SMTP_HOST`).
 *Qué se ve.* En las dos pasadas de `test:coverage` de P-018, «a los doce meses avisa una vez…» sale con la lista de avisadas vacía: `expected [] to include 'Hospital vieja …'`. Sola pasa, con las otras 24 de `npm run test:integration` pasa, y junto a `privacidad.test.ts` pasa tres veces de tres.
 *Lo que se sabe.* El commit de P-018 no tocó ni la prueba ni `bloqueoDeInstitucionesServidor.ts` ni `conservacionServidor.ts`, y la actualización del aviso va con `SIN_REGISTRO`, así que el registro de acciones de D-456 no está en medio. La pasada no avisa a una institución por dos motivos: que ya tenga el aviso puesto o que no tenga cuentas. `privacidad.test.ts` corre la conservación entera, que aplica el bloqueo a todas las instituciones de la base. Si en la suite entera cae entre el `beforeAll` de esta prueba y su llamada, la «vieja» ya sale avisada. Es la sospecha, sin comprobar: la prueba borra lo suyo al terminar y no deja rastro que mirar.
 *Qué hacer, sin aplicar.* Anotar en el registro de la prueba cuándo y por qué se salta la «vieja». Si se confirma, que la conservación de `privacidad` mire un `ahora` en el que las instituciones de las otras pruebas no hayan vencido, o que las pruebas que tocan instituciones no corran en paralelo.
+
+### O-105 · 2026-11-27 · media · abierta
+**En Contabo, «Guardar PDF» contesta 500: el Chromium que lo imprime no arranca en 30 s, porque el disco tarda cientos de milisegundos en cada lectura.**
+*Qué se ve.* En la prueba de carga de D-464, el PDF de la ficha 1764 contestó 500 las dos veces, y una fue en reposo. El registro dice `TimeoutError: Timed out after 30000 ms while waiting for the WS endpoint URL to appear in stdout!`. Es puppeteer esperando a que arranque Chromium: `pdfServidor.ts` llama a `puppeteer.launch` con sus 30 s por omisión.
+*Lo que se sabe.*
+- Es el disco. Antes de empezar la prueba, `/proc/diskstats` daba de 140 a 420 ms por lectura y de 300 a 1800 ms por escritura. El disco estaba ocupado entre el 50 y el 90 % del tiempo con unas 20 operaciones por segundo, y la presión de E/S del núcleo (`/proc/pressure/io`) estaba entre 60 y 70 %. Un SSD sano tarda menos de un milisegundo.
+- Un Chromium lanzado a mano en el contenedor, con `--dump-dom about:blank`, seguía arrancando a los dos minutos y medio, esperando al disco (estado `D`). Terminó solo.
+- Encaja con dos cosas más:
+  - el respaldo del 2026-11-26 tardó 36 minutos con 1,98 GB de medios, unos 1 MB/s;
+  - hoy la sesión de la prueba tardó 8 minutos en abrirse.
+- Las páginas no fallaron: en la prueba no hubo ni un error.
+- Hoy usaban el disco la actualización automática del sistema (`apt-daily-upgrade`, desde las 06:42) y `fwupd`, pero lo lento empezó antes.
+- Hay un núcleo nuevo instalado el 2026-11-26 (6.8.0-151) que espera un reinicio. El servidor lleva 30 días encendido.
+- No se sabe si en ved pasa lo mismo, ni si a otra hora el disco de Contabo responde mejor.
+- De paso: cada Chromium deja procesos zombis en el contenedor, porque su proceso 1 es `arrancar.mjs`, que no recoge a los huérfanos. Hoy quedan 18, de los dos PDF y de las dos pruebas a mano. No ocupan memoria y se van al reiniciar el contenedor.
+*Qué hacer, sin aplicar.*
+1. Medir el disco a otra hora, solo leyendo `/proc/diskstats`. Si sigue igual, es del proveedor: un ticket a Contabo con las cifras.
+2. En el código, dos arreglos que no dependen del disco:
+   - darle a `puppeteer.launch` un `timeout` mayor que 30 s, y contestar que el PDF tarda en vez de un 500;
+   - montar en memoria (`tmpfs`) el `/tmp` del contenedor. Con `--disable-dev-shm-usage`, Chromium escribe ahí su memoria compartida, y puppeteer deja ahí el perfil: hoy cada una de esas escrituras iba al disco lento.
+3. `init: true` en el compose, para que alguien recoja a los zombis.
+
+Lo que toca el servidor va paso a paso, con el OK del dueño.
 
 ---
 
@@ -22482,7 +22562,7 @@ Cada instrumento pasa por los diez pasos, en este orden. Un paso que no aplica s
 - **El lienzo, de más de doce mil líneas:** las reglas nuevas van a `src/lib`, puras y probadas. En el lienzo queda solo el cableado.
 - **El tamaño de la vuelta:** se avanza por etapas cerradas. Cada una queda hecha, probada y anotada antes de pasar a la siguiente. Si la conversación se corta, esta lista dice dónde se quedó.
 
-### P-018 · 2026-11-26 · en curso: C1 a C3 y U1 a U7 hechos (D-455 a D-463), el código en `0ac2c23` y desplegado en ved y Contabo; U8 y U9 esperan al dueño
+### P-018 · 2026-11-26 · en curso: C1 a C3 y U1 a U8 hechos (D-455 a D-464), el código en `0ac2c23` y desplegado en ved y Contabo; U9 espera al dueño
 
 #### De dónde sale
 
@@ -22565,8 +22645,10 @@ Quién hace cada punto: **Claude** (código y pruebas), **el dueño** (una cuent
 - [x] **U7 · La pierna del taller que el caso da por reducida (O-084).** Claude.
   - *Por qué.* Si el modelo viene del atlas sin pasar por «Reducir automáticamente», la medida de la reducción es cero y el paso se regala.
   - **Ya estaba resuelto, sin código nuevo.** D-304 hace que la exportación del taller escriba la posición reducida y que el lienzo la lea del archivo. D-306 impide publicar un paso de reducción sin nada que reducir, y le da 0 puntos. Anotado en O-084, que sigue abierta por lo demás.
-- [ ] **U8 · La prueba de carga, otra vez (E4 de P-016, D-392).** Los dos: el dueño escribe la cuenta y Claude la corre.
+- [x] **U8 · La prueba de carga, otra vez (E4 de P-016, D-392).** Los dos: el dueño escribe la cuenta y Claude la corre.
   - *Por qué.* La de noviembre se hizo con un solo proceso, y desde D-393 corren 4.
+  - **Hecho el 2026-11-27, en D-464.** Con 300 personas, 62 peticiones por segundo en vez de 29, sin errores, y un p95 de 5,8 s en vez de 27,6. Con eso se cumple la regla de D-395, y la caché entra en la cola.
+  - El PDF contestó 500 por el disco de Contabo: O-105, abierta.
 - [ ] **U9 · El certificado del correo (O-103).** Del dueño, antes de la renovación de enero. Claude averigua qué mirar y cómo pedirlo.
   - *Mirado el 2026-11-26.* Sigue igual: en 993 y en 465, el comodín de Let's Encrypt con `*.chesscore.cl`, `chesscore.cl`, `*.traumahub.cl` y `traumahub.cl`, que vence el 2027-02-03.
   - *Qué hace el dueño.* La primera semana de enero de 2027, mirar si la renovación conservó los nombres de traumahub.cl. Si los perdió, dos salidas:

@@ -5,7 +5,12 @@
 set -u
 SALIDA="$HOME/carga/muestras.txt"
 : > "$SALIDA"
-sleep 3
+# Hasta un minuto a que aparezca el generador, en vez de los 3 s fijos de antes: el
+# LEEME lanza esto antes del `docker run`, y si crear el contenedor tarda más que
+# la espera, el bucle de abajo lo da por terminado antes de empezar y la prueba
+# corre sin muestras. Con el disco de Contabo como estaba el 2026-11-27 (O-105),
+# crear un contenedor llegó a tardar 40 s.
+for _ in $(seq 60); do docker ps --format '{{.Names}}' | grep -qx carga && break; sleep 1; done
 while docker ps --format '{{.Names}}' | grep -qx carga; do
   {
     printf '%s carga=%s ' "$(date +%H:%M:%S)" "$(cut -d' ' -f1 /proc/loadavg)"
