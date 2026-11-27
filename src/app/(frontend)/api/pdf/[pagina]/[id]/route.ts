@@ -3,7 +3,7 @@ import { getPayload } from 'payload'
 import config from '@payload-config'
 import { obtenerSesion } from '@/lib/sesion'
 import { esIdDeFicha, esPaginaConPdf, nombreDelPdf, origenDe } from '@/lib/pdf'
-import { FichaNoDisponible, imprimirFicha, Ocupado, SinNavegador } from '@/lib/pdfServidor'
+import { FichaNoDisponible, imprimirFicha, NavegadorNoArranca, Ocupado, SinNavegador } from '@/lib/pdfServidor'
 
 export const dynamic = 'force-dynamic'
 
@@ -61,6 +61,15 @@ export async function GET(_peticion: Request, { params }: { params: Promise<{ pa
     if (fallo instanceof SinNavegador) {
       console.error('[pdf]', fallo.message)
       return texto(503, 'El servidor no tiene con qué preparar el PDF. Avisa al administrador.')
+    }
+    // 503 y no 500: lo que falta es tiempo del servidor, no un arreglo, y
+    // volver a pedirlo al rato suele salir (O-105). La causa va al registro,
+    // que es donde se mira por qué.
+    if (fallo instanceof NavegadorNoArranca) {
+      console.error('[pdf] el navegador no arrancó', pagina, id, fallo.cause)
+      return texto(503, 'El servidor está lento y el PDF no alcanzó a prepararse. Vuelve a intentarlo en un minuto.', {
+        'Retry-After': '60',
+      })
     }
     console.error('[pdf] no se pudo imprimir', pagina, id, fallo)
     return texto(500, 'No se pudo preparar el PDF. Vuelve a intentarlo.')

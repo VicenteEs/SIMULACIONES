@@ -15864,6 +15864,44 @@ Un modelo en uso no se puede borrar solo, así que se le preguntó qué borrar y
 - (−) La caché, la pieza difícil de D-395, entra en la cola.
 - (−) El PDF falla en producción, y esta prueba no pudo medirlo.
 
+### D-465 · 2026-11-27 · vigente · pedido del dueño · resuelve lo del PDF de O-105
+**«Guardar PDF» sale aunque el disco vaya lento. Chromium deja su perfil en memoria (`/dev/shm`) y no en el disco, tiene 60 s para arrancar en vez de 30, y si igual no arranca, quien lo pidió lee que vuelva a intentarlo en un minuto en vez de un 500.**
+
+*Qué pasó.* En la prueba de carga de D-464, el PDF de una ficha contestó 500 las dos veces, porque Chromium no arrancó en los 30 s que le daba puppeteer (O-105). El dueño pidió: «arregla lo dle pdf».
+
+*Lo medido en el contenedor de producción*, entre las 07:05 y las 07:20 en Chile, primero con el disco mejor que a las 06:30 (unos 26 ms por escritura):
+- Chromium solo, con `--dump-dom about:blank`: 7 s con el perfil en `/tmp`, 1 s con el perfil en `/dev/shm`.
+- El puppeteer de la imagen, con las opciones de `imprimirFicha` y el PDF de una página en blanco:
+  - con el perfil en `/tmp`, 12 s. Arranca en medio segundo, pero abrir la página y escribirla va al disco;
+  - con el perfil en `/dev/shm`, 0,8 s.
+  - El perfil se borró las dos veces, y `/dev/shm` quedó vacío.
+- **Y con el disco otra vez lento**, a las 07:22, ya sin ninguna actualización corriendo: 550 ms por lectura y 386 ms por escritura. Con la caché apagada, como queda en el código:
+  - con el perfil en `/tmp`, el navegador no arrancó en 60 s;
+  - con el perfil en `/dev/shm`, el PDF salió en 0,8 y 0,7 s, dos veces seguidas.
+- El perfil ocupa unos 3 MB. El `/dev/shm` del contenedor tiene 64 MB.
+
+*Qué cambia.*
+- **El perfil va a memoria.** `carpetaDelPerfil()` (`pdfServidor.ts`) devuelve `/dev/shm` si existe, y si no la carpeta temporal del sistema, como en Windows. El perfil lo crea `imprimirFicha` y lo borra él mismo al cerrar el navegador, y también si el navegador no arranca: puppeteer solo borra el que crea él.
+- **Sin caché en la página que se imprime** (`setCacheEnabled(false)`), para que el perfil no crezca con las imágenes de la ficha dentro de esos 64 MB. Con un perfil nuevo en cada PDF, la caché no ganaba nada. En puppeteer 25 interceptar las peticiones no la apaga, aunque lo hiciera en versiones viejas.
+- **60 s para arrancar** (`ARRANQUE_MS`), el doble de lo que pone puppeteer. No más, porque Cloudflare corta a los 100 s una respuesta que no llega, y después de arrancar quedan la página, sus imágenes y la impresión.
+- **Un nombre para el fallo.** Si el navegador no arranca, `imprimirFicha` lanza `NavegadorNoArranca`. La ruta contesta 503 con `Retry-After: 60` y «El servidor está lento y el PDF no alcanzó a prepararse. Vuelve a intentarlo en un minuto.», y deja la causa en el registro. El botón ya muestra el texto que le llega.
+- **Pruebas** en `pdf.test.ts`:
+  - la carpeta del perfil, con `/dev/shm` y sin él;
+  - que el lanzamiento lleve el perfil y su tiempo, y que el tiempo esté entre 30 y 60 s;
+  - que el perfil se borre después de cerrar y también al fallar;
+  - que la ruta conteste 503, y que lo mire antes del 500 genérico.
+
+*Lo que no cambia.*
+- Leer el propio Chromium, 290 MB, cuando no está en la caché del sistema y el disco va lento. Para eso son los 60 s.
+- El disco, que sigue en O-105.
+- Los procesos zombis que deja cada Chromium. Para recogerlos haría falta `init: true` en el compose, y eso cambia la plantilla del override, que se copia a mano en cada servidor: queda en O-105, sin aplicar.
+
+*Consecuencias.*
+- (+) El PDF ya no depende de lo rápido que escriba el disco.
+- (+) Si igual falla, quien lo pidió sabe que es cosa de esperar, y no un problema de su ficha ni de su cuenta.
+- (−) Mientras se prepara, cada PDF ocupa unos 3 MB más de memoria, 6 MB con los dos que se dejan a la vez.
+- (−) Si un proceso de la aplicación muere a media impresión, el perfil se queda en `/dev/shm` hasta que se reinicie el contenedor. El `finally` lo borra en todos los demás casos.
+
 ### O-014 · 2026-09-06 · alta · resuelta
 **Anotar el último acceso dejaba el inicio de sesión colgado varios minutos.**
 El gancho `afterLogin` escribía la fecha con `payload.update` sin pasarle el
@@ -17394,6 +17432,38 @@ La plataforma no lo nota: manda por `mail.chesscore.cl` (`SMTP_HOST`).
 3. `init: true` en el compose, para que alguien recoja a los zombis.
 
 Lo que toca el servidor va paso a paso, con el OK del dueño.
+
+*El PDF, resuelto el 2026-11-27 en D-465:* el perfil de Chromium va a memoria, tiene 60 s para arrancar, y si no arranca la ruta contesta 503 con «vuelve a intentarlo en un minuto». Siguen abiertos el disco (punto 1) y los zombis (punto 3).
+
+### O-106 · 2026-11-27 · media · abierta
+**La lista de seguridad que trajo el dueño, revisada en Contabo y en Cloudflare: la red y el SSH están bien; `fail2ban` está encendido pero no ve los intentos; en Cloudflare faltan las reglas, y hay un reinicio pendiente.**
+*De dónde sale.* El dueño trajo una lista de once puntos para el perímetro, la red y el servidor, y pidió saber qué tiene, qué no, y el paso a paso de lo que falta. Se miró el 2026-11-27, solo leyendo: en Contabo por SSH, y desde fuera contra `traumahub.cl` y la IP. El panel de Cloudflare no se pudo mirar: el token del servidor es solo «Analytics: Read» (D-409).
+*Lo que ya está.*
+- **La IP no se puede usar para saltarse Cloudflare**, y mejor que lo que pide la lista. Con el túnel no hay 80 ni 443 abiertos para nadie, y tampoco hace falta un certificado de origen (D-381, E2 de P-016).
+  - `ufw` está activo y niega todo lo entrante salvo el 22.
+  - Docker publica solo la base, y en `127.0.0.1`.
+  - Desde fuera, la IP no contesta en el 80, el 443, el 3000, el 8080 ni el 5432.
+- **El SSH solo con llave.** `sshd -T` da `passwordauthentication no`, `kbdinteractiveauthentication no` y `permitrootlogin no` (`00-endurecer.conf`).
+- **Nada que no deba se sirve.** `/.env`, `/.git/config`, `/backup.sql`, `/copia.bak` y `/wp-login.php` dan 404 de la aplicación, y en `public/` solo están los datos del atlas y un `.gitkeep` vacío.
+- **Las actualizaciones automáticas.** `unattended-upgrades` está puesto, con la lista y la actualización diarias, y corrió hoy a las 06:42.
+- Las cabeceras de seguridad: HSTS de un año, `X-Frame-Options: DENY`, `nosniff`, CSP y `Permissions-Policy`. HTTPS siempre y `www` a la raíz están en Cloudflare desde el 2026-11-15.
+- **La aplicación tiene sus propios frenos** (`ritmo.ts`, D-393), por IP y en la base:
+  - para entrar, 30 intentos por dirección cada 10 minutos;
+  - para pedir clave nueva, por dirección, por correo y en total;
+  - para pedir cuenta, por dirección y en total.
+*Lo que falta.*
+- **`fail2ban` no ve los intentos de SSH.** Está instalado y activo, con la jaula `sshd`, pero la jaula busca en el diario los mensajes de `sshd.service`, y en Ubuntu 24.04 el servicio se llama `ssh.service`.
+  - En las últimas 24 h el diario de `ssh.service` tiene 1276 líneas de intentos fallidos (cuentas inventadas, desde una decena de IPs). `fail2ban` contó 7 y bloqueó 1.
+  - El arreglo es una línea, `journalmatch = _SYSTEMD_UNIT=ssh.service + _COMM=sshd`, en un archivo propio de `jail.d`.
+  - Sin contraseñas no hay por dónde entrar adivinando. Lo que se pierde es cortar el ruido.
+- **El 22 abierto a todo internet.** No hay VPN en Contabo: ni Tailscale ni WireGuard. Cerrarlo pide montar una antes, sin cortarse el acceso, y queda como opción.
+- **Un reinicio pendiente.** Corre el núcleo 6.8.0-147, y desde el 2026-11-26 están instalados el 149 y el 151, con un `libc6` nuevo: `/var/run/reboot-required` lo pide. Los parches del núcleo no valen hasta reiniciar. El reinicio automático está apagado, que es lo prudente en producción. Los cinco contenedores vuelven solos (`unless-stopped`).
+- **En Cloudflare, sin comprobar el panel:**
+  - **sin reglas WAF propias.** Las rutas de la lista llegan a la aplicación, que contesta 404: no se cortan antes;
+  - **Bot Fight Mode y el límite de tasa**, sin saber si están: se miran en el panel. En el plan gratuito, Bot Fight Mode no admite excepciones, y el límite de tasa es una regla de ventana de 10 s, por IP. El monitoreo (`estado-del-servidor.sh`) no pasa por Cloudflare, y el PDF y la prueba de carga tampoco: Bot Fight Mode no los toca;
+  - **el modo SSL/TLS.** Con el túnel no decide nada para la plataforma, porque el tramo de Cloudflare al servidor va por el túnel. Full (strict) protege los registros que pasen por Cloudflare sin túnel. Antes de ponerlo, mirar que ningún registro con la nube naranja apunte a otro servidor, como el correo de Freehost.
+- ved no se revisó: no está detrás de Cloudflare, y sus otros proyectos tienen su propia puerta.
+*Qué hacer.* El paso a paso se le dio al dueño en la conversación del 2026-11-27. Lo del servidor va de uno en uno con su OK; lo del panel de Cloudflare lo hace él, y después se comprueba desde fuera que la plataforma sigue entera.
 
 ---
 

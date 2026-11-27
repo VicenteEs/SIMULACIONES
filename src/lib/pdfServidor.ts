@@ -1,5 +1,8 @@
 import { existsSync } from 'node:fs'
+import { mkdtemp, rm } from 'node:fs/promises'
 import { request as pedirPorHttp } from 'node:http'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import puppeteer from 'puppeteer-core'
 import { destinoDePeticion, leerCookies, origenInterno } from './pdf'
 import { PREFIJO } from './rutas'
@@ -21,6 +24,48 @@ export class SinNavegador extends Error {}
 export class Ocupado extends Error {}
 /** La página no mostró la ficha: no existe, no se puede ver o está en mantención. */
 export class FichaNoDisponible extends Error {}
+/** El navegador no arrancó a tiempo. Lo que se vio hasta ahora es el disco del servidor (O-105). */
+export class NavegadorNoArranca extends Error {}
+
+/**
+ * Cuánto se le espera al navegador para arrancar: 60 s y no los 30 que pone
+ * puppeteer por omisión.
+ *
+ * Con el perfil en memoria (`carpetaDelPerfil`), arrancar tarda un segundo. Lo
+ * que todavía puede alargarlo es leer el propio Chromium, 290 MB, cuando no está
+ * en la caché del sistema y el disco va lento, como pasó el 2026-11-27. No se
+ * le da más porque Cloudflare corta a los 100 s la respuesta que no llega, con
+ * un 524 que la persona no entiende, y después de arrancar todavía quedan la
+ * página, sus imágenes y la impresión.
+ */
+const ARRANQUE_MS = 60_000
+
+/**
+ * Dónde deja Chromium su perfil mientras imprime: en memoria (`/dev/shm`, un
+ * tmpfs que trae todo contenedor de Linux) y no en `/tmp`, que dentro del
+ * contenedor es el disco.
+ *
+ * Al arrancar, Chromium escribe unos 3 MB de perfil, y parte con `fsync`. El
+ * 2026-11-27 el disco de Contabo tardaba de 300 a 1800 ms por escritura: el
+ * navegador no arrancó en los 30 s que le daba puppeteer y «Guardar PDF» contestó
+ * 500 las dos veces que se pidió (O-105). En el mismo servidor, un rato después
+ * y con el disco ya mejor, arrancar tardó 7 s con el perfil en `/tmp` y 1 s en
+ * `/dev/shm`.
+ *
+ * Cabe de sobra. El `/dev/shm` de Docker son 64 MB, y `--disable-dev-shm-usage`
+ * ya saca de ahí la memoria compartida de Chromium. Lo único del perfil que
+ * podría crecer es la caché de las páginas, con las imágenes de la ficha, e
+ * `imprimirFicha` la apaga: con un perfil nuevo en cada PDF no ganaría nada.
+ * No se apaga sola al interceptar las peticiones, por mucho que se lea así en
+ * versiones viejas de puppeteer: en la 25, `setRequestInterception` deja la
+ * caché como estaba.
+ *
+ * Sin `/dev/shm`, como en Windows, queda la carpeta temporal del sistema, que es
+ * donde lo ponía puppeteer.
+ */
+export function carpetaDelPerfil(existe: (camino: string) => boolean = existsSync): string {
+  return existe('/dev/shm') ? '/dev/shm' : tmpdir()
+}
 
 /**
  * Dónde buscar el navegador, en orden.
@@ -149,6 +194,13 @@ export async function imprimirFicha(
 ): Promise<{ bytes: Uint8Array; titulo: string | null }> {
   const ejecutable = buscarNavegador()
   const soltar = await pedirTurno()
+  // El perfil lo crea y lo borra este código, y no puppeteer: puppeteer solo
+  // borra el que crea él mismo, y lo crea en `/tmp` (ver `carpetaDelPerfil`).
+  const perfil = await mkdtemp(join(carpetaDelPerfil(), 'traumahub-pdf-')).catch((fallo) => {
+    soltar()
+    throw fallo
+  })
+  const borrarPerfil = () => rm(perfil, { recursive: true, force: true }).catch(() => undefined)
   // Un navegador por PDF y no uno compartido: se cierra al terminar y no deja
   // memoria tomada entre una impresión y otra, que es lo normal en una
   // plataforma donde se guardan unos pocos PDF al día.
@@ -156,6 +208,8 @@ export async function imprimirFicha(
     .launch({
       executablePath: ejecutable,
       headless: true,
+      userDataDir: perfil,
+      timeout: ARRANQUE_MS,
       args: [
         // Dentro de Docker no hay espacios de nombres de usuario para la caja
         // de arena de Chromium, y sin esto no arranca. La página solo puede
@@ -170,9 +224,13 @@ export async function imprimirFicha(
         '--font-render-hinting=none',
       ],
     })
-    .catch((fallo) => {
+    .catch(async (fallo) => {
+      await borrarPerfil()
       soltar()
-      throw fallo
+      // Con su nombre, para que la ruta conteste «vuelve en un minuto» y no un
+      // 500 genérico: lo que falló no es la ficha ni la cuenta, es el servidor,
+      // y probar otra vez al rato suele bastar.
+      throw new NavegadorNoArranca('El navegador que imprime el PDF no arrancó.', { cause: fallo })
     })
 
   try {
@@ -188,6 +246,9 @@ export async function imprimirFicha(
     const anfitrion = new URL(origen).host
 
     const pagina = await navegador.newPage()
+    // Sin caché, para que el perfil, que vive en memoria, no crezca con las
+    // imágenes de la ficha (ver `carpetaDelPerfil`).
+    await pagina.setCacheEnabled(false)
     await pagina.setRequestInterception(true)
     pagina.on('request', (peticion) => {
       if (peticion.isInterceptResolutionHandled()) return
@@ -257,6 +318,10 @@ export async function imprimirFicha(
     return { bytes, titulo }
   } finally {
     await navegador.close().catch(() => undefined)
+    // Después de cerrar, que hasta entonces Chromium sigue escribiendo en él. En
+    // `/dev/shm` es memoria: un perfil olvidado ahí se queda ocupándola hasta que
+    // se reinicie el contenedor.
+    await borrarPerfil()
     soltar()
   }
 }
