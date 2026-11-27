@@ -17445,7 +17445,7 @@ Lo que toca el servidor va paso a paso, con el OK del dueño.
 *Lo que el arreglo no cubre, visto al desplegarlo:* el primer PDF después de levantar el contenedor puede fallar con `Navigation timeout`. Ahí no es el navegador: la página de la ficha tarda más de 30 s en armarse la primera vez, leyendo del disco lento, y la ruta contesta el 500 genérico. El segundo ya sale en unos segundos. Si se repite fuera de un despliegue, el siguiente paso es contestar también ahí el 503 de D-465.
 
 ### O-106 · 2026-11-27 · media · abierta
-**La lista de seguridad que trajo el dueño, revisada en Contabo y en Cloudflare: la red y el SSH están bien; `fail2ban` está encendido pero no ve los intentos; en Cloudflare faltan las reglas, y hay un reinicio pendiente.**
+**La lista de seguridad que trajo el dueño, revisada en Contabo y en Cloudflare: la red y el SSH están bien; `fail2ban` está encendido pero no ve los intentos; en Cloudflare faltan las reglas, y hay un reinicio pendiente.** *(Lo de `fail2ban` estaba mal visto: sí ve los intentos, y lo que tiene es un umbral blando. Ver la corrección al final.)*
 *De dónde sale.* El dueño trajo una lista de once puntos para el perímetro, la red y el servidor, y pidió saber qué tiene, qué no, y el paso a paso de lo que falta. Se miró el 2026-11-27, solo leyendo: en Contabo por SSH, y desde fuera contra `traumahub.cl` y la IP. El panel de Cloudflare no se pudo mirar: el token del servidor es solo «Analytics: Read» (D-409).
 *Lo que ya está.*
 - **La IP no se puede usar para saltarse Cloudflare**, y mejor que lo que pide la lista. Con el túnel no hay 80 ni 443 abiertos para nadie, y tampoco hace falta un certificado de origen (D-381, E2 de P-016).
@@ -17477,6 +17477,21 @@ Lo que toca el servidor va paso a paso, con el OK del dueño.
 - Las reglas propias son 5 y no admiten expresiones regulares (`matches` es del plan Business), pero sí `starts_with`, `ends_with` y `lower`.
 - Bot Fight Mode mete un script servido desde `/cdn-cgi/challenge-platform/`. La CSP de las páginas no tiene `script-src` (`next.config.mjs`), así que no lo frena.
 - `/api/` no lleva límite en Cloudflare: una sola ficha pide decenas de imágenes y modelos por `/api/medios/file/…`, y con la ventana de 10 s por IP se cortaría a un curso entero. La única regla del plan gratuito va a entrar, pedir cuenta y pedir clave.
+*En Cloudflare, el dueño puso el mismo día:*
+- Bot Fight Mode.
+- La regla WAF «Rutas de escaneo». Comprobado desde fuera: `/wp-login.php` y `/.env` dan 403 de Cloudflare, y la portada 200.
+- SSL/TLS en Full (strict), que antes estaba en automático y corría en Full. Comprobado desde fuera: la raíz, la salud, `/entrar` y un subdominio dan 200, y `www` su 301 a la raíz.
+
+El límite de tasa queda sin confirmar.
+
+*Corregido el 2026-11-27, al ir a arreglarlo: `fail2ban` sí ve los intentos.*
+- **El `journalmatch` estaba bien.** En él, `+` es un «o»: la jaula lee las líneas de `sshd.service` o las de cualquier proceso `sshd`, y en Ubuntu 24.04 lo son todas. `fail2ban-regex` encuentra lo mismo con un servicio que con el otro: 125 078 y 125 080 líneas en todo el diario, que empieza el 2026-10-24. El registro de `fail2ban` tiene 105 bloqueos. El archivo con `journalmatch` no se puso, porque no cambiaba nada.
+- **De dónde salió el error.** El «7 de 1276» comparaba cosas distintas. De un lado, los contadores de la jaula, que se pusieron a cero cuando `fail2ban` se reinició a las 06:53 con las actualizaciones. Del otro, 24 h de líneas del diario, y cada intento deja varias.
+- **Lo que sí pasa: el umbral es blando para ataques lentos.**
+  - En 24 h hubo 351 intentos desde 69 IPs, ninguno desde la IP del dueño. Sus únicas líneas son del 2026-10-27, de cuando se montó el servidor.
+  - Casi todos los ataques van lentos. Con el umbral de siempre, 5 intentos en 10 min, solo 5 IPs llegan a bloquearse. Con una ventana de 1 h serían 9, y con un día, 14.
+  - El bloqueo dura 10 min: 92.118.39.71 cayó tres veces ese mismo día.
+- **Lo que se le propuso al dueño en su lugar:** una ventana de 1 h, un bloqueo de 1 h, y bloqueos que crecen con cada reincidencia hasta una semana (`bantime.increment`). Va en `/etc/fail2ban/jail.d/zz-sshd-traumahub.local`, con su OK.
 *Qué hacer.* El paso a paso se le dio al dueño en la conversación del 2026-11-27. Lo del servidor va de uno en uno con su OK; lo del panel de Cloudflare lo hace él, y después se comprueba desde fuera que la plataforma sigue entera.
 
 ---
