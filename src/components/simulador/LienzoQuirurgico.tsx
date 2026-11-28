@@ -117,6 +117,7 @@ import {
   aperturaMaxima,
   caben,
   direccionDelMango,
+  ETIQUETA_DEL_PLANO,
   enElPlano,
   ladoAlColocar,
   ladosParaLaPareja,
@@ -177,7 +178,17 @@ import {
   type AccionDeMovimiento,
   type EjeAnatomico,
 } from '@/lib/movimientoPorEjes'
-import { HONDURA_PARA_CAMBIAR_DE_PLANO_MM, LIMITE_PARA_COLOCAR_MM, avisoDelClicSinEfecto, correrElApoyo, decidirElClicDelSeparador, invertirLaDireccion, type CandidatoDeHerida } from '@/lib/abordajePorPlanos'
+import {
+  HONDURA_PARA_CAMBIAR_DE_PLANO_MM,
+  LIMITE_PARA_COLOCAR_MM,
+  avisoDelClicSinEfecto,
+  bajarAlMusculo,
+  correrElApoyo,
+  decidirElClicDelSeparador,
+  invertirLaDireccion,
+  type CandidatoDeHerida,
+  type LoQueHayBajoLaHoja,
+} from '@/lib/abordajePorPlanos'
 import {
   aperturaPorLabioEnMm,
   avanzo,
@@ -224,6 +235,7 @@ import {
   soltarInstrumento,
   type InstrumentoColocado,
   crearPliegue,
+  labioDelSeparador,
   labioEnLaPosicion,
   posarEn,
   posarPliegue,
@@ -5409,6 +5421,8 @@ export function LienzoQuirurgico({
       const cortadosRetraidos = (t.retracciones ?? []).filter((r) => hechas.some((h) => h.malla === r.malla))
       if (cortadosRetraidos.length > 0) {
         t.retracciones = (t.retracciones ?? []).filter((r) => !cortadosRetraidos.includes(r))
+        // La hoja que apartaba entero lo que se cortó (D-466) vuelve a su ventana: lo que sostenía ya no es una pieza.
+        devolverAlPlanoDeAntes(t, cortadosRetraidos.map((r) => r.id))
         ultimas.current.alRetraer?.(estadoDeLasRetracciones(t))
       }
       // Un borde quemado se ve: más oscuro, casi negro.
@@ -12579,6 +12593,12 @@ export interface RetraccionDeMusculo {
   direccion: THREE.Vector3
   aperturaMm: number
   maximoMm: number
+  /**
+   * Hasta dónde acompaña el músculo al apoyo, el sigma de la campana en milímetros. Sin él, `RADIO_DE_RETRACCION_MM`, que
+   * es para apartar un vientre muscular. Un tendón apartado entero por una hoja (D-466) lleva uno más corto: con el de un
+   * vientre, el recto femoral corrido 30 mm en la rodilla asomaba por fuera de la piel del costado.
+   */
+  radioMm?: number
 }
 
 /** La trayectoria de dos clics de un tornillo (P-004 E9): esperando la salida, o lista con su largo y su ángulo con el eje del hueso. */
@@ -12656,7 +12676,7 @@ export function aplicarUnaRetraccion(r: RetraccionDeMusculo, unidadesPorMm: numb
     [r.apoyo.x, r.apoyo.y, r.apoyo.z],
     [r.direccion.x, r.direccion.y, r.direccion.z],
     r.aperturaMm * unidadesPorMm,
-    RADIO_DE_RETRACCION_MM * unidadesPorMm,
+    (r.radioMm ?? RADIO_DE_RETRACCION_MM) * unidadesPorMm,
   )
   atributo.needsUpdate = true
   // Sin esto el músculo se ilumina como si no se hubiera movido y la cámara lo recorta por la caja de antes.
@@ -12676,10 +12696,14 @@ function retraerElMusculo(
   t: Taller,
   u: LoUltimo,
   golpe: { malla: THREE.Mesh; punto: THREE.Vector3; normal: THREE.Vector3 },
-  instrumento: { nombre: string; maximoMm: number },
+  /**
+   * Con qué se retrae. `aperturaMm` es la de una hoja que ya estaba abierta y baja a apartarlo (D-466): empezar en los 10 mm
+   * de siempre cerraría de golpe lo que la hoja sostenía. `callado` deja el aviso a quien llama, que sabe decir más.
+   */
+  instrumento: { nombre: string; maximoMm: number; aperturaMm?: number; radioMm?: number; callado?: boolean },
   /** Hacia dónde se aparta, si lo dice quien retrae (el Hohmann, hacia el labio que sostiene); si no, fuera del centro del músculo. */
   haciaDonde?: THREE.Vector3,
-) {
+): RetraccionDeMusculo {
   const { malla } = golpe
   const atributo = malla.geometry.getAttribute('position') as THREE.BufferAttribute
   const unidadesPorMm = 1 / (u.milimetrosPorUnidad || 1000)
@@ -12703,16 +12727,20 @@ function retraerElMusculo(
     original,
     apoyo: malla.worldToLocal(golpe.punto.clone()),
     direccion: lateral.transformDirection(aLocal).normalize(),
-    aperturaMm: Math.min(10, instrumento.maximoMm),
+    aperturaMm: Math.min(instrumento.aperturaMm ?? 10, instrumento.maximoMm),
     maximoMm: instrumento.maximoMm,
+    ...(instrumento.radioMm !== undefined ? { radioMm: instrumento.radioMm } : {}),
   }
   t.retracciones = [...(t.retracciones ?? []).filter((r) => r !== previa), nueva]
   // La rueda sigue al último músculo pinchado (pincho–ruedita–pincho otra estructura–ruedita, pedido 10).
   t.retraccionActiva = nueva.id
   aplicarUnaRetraccion(nueva, unidadesPorMm)
-  t.decir?.(`${nueva.nombre} apoyado en ${nueva.nodo.replace(/_/g, ' ')}: se retrae sin cortarlo (${nueva.aperturaMm} mm). Arrastrando con el botón derecho, hacia arriba lo abre y hacia abajo lo cierra.`)
+  if (!instrumento.callado) {
+    t.decir?.(`${nueva.nombre} apoyado en ${nueva.nodo.replace(/_/g, ' ')}: se retrae sin cortarlo (${nueva.aperturaMm} mm). Arrastrando con el botón derecho, hacia arriba lo abre y hacia abajo lo cierra.`)
+  }
   u.alRetraer?.(estadoDeLasRetracciones(t))
   t.pedirDibujo?.()
+  return nueva
 }
 
 /**
@@ -12763,6 +12791,12 @@ function moverLaRetraccion(t: Taller, u: LoUltimo, deltaMm: number) {
 function invertirLaRetraccion(t: Taller, u: LoUltimo, id?: number) {
   const r = id === undefined ? retraccionActivaDe(t) : (t.retracciones ?? []).find((q) => q.id === id)
   if (!r) return
+  // Lo que aparta una hoja (D-466) va hacia el labio que ella sostiene: darlo vuelta lo metería bajo la hoja de enfrente.
+  const hoja = (t.separadores ?? []).find((s) => s.datos.aparta?.retraccion === r.id)
+  if (hoja) {
+    t.decir?.(`${hoja.datos.nombre}: aparta ${r.nodo.replace(/_/g, ' ')} hacia su lado. Para correrlo hacia el otro, suéltelo y baje la hoja de enfrente.`)
+    return
+  }
   const d = invertirLaDireccion([r.direccion.x, r.direccion.y, r.direccion.z])
   r.direccion.set(d[0], d[1], d[2])
   t.retraccionActiva = r.id
@@ -12804,12 +12838,17 @@ function soltarUnaRetraccion(t: Taller, u: LoUltimo, id: number) {
     r.malla.geometry.computeBoundingBox()
   }
   t.retracciones = (t.retracciones ?? []).filter((q) => q !== r)
+  // Soltar desde la lista lo que apartaba una hoja (D-466) la devuelve a sostener su ventana, la fascia o la piel.
+  if (devolverAlPlanoDeAntes(t, [id])) reaplicarSeparadores(t, u)
   u.alRetraer?.(estadoDeLasRetracciones(t))
   t.pedirDibujo?.()
 }
 
 /** Devuelve cada músculo retraído a su sitio y olvida las retracciones. */
 function soltarLasRetracciones(t: Taller, u?: LoUltimo) {
+  // Y las hojas que los apartaban enteros vuelven a su ventana (D-466); a posarlas, quien tenga con qué.
+  const devueltas = devolverAlPlanoDeAntes(t, (t.retracciones ?? []).map((r) => r.id))
+  if (devueltas && u) reaplicarSeparadores(t, u)
   for (const r of t.retracciones ?? []) {
     const atributo = r.malla.geometry.getAttribute('position') as THREE.BufferAttribute | undefined
     if (!atributo || atributo.array.length !== r.original.length) continue
@@ -13701,6 +13740,7 @@ function avisarPellizcos(t: Taller, u: LoUltimo) {
  */
 function reaplicarSeparadores(t: Taller, u: LoUltimo) {
   const unidadesPorMm = 1 / (u.milimetrosPorUnidad || 1000)
+  if (moverLoQueApartan(t, unidadesPorMm)) u.alRetraer?.(estadoDeLasRetracciones(t))
   const pinzas = (t.pellizcos ?? []).map((p) => p.datos)
   const roma = separadorDeLaDiseccion(t.diseccion)
   // Un separador de la fascia o del músculo abre también la piel de encima, en el sitio que tiene sobre ella: se
@@ -13747,13 +13787,18 @@ function cambiarApertura(t: Taller, s: SeparadorEnEscena, mm: number, u: LoUltim
 function quitarSeparadores(t: Taller, u: LoUltimo, id?: number) {
   const todos = t.separadores ?? []
   const quedan: SeparadorEnEscena[] = []
+  const apartaban: number[] = []
   for (const s of todos) {
-    if (id === undefined || s.datos.id === id) soltarSeparador(s)
-    else quedan.push(s)
+    if (id === undefined || s.datos.id === id) {
+      soltarSeparador(s)
+      if (s.datos.aparta) apartaban.push(s.datos.aparta.retraccion)
+    } else quedan.push(s)
   }
   t.separadores = quedan
   if (t.separadorEnLaMano && !quedan.includes(t.separadorEnLaMano.objeto)) t.separadorEnLaMano = undefined
   if (!quedan.some((s) => s.datos.id === t.separadorActivo)) t.separadorActivo = quedan[quedan.length - 1]?.datos.id ?? null
+  // Lo que una hoja quitada apartaba entero (D-466) vuelve a su sitio con ella: ya nada lo sostiene.
+  for (const r of apartaban) soltarUnaRetraccion(t, u, r)
   reaplicarSeparadores(t, u)
 }
 
@@ -13947,15 +13992,27 @@ function cambiarElPlanoDelSeparador(t: Taller, u: LoUltimo, id: number, plano: C
   }
   if (s.datos.plano === plano) return
   const unidadesPorMm = 1 / (u.milimetrosPorUnidad || 1000)
+  // La hoja que aparta un tendón entero (D-466) lo suelta al subir —deja de estar debajo de él— y sube desde la ventana por
+  // la que había bajado, que es donde quedó apoyada.
+  if (s.datos.aparta) {
+    const { retraccion, desde } = s.datos.aparta
+    soltarUnaRetraccion(t, u, retraccion)
+    if (s.datos.aparta) devolverAlPlanoDeAntes(t, [retraccion])
+    if (desde === plano) {
+      reaplicarSeparadores(t, u)
+      t.decir?.(`${s.datos.nombre}: suelta lo que apartaba y vuelve a sostener la ${ETIQUETA_DEL_PLANO[desde]}.`)
+      return
+    }
+  }
   const heridas = t.heridas?.get(plano) ?? []
   if (heridas.length === 0) {
-    t.decir?.(
-      plano === 'musculo'
-        ? 'Todavía no hay herida en el músculo: ábrala con el bisturí profundo o con la disección roma.'
-        : plano === 'fascia'
-          ? 'Todavía no hay herida en la fascia: ábrala con el bisturí profundo.'
-          : 'No hay herida en la piel.',
-    )
+    // Sin herida en el músculo, la hoja de mano aparta entero lo que tiene debajo (D-466); `bajarAlMusculo` dice lo de
+    // siempre cuando no puede.
+    if (plano === 'musculo') {
+      apartarLoDeDebajo(t, u, s, false)
+      return
+    }
+    t.decir?.(plano === 'fascia' ? 'Todavía no hay herida en la fascia: ábrala con el bisturí profundo.' : 'No hay herida en la piel.')
     return
   }
   let sitio: SitioDeSeparador | undefined = s.sitios[plano]
@@ -13983,6 +14040,10 @@ function cambiarElPlanoDelSeparador(t: Taller, u: LoUltimo, id: number, plano: C
     // músculo, justo debajo de donde estaba la hoja en la piel, que es lo que pidió.
     const enElTrazo = heridaMejor && mejor && mejor.cerca <= 40 * unidadesPorMm ? sitioEnLaHerida(heridaMejor, mejor.t, 1) : null
     if (!enElTrazo) {
+      if (plano === 'musculo') {
+        apartarLoDeDebajo(t, u, s, true)
+        return
+      }
       t.decir?.(`Ahí no hay herida ${enElPlano(plano)}: el separador se queda donde está.`)
       return
     }
@@ -14019,6 +14080,168 @@ function cambiarElPlanoDelSeparador(t: Taller, u: LoUltimo, id: number, plano: C
   t.decir?.(`${s.datos.nombre}: apoyado ${enElPlano(plano)}.`)
 }
 
+/**
+ * Lo primero que hay bajo la ventana que sostiene una hoja, mirando hacia dentro desde la línea de su herida a la altura de
+ * la hoja (D-466). Desde la línea y no desde la hoja: la hoja está en el labio, ya apartado, y su rayo daría en la pared de
+ * la herida o en el tejido sano del lado, no en lo que la herida deja a la vista.
+ *
+ * Los vasos y los nervios no cuentan: un Farabeuf no engancha un nervio para correr un tendón, y la broca que los toca tiene
+ * su propia lesión (P-012 E6). La fascia solo cuenta mirando desde la piel, en un caso cuyo ciclo de planos la salta: desde
+ * la fascia, la que se ve es la propia, ya abierta.
+ */
+function loQueHayBajoLaHoja(
+  t: Taller,
+  u: LoUltimo,
+  s: SeparadorEnEscena,
+  desde: 'piel' | 'fascia',
+): { debajo: LoQueHayBajoLaHoja; malla?: THREE.Mesh; punto: THREE.Vector3; normal: THREE.Vector3 } | null {
+  const unidadesPorMm = 1 / (u.milimetrosPorUnidad || 1000)
+  const labio = labioDelSeparador(s, t.heridas)
+  const linea = labio ? sitioEnLaHerida(labio.herida, s.datos.posicion, 1) : null
+  if (!linea) return null
+  const n = linea.normal.clone().normalize()
+  if (n.dot(s.normal) < 0) n.negate()
+  const rolDe = new Map<string, string>(u.piezas.map((p) => [p.nodo, p.rol]))
+  const roles = desde === 'piel' ? ['musculo', 'hueso', 'fragmento', 'fascia'] : ['musculo', 'hueso', 'fragmento']
+  const mallas = mallasConRol(t, u.piezas, roles).filter((m) => !esEstructuraNoble(rolDe.get(m.name)))
+  const origen = linea.punto.clone().addScaledVector(n, unidadesPorMm)
+  const golpe = new THREE.Raycaster(origen, n.clone().negate(), 0, HONDURA_PARA_CAMBIAR_DE_PLANO_MM * unidadesPorMm).intersectObjects(mallas, false)[0]
+  if (!golpe) return { debajo: 'nada', punto: linea.punto, normal: n }
+  const rol = rolDe.get(golpe.object.name)
+  const debajo: LoQueHayBajoLaHoja = rol === 'musculo' ? 'musculo' : rol === 'fascia' ? 'fascia-cerrada' : 'hueso'
+  return { debajo, malla: golpe.object as THREE.Mesh, punto: golpe.point.clone(), normal: n }
+}
+
+/**
+ * Hasta dónde acompaña el tendón a la hoja que lo aparta entero (D-466), el sigma de la campana en milímetros. Lo bastante
+ * para que el ancho del tendón rotuliano —unos 30 mm, con el gancho en el medio— se corra casi entero, y no tanto como
+ * para arrastrar lo que hay a cinco centímetros: con los 40 mm de un vientre (`RADIO_DE_RETRACCION_MM`), el recto femoral
+ * asomaba por fuera de la piel del costado de la rodilla.
+ */
+const RADIO_DEL_TENDON_APARTADO_MM = 20
+
+/**
+ * Baja al músculo una hoja de mano que sostiene la piel o la fascia y no tiene herida del músculo debajo, y aparta entero lo
+ * que encuentra (D-466): el tendón rotuliano tras abrir el peritenon, que no se divide sino que se corre hacia un lado. Lo
+ * engancha donde lo deja ver la herida y tira hacia el labio que sostenía, con la apertura que ya tenía: es una retracción
+ * (P-003 E10) enlazada a la hoja, que la abre y la cierra con ella (`moverLoQueApartan`).
+ *
+ * La hoja sigue siendo de la incisión de su ventana: su sitio, su posición y su número no cambian, y así sigue abriendo la
+ * fascia y la piel como antes (`CAPAS_QUE_ABRE`). Lo único que cambia es el plano, y que cuelga hasta el borde del tendón y
+ * no hasta el de la fascia (`colgarDeLaPiel`).
+ */
+function apartarLoDeDebajo(t: Taller, u: LoUltimo, s: SeparadorEnEscena, hayHeridasEnElMusculo: boolean) {
+  const desde = s.datos.plano
+  const ventana = desde === 'piel' || desde === 'fascia' ? desde : null
+  const lo = ventana ? loQueHayBajoLaHoja(t, u, s, ventana) : null
+  const malla = lo?.malla
+  // Sin el número que el atlas pone a las piezas repetidas: en la cadera el nodo es «Cintilla_iliotibial_derecha_1».
+  const nombre = malla
+    ? (u.piezas.find((p) => p.nodo === malla.name)?.etiqueta || malla.name).replace(/_/g, ' ').replace(/\s+\d+$/, '')
+    : undefined
+  const entrada = {
+    heridaBajoLaHoja: false,
+    hayHeridasEnElMusculo,
+    deMano: s.datos.tipo === 'mano',
+    debajo: lo?.debajo ?? 'nada',
+    loApartaOtro: !!malla && (t.separadores ?? []).some((q) => q !== s && q.apartado?.malla === malla),
+    nombre,
+  }
+  const decision = bajarAlMusculo(entrada)
+  if (decision.accion === 'quedarse') {
+    t.decir?.(decision.aviso)
+    return
+  }
+  if (!ventana || !lo || !malla) return
+  // Se aparta de prueba con la hoja abierta del todo y se mira otra vez bajo la línea de la herida: si sigue la misma malla, es
+  // más ancha de lo que la hoja corre (la cintilla iliotibial en la cadera) y apartarla no enseñaría nada. Con la retracción
+  // de verdad y no con una cuenta aparte, para no repetir aquí la campana de `retraerVertices` con sus unidades locales.
+  const antes = { retracciones: t.retracciones, activa: t.retraccionActiva, siguiente: t.siguienteRetraccion }
+  const previa = (t.retracciones ?? []).find((q) => q.malla === malla)
+  const r = retraerElMusculo(
+    t,
+    u,
+    { malla, punto: lo.punto, normal: lo.normal },
+    { nombre: s.datos.nombre, maximoMm: s.datos.maximoMm, aperturaMm: s.datos.maximoMm, radioMm: RADIO_DEL_TENDON_APARTADO_MM, callado: true },
+    s.direccion,
+  )
+  if (loQueHayBajoLaHoja(t, u, s, ventana)?.malla === malla) {
+    // Deshacerlo entero: la malla a como estaba (con la retracción que tuviera antes, si la tenía) y la lista sin la de prueba.
+    const atributo = malla.geometry.getAttribute('position') as THREE.BufferAttribute
+    ;(atributo.array as Float32Array).set(r.original)
+    t.retracciones = antes.retracciones
+    t.retraccionActiva = antes.activa
+    t.siguienteRetraccion = antes.siguiente
+    if (!previa || !aplicarUnaRetraccion(previa, 1 / (u.milimetrosPorUnidad || 1000))) {
+      atributo.needsUpdate = true
+      malla.geometry.computeVertexNormals()
+      malla.geometry.computeBoundingSphere()
+      malla.geometry.computeBoundingBox()
+    }
+    u.alRetraer?.(estadoDeLasRetracciones(t))
+    t.pedirDibujo?.()
+    const ancho = bajarAlMusculo({ ...entrada, demasiadoAncho: true })
+    if (ancho.accion === 'quedarse') t.decir?.(ancho.aviso)
+    return
+  }
+  // Despeja: se deja en la apertura que la hoja ya tenía.
+  r.aperturaMm = Math.min(r.maximoMm, Math.max(0, s.datos.aperturaMm))
+  aplicarUnaRetraccion(r, 1 / (u.milimetrosPorUnidad || 1000))
+  u.alRetraer?.(estadoDeLasRetracciones(t))
+  s.datos.aparta = { retraccion: r.id, desde: ventana }
+  s.datos.plano = 'musculo'
+  s.apartado = r
+  // Queda elegido: el aviso dice que arrastrando la hoja se abre más, y la rueda abre el elegido. Sin esto abría el último puesto,
+  // que suele ser la hoja de enfrente, todavía en la fascia.
+  t.separadorActivo = s.datos.id
+  reaplicarSeparadores(t, u)
+  t.decir?.(
+    `${s.datos.nombre} bajado por la herida de la ${ETIQUETA_DEL_PLANO[ventana]}: aparta «${nombre}» de una pieza hacia su lado, sin cortar (${r.aperturaMm} mm). Arrastrando con el botón derecho hacia arriba la hoja se abre más; «A la piel» suelta lo apartado.`,
+  )
+}
+
+/**
+ * Lleva lo que apartan entero las hojas bajadas al músculo (D-466) a la apertura de cada una, y le da a cada hoja la
+ * retracción que la suya enlaza, que es la que dice dónde queda el borde que sostiene. Se busca por su número cada vez: al
+ * restaurar la sesión la retracción vuelve después que la hoja. Devuelve si algo se movió.
+ */
+function moverLoQueApartan(t: Taller, unidadesPorMm: number): boolean {
+  let cambio = false
+  for (const s of t.separadores ?? []) {
+    const a = s.datos.aparta
+    const r = a ? (t.retracciones ?? []).find((q) => q.id === a.retraccion) : undefined
+    s.apartado = r
+    if (!r) continue
+    const apertura = Math.min(r.maximoMm, Math.max(0, s.datos.aperturaMm))
+    if (apertura === r.aperturaMm) continue
+    r.aperturaMm = apertura
+    // Una malla que un corte rehízo ya no se deja retraer: de eso se ocupa el corte, que suelta la retracción y devuelve la
+    // hoja a su ventana (`devolverAlPlanoDeAntes`).
+    aplicarUnaRetraccion(r, unidadesPorMm)
+    cambio = true
+  }
+  return cambio
+}
+
+/**
+ * Devuelve al plano del que bajó cada hoja que apartaba alguna de estas retracciones, que ya no están (D-466): se soltó, se
+ * cortó lo que apartaba o se cerró todo. La hoja nunca dejó la ventana por la que entraba —su sitio y su incisión son los de
+ * ese plano—, así que basta con decirle que vuelve a él. Sin esto se quedaría «en el músculo» sin nada que sostener, posada
+ * en el aire. Solo cambia los datos: quien llama vuelve a posarlas. Devuelve si devolvió alguna.
+ */
+function devolverAlPlanoDeAntes(t: Taller, retracciones: readonly number[]): boolean {
+  let alguna = false
+  for (const s of t.separadores ?? []) {
+    const a = s.datos.aparta
+    if (!a || !retracciones.includes(a.retraccion)) continue
+    s.datos.plano = a.desde
+    delete s.datos.aparta
+    s.apartado = undefined
+    alguna = true
+  }
+  return alguna
+}
+
 // ------------------------------------------------ levantar y dejar, y acompañar al bisturí (P-003 E3)
 
 /**
@@ -14052,6 +14275,9 @@ function atenuarInstrumento(grupo: THREE.Object3D, atenuar: boolean) {
  */
 function levantarSeparador(t: Taller, u: LoUltimo, s: SeparadorEnEscena) {
   if (t.separadorEnLaMano || t.pinzaEnLaMano) return
+  // La hoja que aparta un tendón entero (D-466) lo suelta al levantarla y vuelve al plano del que bajó: en la mano se lleva
+  // por los bordes de las heridas de su plano, y en el músculo no hay herida en la que dejarla.
+  if (s.datos.aparta) soltarUnaRetraccion(t, u, s.datos.aparta.retraccion)
   t.separadorEnLaMano = {
     objeto: s,
     previo: { punto: s.punto.clone(), normal: s.normal.clone(), direccion: s.direccion.clone(), mango: s.mango.clone(), datos: { ...s.datos } },
@@ -14578,6 +14804,7 @@ interface RetraccionGuardada {
   direccion: P3
   aperturaMm: number
   maximoMm: number
+  radioMm?: number
 }
 
 /** Lo cortado y cosido, en el formato que va a `sessionStorage`. */
@@ -14696,6 +14923,7 @@ export function serializarSesion(taller: Taller): string {
       direccion: aP3(r.direccion),
       aperturaMm: r.aperturaMm,
       maximoMm: r.maximoMm,
+      ...(r.radioMm !== undefined ? { radioMm: r.radioMm } : {}),
     })),
     cortes,
     apertura: heridas.map((h) => ({ mas: h.mas, menos: h.menos })),
@@ -14870,12 +15098,21 @@ function restaurarLoPuesto(t: Taller, u: LoUltimo, g: SesionGuardada) {
       direccion: deP3(q.direccion),
       aperturaMm: q.aperturaMm,
       maximoMm: q.maximoMm,
+      ...(q.radioMm !== undefined ? { radioMm: q.radioMm } : {}),
     }
     if (!aplicarUnaRetraccion(r, unidadesPorMm)) continue
     ;(t.retracciones ??= []).push(r)
     t.siguienteRetraccion = Math.max(t.siguienteRetraccion ?? 0, q.id)
   }
   if ((t.retracciones ?? []).length > 0) u.alRetraer?.(estadoDeLasRetracciones(t))
+  // Las hojas que apartaban un tendón entero (D-466) se posaron antes de que volviera su retracción: ahora se enlazan con
+  // ella. La que no la encuentra —el modelo ya no trae ese músculo— vuelve a la ventana por la que había bajado.
+  const apartaban = (t.separadores ?? []).flatMap((s) => (s.datos.aparta ? [s.datos.aparta.retraccion] : []))
+  if (apartaban.length > 0) {
+    const hay = new Set((t.retracciones ?? []).map((r) => r.id))
+    devolverAlPlanoDeAntes(t, apartaban.filter((id) => !hay.has(id)))
+    reaplicarSeparadores(t, u)
+  }
 }
 
 /**

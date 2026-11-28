@@ -1960,10 +1960,10 @@ body:has(.consola-completa) { overflow: hidden; }
 .consola-escopia-borde:hover::after,
 .consola-escopia-borde:focus-visible::after { background: var(--c-acento, #5aa9ff); }
 .consola-escopia-borde:focus-visible { outline: none; }
-/* Los acercamientos rápidos: tres botones con la misma pinta que las proyecciones. */
+/* Los acercamientos rápidos: cuatro botones con la misma pinta que las proyecciones, en una fila (8× desde D-466). */
 .consola-escopia-zooms {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(4, 1fr);
   gap: var(--e-1);
   padding: var(--e-1);
   background: var(--c-fondo);

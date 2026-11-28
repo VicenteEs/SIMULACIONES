@@ -409,14 +409,17 @@ export const SIN_DESPLAZAMIENTO: Readonly<DesplazamientoDeLaImagen> = { x: 0, y:
 export const TOPE_DEL_DESPLAZAMIENTO = 1.6
 
 /**
- * Cuánto se puede acercar la imagen (D-175).
+ * Cuánto se puede acercar la imagen (D-175, D-466).
  *
- * El mínimo es lo de siempre; el máximo sube de 2 a 4 porque con el hueso entero en el círculo un foco de fractura
- * o la punta de un clavo ocupan un puñado de píxeles, y en pabellón el arco se acerca hasta que se ven. Más de 4
- * no sirve: el modelo no tiene detalle que mostrar y la imagen se vuelve una mancha.
+ * El mínimo es lo de siempre. El máximo subió de 2 a 4 porque con el hueso entero en el círculo un foco de fractura o la
+ * punta de un clavo ocupan un puñado de píxeles, y en pabellón el arco se acerca hasta que se ven. D-175 decía que más de 4
+ * no servía, que el modelo no tenía detalle y la imagen se volvía una mancha. No se vuelve: cada toma se proyecta de nuevo
+ * con el círculo más chico (`geometriaDeLaToma`), no se agranda la de antes, y a 8× los bordes del hueso, de los separadores
+ * y de los vasos salen nítidos. Lo que no hay es detalle dentro del hueso, que el modelo no trae: la cortical y la medular
+ * son una sola sombra a cualquier aumento. Lo pidió Cristóbal en el clavo tibial (2026-11-28): «un x6 o x8».
  */
 export const ZOOM_MINIMO_DE_LA_IMAGEN = 0.6
-export const ZOOM_MAXIMO_DE_LA_IMAGEN = 4
+export const ZOOM_MAXIMO_DE_LA_IMAGEN = 8
 
 const entre = (valor: number, minimo: number, maximo: number) => Math.min(maximo, Math.max(minimo, valor))
 

@@ -5924,7 +5924,7 @@ siguen descomponiendo el giro en tres ángulos de Euler, y con giros de más de 
 reducir una fractura no hace falta tanto. La selección del trozo no sobrevive a recargar, y los agujeros ya hechos no acompañan al
 hueso si se mueve después (están en la escena, no colgados del hueso). Prueba nueva: `asasDelHueso`.
 
-### D-175 · 2026-10-16 · vigente
+### D-175 · 2026-10-16 · vigente · superada en parte por D-466 (el zoom de la fluoroscopia, que ahora llega a 8×)
 **La fluoroscopia se acerca hasta 4× y su recuadro se ensancha; la barra superior lleva el logotipo grande en un rectángulo
 blanco y los módulos caben siempre; y el seguimiento del panel deja de contar lo que no pasó.**
 Pedido del dueño: «en la fluoroscopia, zoom hasta ×4 y poder regular el ancho de la pantalla, más grande o más pequeña»; «una
@@ -15908,6 +15908,86 @@ Un modelo en uso no se puede borrar solo, así que se le preguntó qué borrar y
 - En los dos quedaron 4 procesos y la salud contesta 200 por fuera.
 - *El PDF en producción, con la sesión del dueño:* dos seguidos de la misma ficha salieron en 6,0 y 4,0 s, de 447 KB cada uno, con `/dev/shm` vacío al terminar.
 - *Lo que no arregla:* el primero, pedido medio minuto después de levantar el contenedor, falló de otra forma. Chromium arrancó, pero la página de la ficha tardó más de 30 s en cargar (`Navigation timeout`): fue la primera vez que el servidor la armaba, y la armaba leyendo del disco lento. Contestó el 500 de siempre. Queda en O-105.
+
+### D-466 · 2026-11-28 · vigente · pedido de Cristóbal · amplía D-413 y D-423 · supera en parte a D-175 (el zoom hasta 4×)
+**Un Farabeuf bajado «Al músculo» donde no hay herida en el músculo, pero sí un tendón o un músculo entero bajo su hoja, lo aparta entero hacia su lado, sin cortarlo, y lo lleva consigo al abrirse o cerrarse. Y la fluoroscopia se acerca hasta 8×.**
+
+*Qué pasó.* Cristóbal probó el clavo tibial por el tendón patelar (el caso 11 de los servidores, con la pierna del atlas) y escribió, el 2026-11-28: «Separé la piel y bacán, hice incisión a peritenon (membrana que recubre al tendón patelar) y logré separar. Cuando quise pasar los farabeuf para separar el tendón, no se profundizaron más allá de la fascia». Y: «se pueda hacer un poquito más de zoom, quizás un x6 o x8 al rx de la video fluoroscopia».
+
+Lo reproduje en una copia local de ese caso (2836, en la base desechable): piel, dos Farabeuf, el peritenon abierto con el bisturí profundo y los dos Farabeuf bajados a la fascia. «Al músculo» contestaba «Todavía no hay herida en el músculo: ábrala con el bisturí profundo o con la disección roma.»
+- `cambiarElPlanoDelSeparador` solo bajaba un separador al músculo si tenía una herida del músculo bajo la hoja. Sin ella se quedaba en la fascia.
+- El tendón patelar no se corta: se aparta entero, o se divide a lo largo por el medio. El simulador solo dejaba lo segundo, y diciendo «ábrala con el bisturí profundo», como si cortar el tendón fuera el camino.
+- En la pierna del atlas no hay malla del tendón patelar. Lo que está bajo la hoja es el `Recto_femoral_izquierdo_1`, rol músculo, y así lo nombra el aviso.
+
+*Lo que cambia.*
+- **Qué hace «Al músculo»** lo decide `bajarAlMusculo` (`abordajePorPlanos.ts`), una función pura:
+  - con una herida del músculo bajo la hoja, como siempre: a esa herida;
+  - un separador de mano sin herida debajo mira qué hay bajo su hoja (`loQueHayBajoLaHoja`). Lanza un rayo desde su punto sobre la línea de su herida, hacia dentro, hasta 80 mm, contra músculos, huesos y fragmentos (y contra la fascia si viene de la piel). Los vasos y los nervios no cuentan (`esEstructuraNoble`): ninguno se aparta con la hoja sin que nadie lo vea;
+  - si lo primero es un músculo o un tendón, lo aparta entero;
+  - si es hueso, se queda y lo dice: «Bajo la hoja está el hueso: ahí no hay músculo ni tendón que apartar»;
+  - si es la fascia sin abrir, se queda y pide abrirla;
+  - si otro separador ya aparta esa malla, se queda sosteniendo el borde y dice que, para abrirla por el medio, se corte a lo largo con el bisturí profundo. Si no, dos hojas de lados opuestos tirarían del mismo tendón hacia los dos lados;
+  - si es más ancho de lo que la hoja corre, se queda y lo dice: «Ni con la hoja abierta del todo se despeja la herida: «Cintilla iliotibial derecha» sigue debajo, de lado a lado. Para pasar, corte a lo largo con el bisturí profundo.» Se sabe probándolo: se aparta con la hoja abierta del todo y se vuelve a mirar bajo la línea de la herida. Si sigue la misma malla, se deshace la prueba (la malla vuelve a como estaba, con la retracción que tuviera antes) y la hoja no baja. Se hace con la retracción de verdad y no con una cuenta aparte, para no copiar aquí la campana de `retraerVertices` con sus unidades locales;
+  - un autoestático, o un separador de mano sin nada debajo, se queda con los avisos de siempre, palabra por palabra.
+- **Apartar entero** (`apartarLoDeDebajo`):
+  - es una retracción de las de P-003 E10, la misma que la del «Separar» de un músculo, con la apertura y la dirección del separador;
+  - el radio de la campana es de 20 mm (`RADIO_DEL_TENDON_APARTADO_MM`), no los 40 de siempre. Probé primero con 40: el recto femoral asomaba por la piel del lado contrario. Por eso `RetraccionDeMusculo` lleva ahora su propio `radioMm`, que se guarda con la sesión;
+  - el separador anota lo que aparta (`SeparadorColocado.aparta`: la retracción y el plano del que vino) y pasa a «músculo». Pero conserva la incisión, el punto y la posición de la fascia, así que sigue abriendo la fascia y la piel de encima.
+- **Se ve.** La hoja cuelga del borde de la piel (D-413), con la pala hasta el borde del tendón apartado. `labioDeLoApartado` saca ese punto con la misma cuenta que `aplicarUnaRetraccion`.
+- **Lo lleva consigo.** Abrir o cerrar el separador con el arrastre derecho mueve el tendón con él (`moverLoQueApartan`, en `reaplicarSeparadores`).
+- **Lo suelta.** El separador vuelve al plano del que vino (`devolverAlPlanoDeAntes`) cuando:
+  - se pide «A la piel» o «A la fascia»;
+  - se suelta la retracción en la lista;
+  - se corta el tendón apartado;
+  - se levanta o se quita el separador.
+- **«Otro lado»** sobre esa retracción se niega: es la hoja la que decide hacia dónde va, y para el otro lado se baja la hoja de enfrente.
+- **El zoom.** `ZOOM_MAXIMO_DE_LA_IMAGEN` pasa de 4 a 8, y los botones son 1×, 2×, 4× y 8×, en una fila (`.consola-escopia-zooms`, cuatro columnas). El deslizador y la rueda llegan a 8.
+  - D-175 decía que más de 4 no servía, que la imagen se volvía una mancha. No pasa: cada toma se proyecta de nuevo con el círculo más chico, no se agranda la anterior.
+  - El tope del arrastre ya crecía con el zoom, así que a 8× se llega a los dos extremos del hueso.
+  - Efecto lateral: `zoomParaCentrar` no pasa del tope. Con un modelo grande —más de 32 cm de radio a 1×— «Centrar en la broca» se quedaba en 4× y ahora llega al campo de 16 cm que busca.
+
+*Qué se probó.*
+- `abordajePorPlanos.test.ts`, siete casos nuevos:
+  - la tabla de `bajarAlMusculo`, con la banda demasiado ancha y los avisos sin género;
+  - que los avisos de antes no cambian;
+  - que `labioDeLoApartado` cae donde `aplicarUnaRetraccion` deja el vértice del apoyo, con un padre girado y escalado.
+- `fluoroscopiaDesplazada.test.ts`: el zoom hasta 8, el tope del arrastre a 8× y que a 8× se pasa de los cuatro radios.
+- En el navegador, en el caso 2836, con la secuencia de Cristóbal:
+  - «Al músculo» aparta el tendón y la tibia queda a la vista;
+  - el segundo Farabeuf dice que bajo su hoja está el hueso;
+  - el arrastre derecho abre y cierra el Farabeuf bajado, de 30 a 20 mm, y el tendón lo sigue;
+  - recargar la página conserva todo;
+  - cortar el tendón apartado con el bisturí profundo lo suelta, deja el Farabeuf en la fascia y abre una herida del músculo;
+  - «A la piel», «A la fascia» y soltar la retracción en la lista vuelven atrás;
+  - a 8× la imagen sale nítida y el arrastre llega a la rodilla.
+
+*En la cadera.* El dueño pidió probarlo también ahí: Cristóbal tampoco había podido bajar los Farabeuf en el clavo de cadera. Lo probé en la copia local del PFNA de P-017 (2834), con una incisión lateral proximal a la punta del trocánter:
+- Bajo la fascia lata está la cintilla iliotibial, que en el modelo es una malla aparte con papel de músculo: el atlas la tiene en «connective» (`correcciones-de-sistema.json`), y eso da músculo. El corte de la fascia no la abre.
+- La primera versión de este cambio la apartaba de una pieza. Pero mide unos 5 cm de ancho, y apartada con la hoja de un lado seguía tapando toda la herida. Con la del otro lado asomaba una franja de 9 mm de glúteo menor al costado de la ventana. Es decir, decía que la apartaba sin que se viera nada nuevo. De ahí la prueba del ancho.
+- Ahora las dos hojas se quedan en la fascia con el aviso de cortarla a lo largo. Cortada con el bisturí profundo (herida del músculo en la cintilla), la hoja baja a esa herida como siempre.
+- En el clavo tibial, con la prueba del ancho puesta, el tendón se sigue apartando: la hoja bajada aparta «Recto femoral izquierdo» y la de enfrente dice que bajo ella está el hueso.
+- El paño del caso no deja cortar fuera de su ventana, y mi incisión lateral quedaba fuera. La prueba se hizo sin el paño. «Al músculo» no mira el paño.
+- Los avisos nuevos van sin género y con el nombre entre comillas. «Ya lo aparta… divídalo» salía en masculino para una cintilla. Al nombre se le quita el número que el atlas pone a las piezas repetidas («Cintilla_iliotibial_derecha_1»). La lista de retracciones lo sigue mostrando, como antes de este cambio.
+
+*Consecuencias.*
+- (+) El abordaje por el tendón patelar se hace como en pabellón: la piel, el peritenon, y el tendón apartado sin cortarlo.
+- (+) Cortar el tendón sigue siendo posible, y entonces el Farabeuf se comporta como antes.
+- (+) A 8× se ve la punta del clavo o de la guía sin pedir otra toma.
+- (−) Con el Farabeuf abierto al máximo (30 mm), un borde del recto femoral asoma un poco por el labio de la piel del lado hacia el que se aparta. Con 20 mm no asoma.
+- (−) El aviso dice «Recto femoral izquierdo» y no «tendón patelar», porque así se llama la malla en la pierna del atlas.
+- (−) Con el tendón apartado hacia un lado, la hoja de enfrente encuentra el hueso y se queda en la fascia. Para separar el tendón hacia los dos lados hay que dividirlo a lo largo.
+- (−) Un autoestático sigue necesitando la herida del músculo para bajar.
+- (−) En la cadera la cintilla iliotibial sigue siendo músculo. Hay que cortarla dos veces —la fascia lata y después la cintilla— aunque en pabellón es una sola fascia, que se incide en línea con la piel. Tratarla como fascia cambiaría todos los modelos que la tienen (capas, cierre, la retracción del «Separar»), y queda para que lo decida el dueño.
+- (−) La prueba del ancho mira un solo punto, el de la línea de la herida a la altura de la hoja. Un tendón que la incisión deja muy de lado podría despejar la línea sin despejar la ventana, o al revés.
+- (−) A 8× no aparece detalle dentro del hueso, porque el modelo no lo trae: la cortical y la medular son una sola sombra a cualquier aumento.
+
+*Puertas, en esta máquina (2026-11-28):*
+- `typecheck` y `lint` sin errores; los 15 avisos de `lint` son los de siempre, ninguno de estos archivos.
+- `test:coverage` con el entorno limpio (`NEXT_PUBLIC_BASE_PATH=`, `TZ=`, `NEXT_PUBLIC_SERVER_URL=`) y la base desechable: 8249 pasan y fallan 3. Son las del entorno: `directorioDeRespaldos` ×2, que falla siempre en Windows, y `tableroDeRevision`, que sale media hora corrida con `TZ` vacío. Con fallos, vitest no mide el umbral.
+- `test:integration`: 409 de 409.
+- El `build`.
+
+*Sin desplegar todavía:* pendiente del OK del dueño para subirlo a `main` y desplegarlo en ved y Contabo.
 
 ### O-014 · 2026-09-06 · alta · resuelta
 **Anotar el último acceso dejaba el inicio de sesión colgado varios minutos.**

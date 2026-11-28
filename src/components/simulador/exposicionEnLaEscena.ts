@@ -145,6 +145,37 @@ export interface SeparadorEnEscena {
   mango: THREE.Vector3
   /** Los sitios que ha tenido en cada plano de partes blandas (el del hueso, que es del Hohmann, no cambia). */
   sitios: Partial<Record<CapaDeLaHerida, SitioDeSeparador>>
+  /**
+   * El tendón o el músculo que la hoja aparta entero, sin herida que abrir en él (D-466): la retracción enlazada por
+   * `datos.aparta`, que la escena vuelve a buscar cada vez. Sin él, la hoja bajada al músculo sin herida no tiene borde que
+   * sostener y se posaba en el aire.
+   */
+  apartado?: MusculoApartado
+}
+
+/**
+ * Lo que hace falta de una retracción para saber dónde queda el borde que la hoja engancha: la malla, el punto de apoyo y
+ * hacia dónde se aparta, en el espacio de la malla, y cuánto.
+ */
+export interface MusculoApartado {
+  malla: THREE.Object3D
+  apoyo: THREE.Vector3
+  direccion: THREE.Vector3
+  aperturaMm: number
+}
+
+/**
+ * El borde del tendón o del músculo apartado (D-466), en el mundo: donde está ahora, corrido lo que lo aparta la hoja, y
+ * donde estaba. Es el labio de una herida que no existe: la hoja cuelga de la piel y su pala llega hasta él, como la de una
+ * hoja que sostiene la fascia. `retraerVertices` corre el apoyo entero —el peso es 1 en él—, así que el borde de ahora es
+ * el apoyo más la apertura a lo largo de su dirección, con la misma cuenta que `aplicarUnaRetraccion`: en el espacio de la
+ * malla y en unidades del mundo, sin la escala del nodo. Si una cambiara y la otra no, la hoja quedaría lejos del tendón.
+ */
+export function labioDeLoApartado(a: MusculoApartado, unidadesPorMm: number): PuntoDelLabio {
+  a.malla.updateWorldMatrix(true, false)
+  const reposo = a.malla.localToWorld(a.apoyo.clone())
+  const ahora = a.malla.localToWorld(a.apoyo.clone().addScaledVector(a.direccion, a.aperturaMm * unidadesPorMm))
+  return { ahora, reposo }
 }
 
 // ------------------------------------------------------------ el labio que se sostiene
@@ -691,6 +722,10 @@ export function posarSeparador(
 
   const labio = labioDelSeparador(s, heridasPorCapa)
   if (!labio) {
+    // La hoja que aparta entero un tendón (D-466) no tiene herida en su plano: cuelga de la piel como la de la fascia, con la
+    // pala hasta el borde de lo que aparta.
+    const apartado = s.apartado && s.datos.lado !== 0 ? labioDeLoApartado(s.apartado, unidadesPorMm) : null
+    if (apartado && colgarDeLaPiel(s, apartado, d, heridasPorCapa, unidadesPorMm)) return
     const desplazamiento = s.direccion.clone().multiplyScalar(s.datos.lado === 0 ? 0 : s.datos.aperturaMm * unidadesPorMm)
     posarEn(s.instrumento.grupo, encima.add(desplazamiento), s.mango)
     return
@@ -713,39 +748,7 @@ export function posarSeparador(
     return
   }
 
-  // En la fascia o en el músculo la hoja se sostiene desde la piel (D-413): el codo sobre el borde de la piel de encima
-  // y la pala bajando por la herida hasta el labio hondo. Antes el codo iba al labio hondo y el mango, tendido sobre la
-  // fascia o el músculo, quedaba debajo de la piel: el Farabeuf bajado «Al músculo» desaparecía y la herida seguía
-  // abierta sin nada a la vista que la sostuviera (Cristóbal, 2026-11-17: «desaparecen los farabeuf»).
-  const piel = s.datos.plano === 'piel' ? null : bordeDeLaPielEncima(labio.reposo, d, heridasPorCapa, unidadesPorMm)
-  if (piel) {
-    const nPiel = piel.normal
-    const dPiel = d.clone().addScaledVector(nPiel, -d.dot(nPiel))
-    if (dPiel.lengthSq() > 1e-12) dPiel.normalize()
-    else dPiel.copy(d)
-    // La misma hoja que en la piel —el mango a 15° de ella, la pala a 15° de la vertical—, medida con la piel de encima.
-    const mango = vector(direccionDelMango([nPiel.x, nPiel.y, nPiel.z], [dPiel.x, dPiel.y, dPiel.z], 1))
-    const pala = nPiel.clone().negate().addScaledVector(mango, nPiel.dot(mango)).normalize()
-    // El codo, a la altura del borde de la piel y con la pala pasando por el labio hondo.
-    const alturaDelCodo = piel.borde.dot(nPiel) + CODO_SOBRE_EL_BORDE_MM * unidadesPorMm
-    const baja = -pala.dot(nPiel)
-    const largo = baja > 1e-6 ? Math.max(0, (alturaDelCodo - labio.ahora.dot(nPiel)) / baja) : 0
-    const codo = labio.ahora.clone().addScaledVector(pala, -largo)
-    // Y siempre junto al borde de la piel, entre un milímetro y lo que entra el de una hoja de la piel. Con el labio
-    // hondo más abierto que el de la piel, el codo caería sobre la piel sana y la pala la atravesaría. Con un labio
-    // hondo de verdad —el músculo del caso 3, a 38 mm bajo la piel—, la recta de la pala a 15° ponía el codo en medio de
-    // la herida, flotando, con la hoja de 25 mm sin llegar a nada: un instrumento corto se ve corto, colgado del borde
-    // como los de la piel y con la pala por la pared de la herida.
-    const enfrente = Math.max(0, piel.enfrente.clone().sub(piel.borde).dot(dPiel.clone().negate()))
-    const maximo = Math.min(CODO_DENTRO_DE_LA_HERIDA_MM * unidadesPorMm, PARTE_DE_LA_HERIDA_PARA_EL_CODO * enfrente)
-    const minimo = Math.min(CODO_SOBRE_EL_BORDE_MM * unidadesPorMm, maximo)
-    const adentro = piel.borde.clone().sub(codo).dot(dPiel)
-    const corrido = Math.min(maximo, Math.max(minimo, adentro))
-    codo.addScaledVector(dPiel, adentro - corrido)
-    const levantado = mangoSobreLaPiel(s.instrumento, codo, mango, pala, pielesConHerida(heridasPorCapa), unidadesPorMm)
-    posarConLosDosEjes(s.instrumento.grupo, codo, levantado.mango, levantado.pala)
-    return
-  }
+  if (s.datos.plano !== 'piel' && colgarDeLaPiel(s, labio, d, heridasPorCapa, unidadesPorMm)) return
 
   // La pala sale del codo en ángulo recto con el mango, hacia abajo: lo que queda de la −normal quitándole lo que va
   // a lo largo del mango. Con el mango a 75° de la normal, baja a 15° de la vertical, un poco por debajo del borde.
@@ -761,6 +764,53 @@ export function posarSeparador(
   const codo = borde.clone().addScaledVector(n, CODO_SOBRE_EL_BORDE_MM * unidadesPorMm).addScaledVector(haciaDentro, adentro)
   const levantado = mangoSobreLaPiel(s.instrumento, codo, mango, pala, pielesConHerida(heridasPorCapa), unidadesPorMm)
   posarConLosDosEjes(s.instrumento.grupo, codo, levantado.mango, levantado.pala)
+}
+
+/**
+ * Posa la hoja de un separador de la fascia o del músculo colgada de la piel (D-413): el codo sobre el borde de la piel de
+ * encima y la pala bajando por la herida hasta el labio hondo. Antes el codo iba al labio hondo y el mango, tendido sobre la
+ * fascia o el músculo, quedaba debajo de la piel: el Farabeuf bajado «Al músculo» desaparecía y la herida seguía abierta sin
+ * nada a la vista que la sostuviera (Cristóbal, 2026-11-17: «desaparecen los farabeuf»).
+ *
+ * El labio hondo es el de la herida de su plano o, en una hoja que aparta un tendón entero, el borde de ese tendón (D-466):
+ * por eso se recibe y no se busca aquí. Devuelve `false`, sin tocar nada, si no hay piel cortada encima.
+ */
+function colgarDeLaPiel(
+  s: SeparadorEnEscena,
+  labio: PuntoDelLabio,
+  d: THREE.Vector3,
+  heridasPorCapa: ReadonlyMap<CapaDeLaHerida, HeridaEnCapa[]> | undefined,
+  unidadesPorMm: number,
+): boolean {
+  const piel = bordeDeLaPielEncima(labio.reposo, d, heridasPorCapa, unidadesPorMm)
+  if (!piel) return false
+  const nPiel = piel.normal
+  const dPiel = d.clone().addScaledVector(nPiel, -d.dot(nPiel))
+  if (dPiel.lengthSq() > 1e-12) dPiel.normalize()
+  else dPiel.copy(d)
+  // La misma hoja que en la piel —el mango a 15° de ella, la pala a 15° de la vertical—, medida con la piel de encima.
+  const m = direccionDelMango([nPiel.x, nPiel.y, nPiel.z], [dPiel.x, dPiel.y, dPiel.z], 1)
+  const mango = new THREE.Vector3(m[0], m[1], m[2])
+  const pala = nPiel.clone().negate().addScaledVector(mango, nPiel.dot(mango)).normalize()
+  // El codo, a la altura del borde de la piel y con la pala pasando por el labio hondo.
+  const alturaDelCodo = piel.borde.dot(nPiel) + CODO_SOBRE_EL_BORDE_MM * unidadesPorMm
+  const baja = -pala.dot(nPiel)
+  const largo = baja > 1e-6 ? Math.max(0, (alturaDelCodo - labio.ahora.dot(nPiel)) / baja) : 0
+  const codo = labio.ahora.clone().addScaledVector(pala, -largo)
+  // Y siempre junto al borde de la piel, entre un milímetro y lo que entra el de una hoja de la piel. Con el labio
+  // hondo más abierto que el de la piel, el codo caería sobre la piel sana y la pala la atravesaría. Con un labio
+  // hondo de verdad —el músculo del caso 3, a 38 mm bajo la piel—, la recta de la pala a 15° ponía el codo en medio de
+  // la herida, flotando, con la hoja de 25 mm sin llegar a nada: un instrumento corto se ve corto, colgado del borde
+  // como los de la piel y con la pala por la pared de la herida.
+  const enfrente = Math.max(0, piel.enfrente.clone().sub(piel.borde).dot(dPiel.clone().negate()))
+  const maximo = Math.min(CODO_DENTRO_DE_LA_HERIDA_MM * unidadesPorMm, PARTE_DE_LA_HERIDA_PARA_EL_CODO * enfrente)
+  const minimo = Math.min(CODO_SOBRE_EL_BORDE_MM * unidadesPorMm, maximo)
+  const adentro = piel.borde.clone().sub(codo).dot(dPiel)
+  const corrido = Math.min(maximo, Math.max(minimo, adentro))
+  codo.addScaledVector(dPiel, adentro - corrido)
+  const levantado = mangoSobreLaPiel(s.instrumento, codo, mango, pala, pielesConHerida(heridasPorCapa), unidadesPorMm)
+  posarConLosDosEjes(s.instrumento.grupo, codo, levantado.mango, levantado.pala)
+  return true
 }
 
 /**

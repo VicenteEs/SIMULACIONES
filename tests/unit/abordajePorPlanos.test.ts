@@ -6,6 +6,7 @@ import {
   LIMITE_DEL_LABIO_MM,
   LIMITE_PARA_COLOCAR_MM,
   avisoDelClicSinEfecto,
+  bajarAlMusculo,
   correrElApoyo,
   decidirElClicDelSeparador,
   invertirLaDireccion,
@@ -14,6 +15,7 @@ import {
 } from '@/lib/abordajePorPlanos'
 import { retraerVertices } from '@/lib/retraccion'
 import { aplicarUnaRetraccion, estadoDeLasRetracciones, retraccionActivaDe, type RetraccionDeMusculo } from '@/components/simulador/LienzoQuirurgico'
+import { labioDeLoApartado } from '@/components/simulador/exposicionEnLaEscena'
 
 /**
  * El abordaje por planos de corrido (P-004 E5, pedidos 8 y 10 de Cristóbal).
@@ -233,5 +235,115 @@ describe('cortar un músculo retraído', () => {
 
   it('volver a pinchar un músculo cuya malla cambió parte de las posiciones de ahora y no de las viejas', () => {
     expect(lienzo).toContain('previa && previa.original.length === atributo.array.length ? previa.original')
+  })
+})
+
+/**
+ * «Al músculo» sin herida en el músculo (D-466). Cristóbal, en el clavo tibial: abrió el peritenon y los Farabeuf «no se
+ * profundizaron más allá de la fascia». El tendón rotuliano no se corta para pasar: se aparta entero.
+ */
+describe('bajar al músculo sin herida en él', () => {
+  const bajo = {
+    heridaBajoLaHoja: false,
+    hayHeridasEnElMusculo: false,
+    deMano: true,
+    debajo: 'musculo' as const,
+    loApartaOtro: false,
+    nombre: 'Recto femoral izquierdo',
+  }
+
+  it('con el peritenon abierto, la hoja de mano baja y aparta entero el tendón de debajo', () => {
+    expect(bajarAlMusculo(bajo)).toEqual({ accion: 'apartar-entero' })
+    // También con heridas del músculo en otra parte del campo: la que manda es la de debajo de la hoja.
+    expect(bajarAlMusculo({ ...bajo, hayHeridasEnElMusculo: true })).toEqual({ accion: 'apartar-entero' })
+  })
+
+  it('con una herida del músculo bajo la hoja se apoya en su labio, como antes', () => {
+    expect(bajarAlMusculo({ ...bajo, heridaBajoLaHoja: true, hayHeridasEnElMusculo: true })).toEqual({ accion: 'a-su-herida' })
+  })
+
+  it('un autoestático no aparta un tendón entero: abre los dos labios y necesita una herida', () => {
+    const d = bajarAlMusculo({ ...bajo, deMano: false })
+    expect(d.accion).toBe('quedarse')
+    // El aviso de siempre, palabra por palabra.
+    expect(d.accion === 'quedarse' && d.aviso).toBe('Todavía no hay herida en el músculo: ábrala con el bisturí profundo o con la disección roma.')
+    const conOtras = bajarAlMusculo({ ...bajo, deMano: false, hayHeridasEnElMusculo: true })
+    expect(conOtras.accion === 'quedarse' && conOtras.aviso).toBe('Ahí no hay herida en el músculo: el separador se queda donde está.')
+  })
+
+  it('sin nada blando debajo se queda, y lo dice: sobre el hueso o con la fascia todavía cerrada', () => {
+    const hueso = bajarAlMusculo({ ...bajo, debajo: 'hueso' })
+    expect(hueso.accion).toBe('quedarse')
+    expect(hueso.accion === 'quedarse' && hueso.aviso).toMatch(/hueso/)
+    const fascia = bajarAlMusculo({ ...bajo, debajo: 'fascia-cerrada' })
+    expect(fascia.accion === 'quedarse' && fascia.aviso).toMatch(/fascia sigue cerrada/)
+    const nada = bajarAlMusculo({ ...bajo, debajo: 'nada' })
+    expect(nada.accion === 'quedarse' && nada.aviso).toBe('Todavía no hay herida en el músculo: ábrala con el bisturí profundo o con la disección roma.')
+  })
+
+  it('lo que ya aparta la hoja de enfrente no lo aparta también esta: un tendón entero no se corre hacia los dos lados', () => {
+    const d = bajarAlMusculo({ ...bajo, loApartaOtro: true })
+    expect(d.accion).toBe('quedarse')
+    expect(d.accion === 'quedarse' && d.aviso).toMatch(/^El otro separador ya aparta «Recto femoral izquierdo» hacia su lado/)
+    expect(d.accion === 'quedarse' && d.aviso).toMatch(/corte a lo largo con el bisturí profundo/)
+    // Sin género: en la cadera lo de debajo es la cintilla iliotibial, y «ya lo aparta… divídalo» salía en masculino.
+    const cintilla = bajarAlMusculo({ ...bajo, loApartaOtro: true, nombre: 'Cintilla iliotibial derecha' })
+    expect(cintilla.accion === 'quedarse' && cintilla.aviso).not.toMatch(/ya lo aparta|abrirlo|divídalo|entero/)
+  })
+
+  it('una banda más ancha de lo que la hoja corre no se aparta de una pieza: se pide cortarla a lo largo', () => {
+    // La cadera del PFNA (2026-11-28): bajo la fascia lata está la cintilla iliotibial, y apartada con la hoja abierta del
+    // todo seguía tapando la línea de la herida.
+    const cintilla = { ...bajo, nombre: 'Cintilla iliotibial derecha', demasiadoAncho: true }
+    const d = bajarAlMusculo(cintilla)
+    expect(d.accion).toBe('quedarse')
+    expect(d.accion === 'quedarse' && d.aviso).toBe(
+      'Ni con la hoja abierta del todo se despeja la herida: «Cintilla iliotibial derecha» sigue debajo, de lado a lado. Para pasar, corte a lo largo con el bisturí profundo.',
+    )
+    // La herida sigue mandando, y lo de antes de probar también: el ancho solo se mira para lo que se iba a apartar.
+    expect(bajarAlMusculo({ ...cintilla, heridaBajoLaHoja: true })).toEqual({ accion: 'a-su-herida' })
+    const hueso = bajarAlMusculo({ ...cintilla, debajo: 'hueso' })
+    expect(hueso.accion === 'quedarse' && hueso.aviso).toMatch(/^Bajo la hoja está el hueso/)
+    // Sin el ancho medido, la misma entrada aparta.
+    expect(bajarAlMusculo({ ...cintilla, demasiadoAncho: false })).toEqual({ accion: 'apartar-entero' })
+  })
+
+  it('el borde que la hoja engancha está donde la retracción deja su apoyo, también con el nodo escalado y girado', () => {
+    // El tendón dentro de un nodo con escala 2 y un giro: si `labioDeLoApartado` y `aplicarUnaRetraccion` contaran el corrimiento
+    // distinto, la hoja quedaría lejos del tendón que dice sostener.
+    const padre = new THREE.Group()
+    padre.scale.setScalar(2)
+    padre.rotation.set(0.3, -0.5, 0.2)
+    padre.position.set(0.1, 0.4, -0.2)
+    const malla = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.04, 0.04, 20, 2, 2), new THREE.MeshStandardMaterial())
+    padre.add(malla)
+    padre.updateMatrixWorld(true)
+    const posiciones = malla.geometry.getAttribute('position') as THREE.BufferAttribute
+    // Un vértice de la cara de arriba, en el medio: ahí se apoya la hoja.
+    const apoyo = new THREE.Vector3(0, 0.02, 0)
+    let indice = -1
+    for (let i = 0; i < posiciones.count; i++) {
+      if (new THREE.Vector3().fromBufferAttribute(posiciones, i).distanceTo(apoyo) < 1e-9) indice = i
+    }
+    expect(indice).toBeGreaterThanOrEqual(0)
+    const r: RetraccionDeMusculo = {
+      id: 1,
+      nodo: 'Recto_femoral_izquierdo_1',
+      nombre: 'Farabeuf',
+      malla,
+      original: Float32Array.from(posiciones.array as ArrayLike<number>),
+      apoyo,
+      direccion: new THREE.Vector3(1, 0, 1).normalize(),
+      aperturaMm: 18,
+      maximoMm: 40,
+    }
+    expect(aplicarUnaRetraccion(r, 0.001)).toBe(true)
+    const dondeQuedo = malla.localToWorld(new THREE.Vector3().fromBufferAttribute(posiciones, indice))
+    const labio = labioDeLoApartado(r, 0.001)
+    // Las posiciones de la malla son de 32 bits: a la milésima de milímetro (1 mm = 0,001 aquí) es el mismo punto.
+    expect(labio.ahora.distanceTo(dondeQuedo)).toBeLessThan(1e-6)
+    expect(labio.reposo.distanceTo(malla.localToWorld(apoyo.clone()))).toBeLessThan(1e-6)
+    // Y se corrió de verdad lo que dice la apertura: 18 mm, que con la escala 2 del nodo son 36 en el mundo.
+    expect(labio.ahora.distanceTo(labio.reposo)).toBeCloseTo(0.036, 6)
   })
 })

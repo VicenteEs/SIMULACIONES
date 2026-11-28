@@ -86,11 +86,13 @@ describe('centroDeLaImagen', () => {
   })
 })
 
-describe('el zoom hasta 4× (D-175)', () => {
-  it('admite de 0,6 a 4 y lo demás se recorta; lo que no es un número vuelve a 1', () => {
+describe('el zoom hasta 8× (D-175, D-466)', () => {
+  it('admite de 0,6 a 8 y lo demás se recorta; lo que no es un número vuelve a 1', () => {
     expect(ZOOM_MINIMO_DE_LA_IMAGEN).toBe(0.6)
-    expect(ZOOM_MAXIMO_DE_LA_IMAGEN).toBe(4)
-    expect(limitarZoom(9)).toBe(4)
+    expect(ZOOM_MAXIMO_DE_LA_IMAGEN).toBe(8)
+    expect(limitarZoom(9)).toBe(8)
+    expect(limitarZoom(20)).toBe(8)
+    expect(limitarZoom(6)).toBe(6)
     expect(limitarZoom(0.1)).toBe(0.6)
     expect(limitarZoom(2.5)).toBe(2.5)
     expect(limitarZoom(NaN)).toBe(1)
@@ -100,8 +102,16 @@ describe('el zoom hasta 4× (D-175)', () => {
     expect(topeDelDesplazamiento(1)).toBe(TOPE_DEL_DESPLAZAMIENTO)
     expect(topeDelDesplazamiento(0.6)).toBe(TOPE_DEL_DESPLAZAMIENTO)
     expect(topeDelDesplazamiento(4)).toBeCloseTo(TOPE_DEL_DESPLAZAMIENTO * 4, 9)
-    // Y un zoom fuera de rango no abre el tope más allá de 4×.
-    expect(topeDelDesplazamiento(40)).toBeCloseTo(TOPE_DEL_DESPLAZAMIENTO * 4, 9)
+    expect(topeDelDesplazamiento(8)).toBeCloseTo(TOPE_DEL_DESPLAZAMIENTO * 8, 9)
+    // Y un zoom fuera de rango no abre el tope más allá de 8×.
+    expect(topeDelDesplazamiento(40)).toBeCloseTo(TOPE_DEL_DESPLAZAMIENTO * 8, 9)
+  })
+
+  it('con 8× se llega igual al extremo del hueso: el tope crece con el zoom', () => {
+    // A 8× el hueso entero mide ocho radios de ancho y su extremo queda a unos cuatro del centro.
+    const lejos = arrastrarLaImagen(SIN_DESPLAZAMIENTO, 0, -20000, 192, 8)
+    expect(lejos.y).toBeGreaterThan(4)
+    expect(lejos.y).toBeCloseTo(TOPE_DEL_DESPLAZAMIENTO * 8, 9)
   })
 
   it('con 4× se puede llegar al extremo del hueso, que con el tope de 1× quedaba fuera de alcance', () => {

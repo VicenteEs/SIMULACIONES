@@ -324,8 +324,8 @@ vista, no el modelo), y cada instrumento hace en él lo que hace en pabellón: l
 Adson van de a dos, los separadores se apoyan en la piel o en el músculo, la tijera de
 Metzenbaum corta o diseca por tensión, y la fluoroscopia enseña su imagen en un recuadro sin
 tocar la escena (D-173). En «Mover», el trozo de hueso que se agarra trae flechas para moverlo
-y aros para girarlo en cada eje (D-174). La fluoroscopia se acerca hasta 4× y su recuadro se
-ensancha a gusto; el seguimiento del panel separa al equipo de los residentes (D-175).
+y aros para girarlo en cada eje (D-174). La fluoroscopia se acerca hasta 8× (D-466; 4× en D-175) y su
+recuadro se ensancha a gusto; el seguimiento del panel separa al equipo de los residentes (D-175).
 
 El convenio del que depende todo: **el modelo se exporta reducido** y el caso
 declara cuánto está desplazado al empezar. La posición correcta es siempre el
@@ -394,6 +394,7 @@ Guía completa: [docs/SERVIDOR.md](docs/SERVIDOR.md).
 | [docs/ESQUEMA-DE-LA-BASE-DE-DATOS.md](docs/ESQUEMA-DE-LA-BASE-DE-DATOS.md) | Foto del esquema de PostgreSQL al 21 de octubre: cómo parte Payload cada colección en tablas, el mapa de relaciones y las tablas por grupo. Para leer la base a mano; la verdad sigue siendo `src/collections` |
 | [docs/DOCUMENTO-BASE-PARA-POSTULACIONES.docx](docs/DOCUMENTO-BASE-PARA-POSTULACIONES.docx) | Texto base para postular a fondos (también en [PDF](docs/DOCUMENTO-BASE-PARA-POSTULACIONES.pdf)): resumen, problema, alternativas y estado del proyecto al 18 de octubre, con lo que falta marcado «por completar» |
 | [docs/marca/](docs/marca/) | Los dos logotipos originales en alta resolución, con fondo transparente |
+| [docs/marketing/](docs/marketing/) | El marketing: el contexto del producto (qué se puede afirmar y con qué fuente, la oferta, las reglas y los huecos) y el tablero (decisiones pendientes, iniciativas, métricas). Los lee y los mantiene la skill de `.claude/skills/marketing/` (D-467) |
 | [despliegue/paginas/LEEME.md](despliegue/paginas/LEEME.md) | Cómo encaja esta plataforma junto a las otras páginas del servidor compartido |
 | [archivo/LEEME.md](archivo/LEEME.md) | Qué es el prototipo que se conserva y por qué su contenido no se cargó |
 

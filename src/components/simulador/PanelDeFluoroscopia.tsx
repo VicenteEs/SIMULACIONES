@@ -31,7 +31,7 @@ import type { AyudasDeEscopia } from './LienzoQuirurgico'
 import type { ExposicionDelCaso } from '@/lib/relojesDelCaso'
 
 /** Los acercamientos que se piden de un toque; el deslizador y la rueda cubren lo que hay entre medias. */
-const ZOOMS_RAPIDOS = [1, 2, 4] as const
+const ZOOMS_RAPIDOS = [1, 2, 4, 8] as const
 
 /** Cuánto se acerca o aleja cada «muesca» de la rueda sobre la imagen. */
 const FACTOR_DE_LA_RUEDA = 1.12
@@ -49,7 +49,7 @@ const enEspanol = (n: number) => n.toFixed(1).replace('.', ',')
  * fractura o la punta del clavo caiga en el centro. Arrastrar hacia arriba sube la extremidad por la imagen, y
  * con el teclado lo hacen las flechas. El lienzo de la izquierda no se entera: no se mueve nada del paciente.
  *
- * Desde D-175 se acerca hasta 4× (deslizador, tres botones y la rueda sobre la imagen) y el recuadro se ensancha o se
+ * Desde D-175 se acerca (deslizador, botones y la rueda sobre la imagen), hasta 8× desde D-466, y el recuadro se ensancha o se
  * estrecha: un borde que se arrastra, y un deslizador «Tamaño» para quien no puede arrastrar —teclado, dedo
  * torpe—. Más ancho no es solo más grande: la imagen se redibuja con más píxeles (`ladoDeLaImagen`), o agrandada
  * se vería borrosa.

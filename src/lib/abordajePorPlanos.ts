@@ -47,6 +47,91 @@ export const LIMITE_PARA_COLOCAR_MM = 30
  */
 export const HONDURA_PARA_CAMBIAR_DE_PLANO_MM = 80
 
+/**
+ * Lo que hay bajo la ventana que sostiene un separador, mirado desde su herida hacia dentro: un músculo o un tendón, el
+ * hueso (sin nada blando delante), la fascia sin abrir (una hoja de la piel en un caso sin herida en ella), o nada al
+ * alcance de la hoja.
+ */
+export type LoQueHayBajoLaHoja = 'musculo' | 'hueso' | 'fascia-cerrada' | 'nada'
+
+export type BajadaAlMusculo =
+  /** Hay herida del músculo bajo la hoja: se apoya en su labio, lo de siempre. */
+  | { accion: 'a-su-herida' }
+  /** No la hay, pero sí un músculo o un tendón entero: la hoja baja, lo engancha por el borde y lo aparta hacia su lado. */
+  | { accion: 'apartar-entero' }
+  /** El separador se queda donde está; `aviso` dice por qué y qué hacer. */
+  | { accion: 'quedarse'; aviso: string }
+
+export interface EntradaDeLaBajada {
+  /** Hay una herida del músculo junto a la hoja (la que tenía guardada, o una a menos de 40 mm de donde baja). */
+  heridaBajoLaHoja: boolean
+  /** Hay alguna herida del músculo en el campo, aunque no bajo esta hoja. */
+  hayHeridasEnElMusculo: boolean
+  /** Solo una hoja de mano tira de un lado; un autoestático abre los dos y necesita una herida que abrir. */
+  deMano: boolean
+  debajo: LoQueHayBajoLaHoja
+  /** Otro separador ya aparta esa misma estructura hacia su lado: un tendón entero no se aparta hacia los dos. */
+  loApartaOtro: boolean
+  /** Cómo se llama lo de debajo, para decirlo («Recto femoral izquierdo»). */
+  nombre?: string
+  /**
+   * Apartado de prueba con la hoja abierta del todo, lo de debajo sigue tapando la línea de la herida: es una banda más ancha
+   * de lo que la hoja corre, como la cintilla iliotibial sobre el trocánter. Se sabe después de probarlo, así que quien llama
+   * pregunta dos veces: la primera sin esto, y la segunda con lo que vio.
+   */
+  demasiadoAncho?: boolean
+}
+
+/**
+ * Qué hace «Al músculo» con un separador que sostiene la fascia (D-466).
+ *
+ * Bajar un separador al músculo exigía una herida en el músculo, y en un abordaje por planos eso es lo de menos: abierto el
+ * peritenon, el tendón rotuliano no se corta, se aparta. Cristóbal (2026-11-28), en el caso del clavo: «hice incisión a
+ * peritenon y logré separar. Cuando quise pasar los farabeuf para separar el tendón, no se profundizaron más allá de la
+ * fascia». El separador decía «Todavía no hay herida en el músculo» y se quedaba arriba: la única salida era dividir el
+ * tendón, que es la otra técnica y no la que él hacía.
+ *
+ * Ahora, sin herida del músculo bajo la hoja, una de mano baja por la ventana y aparta entero lo que encuentra, sea un tendón
+ * o un vientre muscular, que es lo que se hace con un Farabeuf. La herida sigue mandando donde la hay: quien dividió el
+ * tendón a lo largo lo abre como siempre, por sus dos labios.
+ */
+export function bajarAlMusculo(e: EntradaDeLaBajada): BajadaAlMusculo {
+  if (e.heridaBajoLaHoja) return { accion: 'a-su-herida' }
+  const deSiempre = e.hayHeridasEnElMusculo
+    ? 'Ahí no hay herida en el músculo: el separador se queda donde está.'
+    : 'Todavía no hay herida en el músculo: ábrala con el bisturí profundo o con la disección roma.'
+  // Un autoestático abre los dos labios a la vez: sin herida no tiene qué abrir, y tirar de un tendón entero hacia los dos
+  // lados no se puede.
+  if (!e.deMano || e.debajo === 'nada') return { accion: 'quedarse', aviso: deSiempre }
+  // Lo que se aparta tiene que estar a la vista: por una fascia sin abrir la hoja no llega al tendón de debajo.
+  if (e.debajo === 'fascia-cerrada') {
+    return { accion: 'quedarse', aviso: 'Bajo la hoja la fascia sigue cerrada: ábrala con el bisturí profundo antes de apartar lo de debajo.' }
+  }
+  if (e.debajo === 'hueso') {
+    return { accion: 'quedarse', aviso: 'Bajo la hoja está el hueso: ahí no hay músculo ni tendón que apartar. El separador se queda donde está.' }
+  }
+  if (e.loApartaOtro) {
+    // El nombre va entre comillas y la frase sin género: es la etiqueta del modelo, y en la cadera es «Cintilla iliotibial
+    // derecha». Con «ya lo aparta… divídalo» la frase salía en masculino para una cintilla.
+    const que = e.nombre ? `«${e.nombre}»` : 'eso'
+    return {
+      accion: 'quedarse',
+      aviso: `El otro separador ya aparta ${que} hacia su lado: este sigue sosteniendo el borde. Para abrir por el medio, corte a lo largo con el bisturí profundo.`,
+    }
+  }
+  // Un tendón de 30 mm se corre de una pieza, una cintilla de 5 cm no: apartada, la herida seguiría mostrando cintilla, y la
+  // hoja diría que la aparta sin que se viera nada nuevo. Probado en la cadera del PFNA (2026-11-28): la hoja del lado al que la
+  // cintilla se extiende 19 mm la despejaba; la de enfrente, a 29 mm, no.
+  if (e.demasiadoAncho) {
+    const que = e.nombre ? `«${e.nombre}»` : 'lo de debajo'
+    return {
+      accion: 'quedarse',
+      aviso: `Ni con la hoja abierta del todo se despeja la herida: ${que} sigue debajo, de lado a lado. Para pasar, corte a lo largo con el bisturí profundo.`,
+    }
+  }
+  return { accion: 'apartar-entero' }
+}
+
 export interface EntradaDelClic {
   /** El papel de la pieza que se ve primero bajo el cursor (`piel`, `musculo`, `hueso`…), o `null` si no hay ninguna. */
   rolDelGolpe: string | null

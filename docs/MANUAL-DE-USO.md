@@ -855,7 +855,7 @@ lo denso se ve oscuro, como en la pantalla del pabellón. Con ella encendida apa
   hay que disparar otra vez. Las tomas **no cuentan** como exposición. En **Vídeo** la imagen es la
   de siempre, en vivo, y sí cuenta segundos. El modo que elija se recuerda en su navegador;
 - las proyecciones **AP**, **lateral** y **oblicua** (45°), que se eligen en el mismo recuadro;
-- un deslizador para **acercar** la imagen (hasta 4×);
+- un deslizador para **acercar** la imagen (hasta 8× desde D-466; antes, 4×), con los botones 1×, 2×, 4× y 8×;
 - los **Ajustes de imagen** (desde D-178): **Penetración** en kilovoltios (50 a 120; con pocos la
   imagen es más opaca y con muchos el rayo atraviesa más y se distingue lo que hay dentro del hueso
   o detrás del metal), **Contraste**, **Brillo** y un **filtro** (*Realzar bordes*, que marca la
@@ -991,7 +991,11 @@ sola al modo que le corresponde y el panel de su recuadro dice qué hacer con é
   fascia que tiene justo encima, si cae debajo de ella: a 30 mm o menos de su línea, a lo ancho o pasado el extremo,
   sin contar lo hondo que esté (D-367). Bajado con «A la fascia» o «Al músculo», pasa a abrir la incisión de ese plano que tiene debajo,
   y se sigue viendo: cuelga del borde de la piel de encima, como uno de la piel, con la pala bajando por la herida
-  (D-413). En el paso de la incisión de piel, la medida del panel es la de la piel: los trazos del bisturí profundo
+  (D-413). Si bajo la hoja no hay incisión del músculo pero sí un músculo o un tendón entero —el tendón
+  patelar con su peritenon ya abierto—, «Al músculo» lo aparta entero hacia el lado de la hoja, sin cortarlo,
+  y lo lleva consigo al abrir o cerrar el separador; «A la piel» o «A la fascia», soltarlo en la lista o
+  cortarlo devuelven el separador a la fascia (D-466). Si es más ancho de lo que la hoja alcanza a correr
+  —la cintilla iliotibial sobre el trocánter—, la hoja se queda y pide cortarlo a lo largo con el bisturí profundo. En el paso de la incisión de piel, la medida del panel es la de la piel: los trazos del bisturí profundo
   hechos en ese mismo paso no la cambian (D-414). Para corregir una incisión mal trazada, ciérrela desde esa lista (o «Borrar trazo»,
   que deshace el último trazo con todo lo que hizo: los pedazos de un cruce y el acortar o alargar la
   incisión que tocó) y trace otra. El **borde rojo** de una incisión recién hecha desaparece en

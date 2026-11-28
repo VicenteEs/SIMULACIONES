@@ -112,6 +112,12 @@ export interface SeparadorColocado {
    * —lo que se puso antes de que hubiera herida, o la separación roma de una disección— abre la de su capa.
    */
   incision?: number
+  /**
+   * Lo que aparta entero una hoja bajada al músculo sin herida que abrir allí (D-466): el número de la retracción del
+   * tendón o del músculo que engancha por el borde, y el plano del que bajó. Sigue siendo de la incisión de ese plano, que
+   * es la ventana por la que entra, y vuelve a él si la retracción se suelta o un corte la deshace.
+   */
+  aparta?: { retraccion: number; desde: 'piel' | 'fascia' }
 }
 
 /**
