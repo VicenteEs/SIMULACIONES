@@ -1521,6 +1521,9 @@ export function ConsolaQuirurgica({
     guardarLaMesa(nueva)
   }, [])
   const [panoPuesto, setPanoPuesto] = useState(true)
+  // Con la piel y las fascias translúcidas (D-469). Empieza apagado: el paciente se ve como es, y quien necesita el
+  // tendón lo enciende.
+  const [pielTranslucida, setPielTranslucida] = useState(false)
   // Con el marco del editor abierto el paño va puesto diga lo que diga «Capas»: no se ajusta la ventana de una
   // tela que no se ve. Es un valor derivado y no un cambio del interruptor, para que al cerrar el marco vuelva
   // a estar como el autor lo tenía.
@@ -7200,6 +7203,21 @@ instrumentoElegido ? (
                 </li>
               )
             })}
+            {/* La palpación que la pantalla no da (D-469): se ve el tendón sobre el que se traza. No es una capa —todo
+                sigue encendido y el bisturí corta la piel igual—, pero se busca donde ellas. También en evaluación: ahí
+                ya se puede apagar la piel entera, que enseña más. */}
+            {piezas.some((p) => capaDelRol(p.rol) === 'piel' || capaDelRol(p.rol) === 'fascia') ? (
+              <li>
+                <label
+                  className="consola-interruptor"
+                  title="La piel y las fascias se ven a través, para encontrar lo que en pabellón se palpa. El bisturí corta igual."
+                >
+                  <span>Piel translúcida</span>
+                  <input type="checkbox" role="switch" checked={pielTranslucida} onChange={(e) => setPielTranslucida(e.target.checked)} />
+                  <span className="consola-interruptor-pista" aria-hidden />
+                </label>
+              </li>
+            ) : null}
           </ul>
         </div>
       </div>
@@ -7591,6 +7609,7 @@ instrumentoElegido ? (
             modeloDelImpactador={enclavado?.impactadorMontado ? urlDelImpactadorDeLaMesa : null}
             campo={caso.campo ?? null}
             panoALaVista={panoALaVista}
+            pielTranslucida={pielTranslucida}
             alCambiarElCampo={setCampoMontado}
             url={caso.modeloUrl}
             piezas={piezas}

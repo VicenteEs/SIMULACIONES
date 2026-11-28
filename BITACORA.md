@@ -15977,7 +15977,7 @@ Lo reproduje en una copia local de ese caso (2836, en la base desechable): piel,
 - (−) El aviso dice «Recto femoral izquierdo» y no «tendón patelar», porque así se llama la malla en la pierna del atlas.
 - (−) Con el tendón apartado hacia un lado, la hoja de enfrente encuentra el hueso y se queda en la fascia. Para separar el tendón hacia los dos lados hay que dividirlo a lo largo.
 - (−) Un autoestático sigue necesitando la herida del músculo para bajar.
-- (−) En la cadera la cintilla iliotibial sigue siendo músculo. Hay que cortarla dos veces —la fascia lata y después la cintilla— aunque en pabellón es una sola fascia, que se incide en línea con la piel. Tratarla como fascia cambiaría todos los modelos que la tienen (capas, cierre, la retracción del «Separar»), y queda para que lo decida el dueño.
+- (−) En la cadera la cintilla iliotibial sigue siendo músculo. Hay que cortarla dos veces —la fascia lata y después la cintilla— aunque en pabellón es una sola fascia, que se incide en línea con la piel. Tratarla como fascia cambiaría todos los modelos que la tienen (capas, cierre, la retracción del «Separar»), y queda para que lo decida el dueño. *Lo resolvió D-468.*
 - (−) La prueba del ancho mira un solo punto, el de la línea de la herida a la altura de la hoja. Un tendón que la incisión deja muy de lado podría despejar la línea sin despejar la ventana, o al revés.
 - (−) A 8× no aparece detalle dentro del hueso, porque el modelo no lo trae: la cortical y la medular son una sola sombra a cualquier aumento.
 
@@ -16064,6 +16064,92 @@ Lo reproduje en una copia local de ese caso (2836, en la base desechable): piel,
 *Desplegado* con D-466, en `127c863`: en ved a las 11:54:49 y en Contabo a las 12:38:03, el 2026-11-28. El guion nuevo ya está en el anfitrión de los dos. El respaldo del despliegue es solo de la base, como dice arriba, así que la huella de los medios (`backups/.huella-de-medios`) aparece con el respaldo de las 03:00 siguiente. Esa misma noche, ved poda 16 de sus propios paquetes de medios, los de más de 14 días (30 GB). Medido a esa hora:
 - Contabo: 67 GB libres de 193.
 - ved: 529 GB libres de 937.
+
+### D-468 · 2026-11-28 · vigente · pedido del dueño · resuelve un (−) de D-466
+**La cintilla iliotibial entra en el caso como fascia: se abre con la fascia lata, de un solo trazo del bisturí profundo, y se enciende y se apaga con la capa «Fascia».**
+
+*Qué pasó.* En la cadera, D-466 dejó anotado que la cintilla salía músculo y había que cortarla dos veces: la fascia lata y después la cintilla, aunque en pabellón son una sola lámina que se incide en línea con la piel. Y que «Al músculo» la encontraba más ancha de lo que la hoja corre. Propuse tratarla como fascia y el dueño, el 2026-11-28: «si no se hizo quiero hacerlo».
+
+*Por qué salía músculo.* BodyParts3D la mete en el esqueleto. `correcciones-de-sistema.json` la pasa al conectivo, y el conectivo da músculo (`ROL_DE_SISTEMA`). Así la exportaba el taller, con su nombre original al lado (`extras.nombreOriginal`).
+
+*Lo que cambia.*
+- **El papel se corrige por el nombre, no el sistema.** `PAPEL_POR_NOMBRE` (`clasificacion.ts`) dice que «Right iliotibial tract» y «Left iliotibial tract» son fascia, y `rolDeLaPieza` lo consulta antes de mirar el sistema. Lo usan el exportador, para el rol que escribe, y la comprobación de «solo se parte un hueso».
+  - Con el sistema «fascia-profunda» habría bastado una línea en el JSON, pero `fasciasDeLaZona` daría la zona por servida y no generaría la fascia lata: el muslo saldría con la cintilla sola.
+  - El visor del atlas la pintaría translúcida, como pinta las envolturas.
+  - Y `atribucion.mjs` declararía en el ATRIBUCION.md un cambio de sistema que no hubo: solo cambia su papel en la consola.
+- **Los modelos ya exportados se ponen al día solos.** Traen «músculo» y su nombre original. `rolDelArchivo` (`piezasDelCaso.ts`) cambia a fascia el «músculo» de un objeto cuyo nombre original está en la tabla, igual que ya cambiaba los vasos por el sistema (P-012 E6). Sin esto, solo la tendrían bien los modelos que se volvieran a exportar. Otro papel escrito en el archivo no se toca: ese lo eligió alguien.
+- **La migración, para las filas ya declaradas.** Una pieza declarada en el caso manda sobre el archivo, y el botón «Rellenar desde el modelo» la había dejado «músculo» donde se pulsó. Medido el 2026-11-28, solo leyendo: en ved y en Contabo, una fila en el caso 11 (`Cintilla_iliotibial_izquierda_1`) y otra en sus versiones. `20261128_120000_cintilla_iliotibial_como_fascia` pasa a fascia las filas «músculo» cuyo nodo empieza por «Cintilla_iliotibial», en `cirugias_piezas` y en `_cirugias_v_version_piezas`. Solo datos: la instantánea es la de la anterior.
+  - Una orden por tabla, cada una en su `execute`. La primera versión las llevaba juntas, y con el patrón como parámetro la consulta sale preparada: PostgreSQL no admite dos órdenes en una, y el despliegue se habría parado ahí.
+  - El guion bajo del LIKE va escapado, para que valga solo el guion bajo.
+
+*Qué se probó.*
+- `cintillaComoFascia.test.ts`, nuevo:
+  - `rolDeLaPieza` para los dos lados, y que otro conectivo sigue en músculo;
+  - que los dos nombres existen en `catalogo.json` y siguen en el conectivo. Si el atlas se regenera con otro nombre, la tabla dejaría de servir sin que nada fallara, y esta prueba es ese fallo;
+  - lo que exporta hoy `agruparParaGlb`;
+  - el modelo de antes, en el taller y en la consola;
+  - que solo se corrige el «músculo»;
+  - que la fila declarada manda;
+  - y que la migración está en la lista, con una orden por `execute`.
+- En el navegador, en la copia local del PFNA de P-017 (2834):
+  - la cintilla se apaga y se enciende con «Fascia»;
+  - un solo trazo del bisturí profundo abre `Fascia_lata_derecha` y `Cintilla_iliotibial_derecha_1` juntas.
+
+*Consecuencias.*
+- (+) La cadera se abre como en pabellón: la piel, y después la fascia lata con la cintilla, de un corte.
+- (+) Los casos armados con modelos de antes no hay que volver a exportarlos.
+- (+) «Al músculo» ya no se topa con la cintilla: se abrió con la fascia.
+- (−) No se probó en el navegador qué dice «Al músculo» sobre el glúteo medio con la cintilla abierta. Si resulta más ancho que la hoja, pedirá dividirlo a lo largo, que es lo que se hace en pabellón.
+- (−) La corrección solo alcanza a la cintilla suelta. Fundida con su sistema, en un modelo con estructuras fundidas, va en el objeto «connective» con los tendones, y ese objeto sigue siendo músculo.
+- (−) Bajar la migración devuelve al músculo toda cintilla que sea fascia, también una que alguien hubiera puesto así a mano después. No queda rastro de cuál era cuál.
+
+### D-469 · 2026-11-28 · vigente · pedido de Cristóbal y del dueño · amplía P-015 (la fascia maciza)
+**Un interruptor «Piel translúcida» en «Capas» deja ver a través de la piel y de las fascias, para trazar sobre lo que en pabellón se palpa. El bisturí corta igual.**
+
+*Qué pasó.* Cristóbal pidió ver el flexor radial del carpo a través de la piel en el abordaje del radio distal, para poner la incisión sobre él como cuando se palpa. Revisado, no se podía:
+- las capas solo se encienden o se apagan;
+- y la fascia va maciza a propósito desde P-015, así que con la piel apagada el tendón seguía tapado.
+
+Propuse un interruptor, y el dueño: «si no se hizo quiero hacerlo». Con eso se dio por respondido que basta la transparencia, sin rayos ni contorno dibujado.
+
+*Lo que cambia.*
+- **`translucirLaPiel`** (`aspectoDelPaciente.ts`) deja los materiales con aspecto de piel y de fascia al 35 % de opacidad (`OPACIDAD_DE_LA_PIEL_TRANSLUCIDA`).
+  - Sin escribir en la profundidad: escribiendo, el músculo de debajo no se dibujaría y la piel lo taparía igual que maciza.
+  - Esconde el vello: los pelos son opacos, y con la piel translúcida quedarían flotando sobre el tendón.
+  - Al quitarlo, la fascia vuelve a maciza, que es como la pone `materialConAspecto`, y la piel a lo que traía su material del archivo.
+  - Devuelve si cambió algo, para no redibujar por nada.
+- **Lo que se viste después sale translúcido.** El estado vive en el aspecto (`AspectoDelModelo.translucida`), y `vestirElModelo` lo aplica al terminar. La consola vuelve a vestir el modelo al cambiar los papeles o al cargar la sesión; sin esto, una fascia vestida con el interruptor puesto saldría maciza en medio de las translúcidas.
+- **El interruptor**, en «Capas», después de las capas, con el mismo aspecto que «Paño». Sale solo si el caso tiene piel o fascia. Empieza apagado en cada sesión: el paciente se ve como es, y quien necesita el tendón lo enciende.
+- **Solo cambia cómo se pinta.** Los rayos del bisturí, de los separadores y del cursor no miran la opacidad: la piel se sigue cortando primero, y lo de debajo no se toca a través de ella.
+- **También en evaluación.** Ahí ya se puede apagar la piel entera, que enseña más.
+
+*Qué se probó.*
+- `aspectoDelPaciente.test.ts`, tres casos nuevos:
+  - la piel y la fascia translúcidas, sin profundidad y sin vello, con el músculo sin tocar;
+  - al quitarlo, la fascia maciza y la piel con lo de su archivo, también una piel que ya venía algo transparente;
+  - lo vestido después, translúcido.
+- En el navegador, en la copia local del clavo tibial (2836): con el interruptor se ven la rótula, la tibia y los vasos bajo la piel y la fascia de la rodilla. Al quitarlo, la imagen vuelve a ser la misma, al byte.
+- En el navegador, en un radio distal armado para esto en la base desechable (2837): el antebrazo derecho del atlas, exportado con la función del taller y con el radio partido al 88 %. Ningún servidor tiene un caso de radio distal: los dos tienen solo el caso 11.
+  - Con el interruptor se ven bajo la piel los tendones del antebrazo y la arteria radial. En el tercio medio, lo primero bajo la piel y las dos fascias es el flexor radial del carpo.
+  - La incisión de 66 mm sobre él se trazó con la piel translúcida. Al apagarlo, la piel volvió a ser opaca, con la herida abierta.
+
+*Consecuencias.*
+- (+) Se traza la incisión sobre el tendón que se busca, sin apagar la piel ni perder dónde está el borde.
+- (−) Cristóbal todavía no lo ha mirado en un caso suyo.
+- (−) En ese antebrazo exportado la piel no cubre la cara volar del tercio distal: ahí lo primero que se ve es la fascia superficial, con el interruptor o sin él. No se averiguó si el hueco viene del atlas o del recorte de la piel al exportar.
+- (−) Las piezas translúcidas no se ordenan entre sí. Donde la piel y la fascia se cruzan muy de cerca, una puede verse por delante de la otra desde algunos ángulos.
+- (−) El interruptor no se guarda con la sesión. Al recargar, la piel vuelve a ser opaca.
+
+*Puertas, en esta máquina (2026-11-28), sobre D-468 y este cambio juntos:*
+- `typecheck` y `lint` sin errores; los 15 avisos de `lint` son los de siempre.
+- `test:coverage`: 8258 pasan y fallan 7.
+  - 3 son las del entorno, como en D-466: `directorioDeRespaldos` ×2 y `tableroDeRevision`.
+  - `autoria`, `crearComentarioDelTaller` ×2 y `respaldoCifrado` «si pg_dump falla» fallaron por la carga: las tres primeras se pasaron de los 5 s, y la cuarta encontró todavía el archivo que se estaba borrando. Corridas aparte pasan las 29.
+- `test:integration`: 409 de 409, con la base desechable migrada por `npm run db:pruebas`.
+- La migración, en esa base, con filas puestas a mano: la subida pasó a fascia solo las cintillas «músculo», en las piezas y en las versiones. Dejó la que era «hueso» y un nombre con espacio en lugar del guion bajo. La bajada las devolvió, y se volvió a subir. Las filas se borraron después.
+- El `build`.
+
+*Sin desplegar todavía.* Al desplegar, la migración cambia la fila de la cintilla del caso 11 en cada servidor.
 
 ### O-014 · 2026-09-06 · alta · resuelta
 **Anotar el último acceso dejaba el inicio de sesión colgado varios minutos.**

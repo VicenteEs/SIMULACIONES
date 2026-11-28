@@ -417,7 +417,8 @@ exportación las quita, y entonces el archivo sale como antes de que hubiera fas
 su nombre, su código y su papel, igual que el resto de las estructuras (con «estructuras fundidas» salen una por capa).
 Los casos que ya tiene en el simulador no cambian solos: abra la preparación en el taller, vuelva a exportar la pierna
 —la fascia saldrá recortada a lo que esa preparación contiene— y elíjala de nuevo en el caso («Rellenar desde el
-modelo» pone a cada pieza su papel; la fascia profunda es «Fascia»). El botón «Volver a exportar con estructuras separadas»
+modelo» pone a cada pieza su papel; la fascia profunda es «Fascia», y también la cintilla iliotibial, aunque el atlas la
+tenga entre los tejidos conectivos: D-468). El botón «Volver a exportar con estructuras separadas»
 del editor del caso solo aparece en modelos fundidos por sistema; los demás se vuelven a exportar desde el taller.
 
 ### Comentar una preparación o una pieza
@@ -994,8 +995,8 @@ sola al modo que le corresponde y el panel de su recuadro dice qué hacer con é
   (D-413). Si bajo la hoja no hay incisión del músculo pero sí un músculo o un tendón entero —el tendón
   patelar con su peritenon ya abierto—, «Al músculo» lo aparta entero hacia el lado de la hoja, sin cortarlo,
   y lo lleva consigo al abrir o cerrar el separador; «A la piel» o «A la fascia», soltarlo en la lista o
-  cortarlo devuelven el separador a la fascia (D-466). Si es más ancho de lo que la hoja alcanza a correr
-  —la cintilla iliotibial sobre el trocánter—, la hoja se queda y pide cortarlo a lo largo con el bisturí profundo. En el paso de la incisión de piel, la medida del panel es la de la piel: los trazos del bisturí profundo
+  cortarlo devuelven el separador a la fascia (D-466). Si es más ancho de lo que la hoja alcanza a correr, la hoja se queda y pide cortarlo a lo largo con el bisturí
+  profundo. La cintilla iliotibial no es uno de esos: es fascia, y se abre con la fascia lata de un solo trazo (D-468). En el paso de la incisión de piel, la medida del panel es la de la piel: los trazos del bisturí profundo
   hechos en ese mismo paso no la cambian (D-414). Para corregir una incisión mal trazada, ciérrela desde esa lista (o «Borrar trazo»,
   que deshace el último trazo con todo lo que hizo: los pedazos de un cruce y el acortar o alargar la
   incisión que tocó) y trace otra. El **borde rojo** de una incisión recién hecha desaparece en
@@ -1181,6 +1182,11 @@ sola al modo que le corresponde y el panel de su recuadro dice qué hacer con é
   la ventana. El paño se quita en “Capas”». El interruptor **«Paño»** de «Capas» lo quita y lo pone. Vale
   solo para esa sesión, y el colchón y la sábana se quedan. Para operar por detrás se da la vuelta al
   paciente. Un caso con un modelo que no salió del taller anatómico se ve como antes, sin colchón ni paño.
+- **Piel translúcida (D-469).** El interruptor **«Piel translúcida»** de «Capas», debajo de las capas, deja ver a
+  través de la piel y de las fascias, para trazar la incisión sobre lo que en pabellón se palpa: el flexor radial
+  del carpo en el radio distal, el tendón patelar en la rodilla. Esconde el vello mientras está puesto. Solo
+  cambia cómo se ve: el bisturí sigue cortando primero la piel, y lo de debajo no se toca a través de ella. Está
+  también en evaluación y vale solo para esa sesión; al recargar, la piel vuelve a ser opaca.
 - **Dar la vuelta al paciente (D-356).** «Supino» lo deja boca arriba y «Prono» boca abajo: el paciente rueda
   sobre el colchón durante algo más de un segundo, y mientras rueda no se opera. **«De pie» no lo levanta.**
   Sigue acostado y solo cambia desde dónde se le mira. Lo puesto sobre el paciente (separadores, placa, hilo)

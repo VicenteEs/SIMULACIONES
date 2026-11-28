@@ -78,6 +78,29 @@ export function rolDeSistema(sistema: string): RolDePieza {
 }
 
 /**
+ * Piezas que en la simulación no hacen el papel de su sistema, por su nombre original del atlas (D-468).
+ *
+ * La cintilla iliotibial es un engrosamiento de la fascia lata, y en pabellón se incide con ella, en línea con la
+ * piel, de un solo corte. Con el sistema «connective» salía músculo: el corte de la fascia no la abría, había que
+ * cortarla otra vez con el bisturí profundo, y «Al músculo» la encontraba debajo de la fascia, demasiado ancha para
+ * apartarla (D-466).
+ *
+ * Se corrige el papel y no el sistema. Con el sistema «fascia-profunda», `fasciasDeLaZona` daría la zona por servida
+ * y dejaría de añadir la fascia profunda generada —el muslo se quedaría sin fascia lata, con la cintilla sola—, el
+ * visor del atlas la pintaría translúcida como las envolturas, y la declaración de cambios de la licencia
+ * (`atribucion.mjs`) tendría que decir que se movió de sistema lo que solo cambia de papel en la consola.
+ */
+export const PAPEL_POR_NOMBRE: Readonly<Record<string, RolDePieza>> = {
+  'Right iliotibial tract': 'fascia',
+  'Left iliotibial tract': 'fascia',
+}
+
+/** El papel de una pieza del atlas: el que le corrige su nombre, o el de su sistema. */
+export function rolDeLaPieza(pieza: { nombre: string; sistema: string }): RolDePieza {
+  return PAPEL_POR_NOMBRE[pieza.nombre] ?? rolDeSistema(pieza.sistema)
+}
+
+/**
  * Estructuras que el atlas de origen clasifica en el sistema equivocado.
  *
  * BodyParts3D mete en el esqueleto los tres peroneos y los tibiales anterior y

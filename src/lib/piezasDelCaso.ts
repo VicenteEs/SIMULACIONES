@@ -9,7 +9,7 @@
  * cosas se ve mirando la pantalla, y las dos se ven mirando una prueba.
  */
 
-import { rolDeSistema } from '@/atlas/clasificacion'
+import { PAPEL_POR_NOMBRE, rolDeSistema } from '@/atlas/clasificacion'
 import { transformacionValida, type TransformacionRigida } from './transformacionRigida'
 
 export type RolDePieza = 'piel' | 'musculo' | 'hueso' | 'fragmento' | 'implante' | 'fascia' | 'vaso' | 'nervio'
@@ -85,8 +85,14 @@ const esRolDePieza = (valor: unknown): valor is RolDePieza =>
  * Solo ese cambio, y no rehacer el papel entero desde el sistema: el fragmento no sale de él (lo marca quien parte el
  * hueso en el taller), y la fascia superficial va con la piel aunque su sistema no sea el de la piel.
  */
-function rolDelArchivo(datos: { rol?: unknown; sistema?: unknown }): RolDePieza | null {
+function rolDelArchivo(datos: { rol?: unknown; sistema?: unknown; nombreOriginal?: unknown }): RolDePieza | null {
   if (!esRolDePieza(datos.rol)) return null
+  // La cintilla iliotibial salió «músculo» de todas las exportaciones hasta D-468. Su nombre original viaja al lado
+  // (`nombreOriginal`), y por él se pone al día, como los vasos por el sistema: sin esto, la cadera de cada caso ya
+  // armado seguiría pidiendo cortarla dos veces, y solo la tendrían bien los modelos exportados de nuevo.
+  if (datos.rol === 'musculo' && typeof datos.nombreOriginal === 'string' && Object.hasOwn(PAPEL_POR_NOMBRE, datos.nombreOriginal)) {
+    return PAPEL_POR_NOMBRE[datos.nombreOriginal]
+  }
   if (datos.rol === 'musculo' && typeof datos.sistema === 'string') {
     const deHoy = rolDeSistema(datos.sistema)
     if (esEstructuraNoble(deHoy)) return deHoy
@@ -123,7 +129,7 @@ export interface PropuestaDelModelo {
  */
 export function propuestaDelNodo(nodo: string, datos: unknown): PropuestaDelModelo | null {
   if (!nodo || !datos || typeof datos !== 'object') return null
-  const escrito = datos as { rol?: unknown; sistema?: unknown; etiqueta?: unknown; posicionReducida?: unknown }
+  const escrito = datos as { rol?: unknown; sistema?: unknown; nombreOriginal?: unknown; etiqueta?: unknown; posicionReducida?: unknown }
   const { etiqueta, posicionReducida } = escrito
   const rol = rolDelArchivo(escrito)
   if (!rol) return null
@@ -211,7 +217,7 @@ export function piezasConLasDelModelo<
   const anadidas: { nodo: string; rol: RolDePieza; etiqueta: string; posicionReducida?: TransformacionRigida }[] = []
   for (const { nodo, datos } of nodosDelModelo) {
     if (!nodo || declarados.has(nodo)) continue
-    const escrito = datos && typeof datos === 'object' ? (datos as { rol?: unknown; sistema?: unknown; etiqueta?: unknown }) : {}
+    const escrito = datos && typeof datos === 'object' ? (datos as { rol?: unknown; sistema?: unknown; nombreOriginal?: unknown; etiqueta?: unknown }) : {}
     let rol: RolDePieza | null = rolDelArchivo(escrito) ?? rolPorElNombre(nodo)
     if (!rol) continue
     if (rol === 'fragmento') {

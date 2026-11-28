@@ -659,10 +659,61 @@ export interface AspectoDelModelo {
   vestidos: Map<THREE.Mesh, Vestido>
   /** Las heridas sobre las que se escondió el vello la última vez: si no cambian, no se rehace. */
   firmaDeLasHeridas: string
+  /** La piel y las fascias, translúcidas (D-469). Vive aquí para que lo que se vuelva a vestir salga igual. */
+  translucida: boolean
 }
 
 export function crearAspectoDelModelo(): AspectoDelModelo {
-  return { vestidos: new Map(), firmaDeLasHeridas: '' }
+  return { vestidos: new Map(), firmaDeLasHeridas: '', translucida: false }
+}
+
+/**
+ * Cuánto se ve la piel con «Piel translúcida» encendido (D-469). Con 0,35, en la rodilla del clavo tibial, la rótula y
+ * la tibia se leen a través de la piel y de la fascia, y la piel sigue estando: se ve dónde se va a cortar. Más baja, la
+ * piel desaparecería y no se sabría sobre qué se traza; más alta, lo de debajo apenas asomaría. En el radio distal, que
+ * es donde se pidió, se miró en un antebrazo del atlas exportado para eso: se leen los tendones y la arteria radial, y
+ * en el tercio medio lo primero bajo la piel es el flexor radial del carpo.
+ */
+export const OPACIDAD_DE_LA_PIEL_TRANSLUCIDA = 0.35
+
+/**
+ * La piel y las fascias, translúcidas o como siempre (D-469): lo que en pabellón da la palpación. Un abordaje se traza
+ * sobre un tendón que se palpa —el del flexor radial del carpo, en el radio distal—, y en la pantalla no se palpa ni
+ * se ve el relieve. Las capas, que solo se encienden o se apagan, no sirven para eso: apagada la piel ya no hay dónde
+ * trazar. Lo que cambia es solo cómo se pinta: el bisturí corta la piel igual, porque el rayo no mira la opacidad.
+ *
+ * Las fascias también, porque van macizas a propósito (P-015) y, translúcida solo la piel, taparían el tendón igual.
+ * Sin escribir profundidad mientras tanto: si no, la piel taparía lo de detrás aunque se pinte clara. El vello se
+ * esconde: sus hebras son opacas, y sobre una piel translúcida quedarían flotando encima de lo que se quiere ver.
+ *
+ * Al apagarlo vuelve lo que `materialConAspecto` puso: la fascia maciza y la piel con lo de su archivo. Devuelve si
+ * cambió algo, para que quien llama pida un dibujo solo entonces.
+ */
+export function translucirLaPiel(a: AspectoDelModelo, translucida: boolean): boolean {
+  const antes = a.translucida
+  a.translucida = translucida
+  let cambio = false
+  for (const vestido of a.vestidos.values()) {
+    if (vestido.aspecto !== 'piel' && vestido.aspecto !== 'fascia') continue
+    const material = vestido.propio
+    const maciza = vestido.aspecto === 'fascia'
+    const transparente = translucida ? true : maciza ? false : vestido.original.transparent
+    const opacidad = translucida ? OPACIDAD_DE_LA_PIEL_TRANSLUCIDA : maciza ? 1 : vestido.original.opacity
+    const profundidad = translucida ? false : maciza ? true : vestido.original.depthWrite
+    if (material.transparent !== transparente || material.opacity !== opacidad || material.depthWrite !== profundidad) {
+      // Con otro `transparent` el programa es otro: sin `needsUpdate`, three.js seguiría con el de antes.
+      if (material.transparent !== transparente) material.needsUpdate = true
+      material.transparent = transparente
+      material.opacity = opacidad
+      material.depthWrite = profundidad
+      cambio = true
+    }
+    if (vestido.vello && vestido.vello.malla.visible === translucida) {
+      vestido.vello.malla.visible = !translucida
+      cambio = true
+    }
+  }
+  return cambio || antes !== translucida
 }
 
 const deInterfaz = (o: THREE.Object3D) =>
@@ -935,6 +986,8 @@ export function vestirElModelo(
       f.geometry.setAttribute(ATRIBUTO_DEL_MUSCULO, new THREE.BufferAttribute(valor, 1))
     }
   }
+  // Lo recién vestido sale con lo de siempre; con «Piel translúcida» encendido, se pone como el resto (D-469).
+  if (a.translucida) translucirLaPiel(a, true)
 }
 
 /**

@@ -359,7 +359,7 @@ import { agujerosSobrePeriostio, juicioDeLaExposicion, queHaceLaHoja, textoDeLoQ
 import { LARGO_DEL_ALAMBRE_MM, MAXIMO_DE_ALAMBRES, juzgarElAlambre, resumenDeLosAlambres, type EstadoDeLosAlambres } from '@/lib/alambreDeKirschner'
 import { emparejarNodos, normalizarNombreDeNodo } from '@/lib/emparejarNodos'
 import { restaurarLoColocado, serializarLoColocado } from './sesionDeLoColocado'
-import { crearAspectoDelModelo, soltarElAspecto, velloAlDia, vestirElModelo } from './aspectoDelPaciente'
+import { crearAspectoDelModelo, soltarElAspecto, translucirLaPiel, velloAlDia, vestirElModelo } from './aspectoDelPaciente'
 import { crearEntornoDePabellon, crearOclusion, montarElPabellon, ponerLaSala, prepararElRenderizador, type Oclusion } from './pabellon'
 import { crearElCampo, type CampoEnLaEscena } from './campoEnLaEscena'
 import { crearLaMesaEnLaEscena, type MesaEnLaEscena } from './mesaEnLaEscena'
@@ -1636,6 +1636,7 @@ export function LienzoQuirurgico({
   modeloDelImpactador = null,
   campo = null,
   panoALaVista = true,
+  pielTranslucida = false,
   alCambiarElCampo,
   mando,
 }: {
@@ -1902,6 +1903,11 @@ export function LienzoQuirurgico({
   campo?: CampoDelCaso | null
   /** El residente tiene puesto el paño. Se quita y se pone en «Capas»; el colchón y la sábana se quedan. */
   panoALaVista?: boolean
+  /**
+   * La piel y las fascias, translúcidas (D-469): se ve el tendón sobre el que se traza, como si se palpara. Solo cambia
+   * cómo se pintan; el bisturí corta igual.
+   */
+  pielTranslucida?: boolean
   /** Cambió el campo: se montó, se retiró, se le dio la vuelta al paciente o se movió la ventana. */
   alCambiarElCampo?: (estado: EstadoDelCampo) => void
   /**
@@ -2384,6 +2390,9 @@ export function LienzoQuirurgico({
   useEffect(() => {
     taller.current.campo?.mostrarElPano(panoALaVista)
   }, [panoALaVista])
+  useEffect(() => {
+    if (translucirLaPiel(aspecto.current, pielTranslucida)) taller.current.pedirDibujo?.()
+  }, [pielTranslucida])
   // Otro sitio para la mesa de la arsenalera, o el mismo «Libre» en otro punto. Va después de poner al día `ultimas`,
   // que es de donde lo lee quien la coloca.
   const claveDeLaMesa = `${lugarDeLaMesa}|${puntoLibreDeLaMesa?.x ?? ''}|${puntoLibreDeLaMesa?.z ?? ''}`

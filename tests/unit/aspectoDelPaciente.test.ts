@@ -6,6 +6,7 @@ import {
   CORTICAL_DE_LA_METAFISIS_MM,
   CORTICAL_DEL_ANILLO_MM,
   LINEA_DE_LO_DIFUSO,
+  OPACIDAD_DE_LA_PIEL_TRANSLUCIDA,
   aplicarAlSombreador,
   aspectoDe,
   campoDeLasTapas,
@@ -14,6 +15,7 @@ import {
   materialConAspecto,
   musculoDebajo,
   soltarElAspecto,
+  translucirLaPiel,
   velloAlDia,
   vestirElModelo,
   type Aspecto,
@@ -482,5 +484,71 @@ describe('el vello y las heridas', () => {
     velloAlDia(a, [])
     expect(escondidos()).toBe(0)
     expect(Float32Array.from(v.instanceMatrix.array)).toEqual(antes)
+  })
+})
+
+describe('la piel translúcida (D-469)', () => {
+  /** El paciente de siempre con una fascia profunda encima del músculo, que también deja ver lo de debajo. */
+  const conFascia = () => {
+    const p = paciente()
+    const fascia = new THREE.Mesh(new THREE.PlaneGeometry(60, 30).rotateY(Math.PI / 2).translate(6, 0, 0), new THREE.MeshStandardMaterial())
+    fascia.name = 'Fascia lata'
+    p.raiz.add(fascia)
+    p.roles['Fascia lata'] = 'fascia'
+    return { ...p, fascia }
+  }
+  const material = (m: THREE.Mesh) => m.material as THREE.MeshPhysicalMaterial
+
+  it('deja ver a través de la piel y de la fascia, sin escribir en la profundidad, y esconde el vello', () => {
+    const { raiz, piel, fascia, musculo, rolDe } = conFascia()
+    const a = crearAspectoDelModelo()
+    vestirElModelo(a, raiz, rolDe, 1)
+    expect(translucirLaPiel(a, true)).toBe(true)
+    for (const m of [piel, fascia]) {
+      expect(material(m).transparent).toBe(true)
+      expect(material(m).opacity).toBe(OPACIDAD_DE_LA_PIEL_TRANSLUCIDA)
+      // Escribiendo en la profundidad, el músculo de debajo no se dibujaría: la piel lo taparía igual que maciza.
+      expect(material(m).depthWrite).toBe(false)
+    }
+    expect(vello(piel)!.visible).toBe(false)
+    // El músculo y el hueso no cambian: es lo que se quiere ver.
+    expect(material(musculo).transparent).toBe(false)
+    // Y pedirlo otra vez no tiene nada que redibujar.
+    expect(translucirLaPiel(a, true)).toBe(false)
+  })
+
+  it('al quitarla, la fascia vuelve a ser maciza y la piel a lo que traía el archivo', () => {
+    const { raiz, piel, fascia, original, rolDe } = conFascia()
+    // Una piel que ya venía algo transparente del archivo vuelve a eso, y no a una opaca que nadie pidió.
+    original.transparent = true
+    original.opacity = 0.9
+    const a = crearAspectoDelModelo()
+    vestirElModelo(a, raiz, rolDe, 1)
+    const antes = { transparent: material(piel).transparent, opacity: material(piel).opacity, depthWrite: material(piel).depthWrite }
+    translucirLaPiel(a, true)
+    expect(translucirLaPiel(a, false)).toBe(true)
+    expect({ transparent: material(piel).transparent, opacity: material(piel).opacity, depthWrite: material(piel).depthWrite }).toEqual(antes)
+    expect(material(fascia).transparent).toBe(false)
+    expect(material(fascia).opacity).toBe(1)
+    expect(material(fascia).depthWrite).toBe(true)
+    expect(vello(piel)!.visible).toBe(true)
+    expect(translucirLaPiel(a, false)).toBe(false)
+  })
+
+  it('lo que se viste después, con la piel ya translúcida, sale translúcido', () => {
+    // La consola vuelve a vestir el modelo al cambiar los papeles de las piezas o al cargar las heridas de la sesión:
+    // sin esto, una fascia que pasa a serlo con el interruptor puesto saldría maciza en medio de las translúcidas.
+    const { raiz, piel, rolDe, roles } = paciente()
+    const a = crearAspectoDelModelo()
+    vestirElModelo(a, raiz, rolDe, 1)
+    translucirLaPiel(a, true)
+    const fascia = new THREE.Mesh(new THREE.PlaneGeometry(60, 30), new THREE.MeshStandardMaterial())
+    fascia.name = 'Fascia lata'
+    raiz.add(fascia)
+    roles['Fascia lata'] = 'fascia'
+    vestirElModelo(a, raiz, rolDe, 1)
+    expect(material(fascia).transparent).toBe(true)
+    expect(material(fascia).opacity).toBe(OPACIDAD_DE_LA_PIEL_TRANSLUCIDA)
+    expect(material(piel).opacity).toBe(OPACIDAD_DE_LA_PIEL_TRANSLUCIDA)
   })
 })

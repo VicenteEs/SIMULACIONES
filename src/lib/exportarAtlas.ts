@@ -1,6 +1,6 @@
 import type { CatalogoDelAtlas, PiezaDelAtlas } from '@/atlas/formato'
 import { ASPECTO_POR_OMISION, aspectoDelSistema } from '@/atlas/aspectoDelSistema'
-import { rolDeSistema } from '@/atlas/clasificacion'
+import { rolDeLaPieza, rolDeSistema } from '@/atlas/clasificacion'
 import { esSistemaDeFascia } from '@/atlas/fascias'
 import { nombreEnEspanol, sinTildes, tieneTraduccion } from '@/atlas/nombres'
 import {
@@ -277,7 +277,9 @@ export function aspectoParaGlb(
  *    protagonistas, que casi siempre son hueso porque casi siempre son del
  *    esqueleto; una protagonista muscular se queda en músculo, porque eso es.
  *    La excepción es el trozo de un hueso partido que se marcó como el que se
- *    mueve, que sale como `fragmento`.
+ *    mueve, que sale como `fragmento`. Una pieza suelta puede corregir el de su
+ *    sistema por su nombre (`rolDeLaPieza`, D-468): la cintilla iliotibial sale
+ *    `fascia`. Fundida con su sistema no puede, porque viaja en su malla.
  *  - `etiqueta`: el nombre en español CON tildes, el que se enseña.
  *  - `sistema`: el identificador del sistema, que es la clave de
  *    `ROL_DE_SISTEMA` y permite rehacer el rol si la tabla cambia.
@@ -347,7 +349,7 @@ export function agruparParaGlb(
       ...aspectoDelOjoSuelto(pieza),
       ...conColores(coloresDeLaPieza(pieza)),
       extras: {
-        rol: pieza.trozo?.fragmento ? 'fragmento' : rolDeSistema(pieza.sistema),
+        rol: pieza.trozo?.fragmento ? 'fragmento' : rolDeLaPieza(pieza),
         etiqueta,
         sistema: pieza.sistema,
         nombreOriginal: pieza.nombre,
@@ -1002,7 +1004,7 @@ export function partirLaPieza(
         'fundida con su sistema no puede ser un fragmento.',
     )
   }
-  const rol = rolDeSistema(pieza.sistema)
+  const rol = rolDeLaPieza(pieza)
   if (rol !== 'hueso') {
     throw new Error(`Solo se puede partir un hueso, y «${etiqueta}» entra en el caso como ${rol}.`)
   }

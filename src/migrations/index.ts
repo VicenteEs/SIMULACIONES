@@ -61,6 +61,7 @@ import * as migration_20261116_160000_codigo_de_invitacion from './20261116_1600
 import * as migration_20261116_170000_bloqueo_de_instituciones from './20261116_170000_bloqueo_de_instituciones';
 import * as migration_20261116_180000_soporte_en_el_registro from './20261116_180000_soporte_en_el_registro';
 import * as migration_20261116_190000_avisos_y_lugares_de_difusion from './20261116_190000_avisos_y_lugares_de_difusion';
+import * as migration_20261128_120000_cintilla_iliotibial_como_fascia from './20261128_120000_cintilla_iliotibial_como_fascia';
 
 export const migrations = [
   {
@@ -376,6 +377,11 @@ export const migrations = [
   {
     up: migration_20261116_190000_avisos_y_lugares_de_difusion.up,
     down: migration_20261116_190000_avisos_y_lugares_de_difusion.down,
-    name: '20261116_190000_avisos_y_lugares_de_difusion'
+    name: '20261116_190000_avisos_y_lugares_de_difusion',
+  },
+  {
+    up: migration_20261128_120000_cintilla_iliotibial_como_fascia.up,
+    down: migration_20261128_120000_cintilla_iliotibial_como_fascia.down,
+    name: '20261128_120000_cintilla_iliotibial_como_fascia',
   },
 ];
