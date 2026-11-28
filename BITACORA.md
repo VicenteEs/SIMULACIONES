@@ -16149,7 +16149,11 @@ Propuse un interruptor, y el dueño: «si no se hizo quiero hacerlo». Con eso s
 - La migración, en esa base, con filas puestas a mano: la subida pasó a fascia solo las cintillas «músculo», en las piezas y en las versiones. Dejó la que era «hueso» y un nombre con espacio en lugar del guion bajo. La bajada las devolvió, y se volvió a subir. Las filas se borraron después.
 - El `build`.
 
-*Sin desplegar todavía.* Al desplegar, la migración cambia la fila de la cintilla del caso 11 en cada servidor.
+*Desplegado* con D-468, en `abde530`, con el OK del dueño («Sí, despliega los dos»):
+- **ved**, el 2026-11-28: la aplicación nueva arrancó a las 14:24:34, con el respaldo previo `base-20261128-142235`.
+- **Contabo**, el mismo día: `actualizar.sh` empezó a las 14:25:41 y la aplicación arrancó a las 14:41:45, con el respaldo previo `base-20261128-142550` (cifrado). El ensayo de los casos pasó. Hay 4 procesos `next-server`.
+- En los dos, la migración quedó aplicada y la cintilla del caso 11 pasó de «músculo» a «fascia», en la pieza y en la versión 50. Salud 200 por fuera, y la huella «Piel translúcida» en los estáticos.
+- Ningún servidor tiene todavía un caso de radio distal: para mirarlo, Cristóbal tiene que armar uno.
 
 ### O-014 · 2026-09-06 · alta · resuelta
 **Anotar el último acceso dejaba el inicio de sesión colgado varios minutos.**
