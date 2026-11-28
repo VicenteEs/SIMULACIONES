@@ -17511,6 +17511,8 @@ El límite de tasa queda sin confirmar.
   - El arreglo es `sudo journalctl --flush` y después `sudo systemctl start systemd-journal-flush`. El clasificador de permisos no dejó correrlo desde la sesión, así que lo corre el dueño.
   - Si vuelve a pasar en cada arranque, se puede alargar el tiempo de la unidad. Es el mismo disco de O-105.
 
+*El 22 sigue abierto a internet, por decisión del dueño* (2026-11-28: «no quiero lo de tailscale»). Se entra solo con llave, sin contraseñas ni root, y `fail2ban` con el umbral de 1 h corta el ruido. No volver a proponer Tailscale para Contabo salvo que él lo pida.
+
 *Qué hacer.* El paso a paso se le dio al dueño en la conversación del 2026-11-27. Lo del servidor va de uno en uno con su OK; lo del panel de Cloudflare lo hace él, y después se comprueba desde fuera que la plataforma sigue entera.
 
 ---
