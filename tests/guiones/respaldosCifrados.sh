@@ -31,7 +31,8 @@ RAIZ="${1:?Uso: bash tests/guiones/respaldosCifrados.sh <raiz-del-repositorio>}"
 # olvidada en la shell de quien prueba mandaria el respaldo de mentira por
 # rsync a una maquina de verdad.
 unset CIFRAR COMPOSE COPIA_REMOTA DIAS_A_CONSERVAR PREFIJO RESPALDOS_DESTINATARIO \
-  RESPALDO_FINAL TUNEL POSTGRES_DB POSTGRES_USER POSTGRES_PASSWORD
+  RESPALDO_FINAL TUNEL POSTGRES_DB POSTGRES_USER POSTGRES_PASSWORD \
+  MEDIOS_DIAS_A_CONSERVAR MEDIOS_REPETIR_CADA MEDIOS_SIEMPRE RESERVA_DE_DISCO_MB
 
 AQUI="$(mktemp -d)"
 trap 'rm -rf "$AQUI"' EXIT
@@ -81,6 +82,8 @@ case "$a" in
     printf -- '--\n-- PostgreSQL database dump\n--\n'
     head -c 6000 /dev/urandom | base64 ;;
   *"tar czf - -C /app medios"*) tar czf - -C "$MEDIOS_FALSOS" medios ;;
+  # La huella de los medios (D-467): la misma lista, de los de mentira.
+  *"find medios -type f -exec stat"*) (cd "$MEDIOS_FALSOS" && find medios -type f -exec stat -c "%n %s %Y" {} +) ;;
   *"--single-transaction"*)
     cat > "$RESTAURADO"
     grep -q "PostgreSQL database dump" "$RESTAURADO" || exit 3 ;;
@@ -257,6 +260,102 @@ nuevo_proyecto ""
 bash "$P/scripts/respaldar.sh" >/dev/null 2>&1
 salida=$(bash "$P/scripts/salud.sh" 2>&1)
 comprobar "lo marca como problema" grep -q "los respaldos salen SIN CIFRAR: falta RESPALDOS_DESTINATARIO" <<<"$salida"
+
+# --- D-467: los medios solo se copian cuando cambian ---------------------------
+# La marca de los nombres va al segundo: dos respaldos en el mismo segundo se
+# pisarian. De ahi los sleep 1.
+marca_de() { basename "$1" | sed -n 's/^base-\(.*\)\.sql\.gz\(\.age\)\{0,1\}$/\1/p'; }
+
+echo "== 13. dos respaldos seguidos sin cambios en los medios =="
+nuevo_proyecto "$PUB"
+bash "$P/scripts/respaldar.sh" --verificar >/dev/null 2>&1
+primero=$(basename "$(ls "$P"/backups/medios-*.age)")
+sleep 1
+salida=$(bash "$P/scripts/respaldar.sh" --verificar 2>&1); codigo=$?
+segunda=$(marca_de "$(ls "$P"/backups/base-*.age | sort | tail -1)")
+comprobar "sale con 0" [ "$codigo" -eq 0 ]
+comprobar "dos volcados" [ "$(cuantos '^base-.*\.sql\.gz\.age$')" -eq 2 ]
+comprobar "un solo paquete de medios" [ "$(cuantos '^medios-')" -eq 1 ]
+comprobar "dice que no cambiaron" grep -q "sin cambios desde $primero" <<<"$salida"
+comprobar "la nota casa el segundo volcado con el primer paquete" grep -qx "$segunda $primero" "$P/backups/.medios-iguales"
+comprobar "la huella nombra el paquete" grep -q " $primero\$" "$P/backups/.huella-de-medios"
+comprobar "ningun temporal" [ "$(parciales)" -eq 0 ]
+
+echo "== 14. restaurar el volcado de la noche sin cambios =="
+salida=$(cd "$P" && echo RESTAURAR | bash scripts/restaurar.sh "backups/base-$segunda.sql.gz.age" "$P/llave.txt" 2>&1); codigo=$?
+comprobar "sale con 0" [ "$codigo" -eq 0 ]
+comprobar "dice de que paquete salen los medios" grep -q "los medios no cambiaron desde $primero" <<<"$salida"
+comprobar "los medios llegaron al contenedor" grep -q "medios/modelo.glb" "$MEDIOS_RESTAURADOS"
+
+echo "== 15. salud con un paquete de hace dias y la huella de anoche =="
+touch -d '3 days ago' "$P/backups/$primero"
+salida=$(DESTINATARIO_EN_LA_APP="$PUB" bash "$P/scripts/salud.sh" 2>&1)
+comprobar "lo da por bueno" grep -q "sin cambios desde entonces (mirado hace 0 dia(s))" <<<"$salida"
+comprobar "no se queja de los medios" bash -c "! grep -q 'el ultimo respaldo de archivos subidos tiene' <<<\"\$0\"" "$salida"
+touch -d '3 days ago' "$P/backups/.huella-de-medios"
+salida=$(DESTINATARIO_EN_LA_APP="$PUB" bash "$P/scripts/salud.sh" 2>&1)
+comprobar "con la huella vieja, si se queja" grep -q "el ultimo respaldo de archivos subidos tiene 3 dias" <<<"$salida"
+
+echo "== 16. un archivo nuevo en los medios =="
+nuevo_proyecto "$PUB"
+bash "$P/scripts/respaldar.sh" >/dev/null 2>&1
+head -c 2000 /dev/urandom > "$P/medios-falsos/medios/radiografia.png"
+sleep 1
+salida=$(bash "$P/scripts/respaldar.sh" 2>&1)
+comprobar "se copian otra vez" [ "$(cuantos '^medios-')" -eq 2 ]
+comprobar "dice que cambiaron" grep -q "cambiaron, o no habia paquete" <<<"$salida"
+comprobar "sin nota de noche igual" [ ! -s "$P/backups/.medios-iguales" ]
+
+echo "== 17. una semana sin cambios: se copian igual =="
+nuevo_proyecto "$PUB"
+bash "$P/scripts/respaldar.sh" >/dev/null 2>&1
+touch -d '7 days ago' "$P"/backups/medios-*.age
+sleep 1
+salida=$(bash "$P/scripts/respaldar.sh" 2>&1)
+comprobar "se copian otra vez" [ "$(cuantos '^medios-')" -eq 2 ]
+comprobar "dice por que" grep -q "el ultimo paquete ya tiene 7 dias: se copian otra vez" <<<"$salida"
+sleep 1
+salida=$(MEDIOS_SIEMPRE=1 bash "$P/scripts/respaldar.sh" 2>&1)
+comprobar "con MEDIOS_SIEMPRE, tambien" [ "$(cuantos '^medios-')" -eq 3 ]
+
+echo "== 18. la poda: la base a los 30 dias, los medios a los 14 =="
+nuevo_proyecto "$PUB"
+mkdir -p "$P/backups"
+for viejo in base-20261020-030000.sql.gz.age base-20261105-030000.sql.gz.age \
+    medios-20261020-030000.tar.gz.age medios-20261105-030000.tar.gz.age medios-20261115-030000.tar.gz.age; do
+  printf 'age-encryption.org/v1\n' > "$P/backups/$viejo"
+done
+touch -d '40 days ago' "$P/backups/base-20261020-030000.sql.gz.age" "$P/backups/medios-20261020-030000.tar.gz.age"
+touch -d '20 days ago' "$P/backups/base-20261105-030000.sql.gz.age" "$P/backups/medios-20261105-030000.tar.gz.age"
+touch -d '10 days ago' "$P/backups/medios-20261115-030000.tar.gz.age"
+printf '20261020-030000 medios-20261020-030000.tar.gz.age\n20261105-030000 medios-20261020-030000.tar.gz.age\n' > "$P/backups/.medios-iguales"
+salida=$(bash "$P/scripts/respaldar.sh" 2>&1); codigo=$?
+comprobar "sale con 0" [ "$codigo" -eq 0 ]
+comprobar "la base de 40 dias, fuera" [ ! -e "$P/backups/base-20261020-030000.sql.gz.age" ]
+comprobar "la base de 20 dias, dentro" [ -e "$P/backups/base-20261105-030000.sql.gz.age" ]
+comprobar "los medios de 20 dias, fuera" [ ! -e "$P/backups/medios-20261105-030000.tar.gz.age" ]
+comprobar "los medios de 10 dias, dentro" [ -e "$P/backups/medios-20261115-030000.tar.gz.age" ]
+comprobar "la nota de la base descartada, fuera" bash -c "! grep -q '^20261020-030000 ' '$P/backups/.medios-iguales'"
+comprobar "la nota de la base que queda, dentro" grep -q '^20261105-030000 ' "$P/backups/.medios-iguales"
+comprobar "cuenta lo que queda" grep -q "Conservados: 2 volcados y 2 paquetes de medios" <<<"$salida"
+
+echo "== 19. los medios no se guardan mas que la base =="
+nuevo_proyecto "$PUB"
+salida=$(DIAS_A_CONSERVAR=10 MEDIOS_DIAS_A_CONSERVAR=20 MEDIOS_REPETIR_CADA=15 bash "$P/scripts/respaldar.sh" 2>&1); codigo=$?
+comprobar "sale con 0" [ "$codigo" -eq 0 ]
+comprobar "recorta la retencion de los medios" grep -q "se recorta a 10" <<<"$salida"
+comprobar "y la repeticion" grep -q "tiene que ir de 1 a 10: se usa 10" <<<"$salida"
+salida=$(MEDIOS_DIAS_A_CONSERVAR=dos bash "$P/scripts/respaldar.sh" 2>&1); codigo=$?
+comprobar "un numero mal escrito, error" [ "$codigo" -ne 0 ]
+comprobar "lo explica" grep -q "MEDIOS_DIAS_A_CONSERVAR tiene que ser un numero entero" <<<"$salida"
+
+echo "== 20. sin espacio en el disco no empieza =="
+nuevo_proyecto "$PUB"
+salida=$(RESERVA_DE_DISCO_MB=999999999 bash "$P/scripts/respaldar.sh" 2>&1); codigo=$?
+comprobar "sale con error" [ "$codigo" -ne 0 ]
+comprobar "lo explica" grep -q "No se respalda" <<<"$salida"
+comprobar "no llego a volcar la base" bash -c "! grep -q pg_dump '$P/docker.log' 2>/dev/null"
+comprobar "no deja respaldos" [ "$(cuantos '^(base|medios)-')" -eq 0 ]
 
 echo
 if [ "$fallos" -eq 0 ]; then echo "TODO BIEN"; else echo "$fallos FALLO(S)"; fi

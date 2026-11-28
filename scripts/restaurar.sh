@@ -194,6 +194,21 @@ for candidato in "backups/medios-${marca_del_volcado}.tar.gz.age" "backups/medio
     break
   fi
 done
+# Desde D-467 los medios solo se copian cuando cambian, asi que el volcado de
+# una noche sin cambios no tiene paquete de su misma marca. respaldar.sh lo
+# anota en backups/.medios-iguales: «esa marca, los medios de tal paquete».
+# Son los mismos archivos —mismo nombre, tamano y fecha—, de modo que reponer
+# ese paquete es reponer los de esa noche, y la regla de arriba se cumple. Un
+# volcado de otra fecha sin la nota, como los del panel o los del despliegue,
+# sigue sin medios: esos si podrian no casar.
+medios_por_la_nota=""
+if [ -z "$archivo_medios" ] && [ -n "$marca_del_volcado" ] && [ -f backups/.medios-iguales ]; then
+  igual=$(awk -v m="$marca_del_volcado" '$1 == m { print $2 }' backups/.medios-iguales | tail -1)
+  if [ -n "$igual" ] && [ -f "backups/$igual" ]; then
+    archivo_medios="backups/$igual"
+    medios_por_la_nota=1
+  fi
+fi
 
 # Lo que hay que anteponer al `gzip -dc` para leer el paquete: nada, o abrirlo
 # con la llave. Para los mensajes y para la restauracion, la misma orden.
@@ -228,6 +243,9 @@ else
   # descomprimirlo otra vez, salia con «invalid magic» y el `2>/dev/null` se
   # lo callaba: la base se restauraba y los archivos no, en todas las
   # restauraciones desde que existe este bloque (O-053).
+  if [ -n "$medios_por_la_nota" ]; then
+    echo "    los medios no cambiaron desde $(basename "$archivo_medios"): se reponen esos"
+  fi
   if abrir_medios | dc run --rm --no-deps --entrypoint sh -T app -c 'tar xf - -C /app' 2>/dev/null; then
     verde "    $archivo_medios"
   else

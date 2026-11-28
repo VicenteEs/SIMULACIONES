@@ -15989,6 +15989,76 @@ Lo reproduje en una copia local de ese caso (2836, en la base desechable): piel,
 
 *Sin desplegar todavía:* pendiente del OK del dueño para subirlo a `main` y desplegarlo en ved y Contabo.
 
+### D-467 · 2026-11-28 · vigente · pedido del dueño · amplía D-036 y D-295 · supera los treinta días de los medios
+
+*Qué pasó.* El dueño: «quiero buscar una estrategia para que no se me llene el disco con las copias diarias, que es lo recomendado, hacerlo cada menos dias el respaldo, guardarlos por menos dias o no se... quiero que hagas lo recomendado tanto para ved y como para contabo». Medido ese día en los dos, solo leyendo:
+- **Contabo**: disco de 193 GB, 125 usados y 69 libres. `backups/` ocupa 62 GB: 56 volcados de la base, de 43 MB cada uno (2,3 GB), y 32 paquetes de medios, de 1,97 GB cada uno (59 GB).
+  - 21 paquetes seguidos, del 15 al 20 de noviembre, pesan lo mismo al byte: son los mismos archivos copiados una y otra vez.
+  - Hay más de un respaldo por día porque cada despliegue empieza con un `respaldar.sh --verificar` a mano, que dura unos 36 minutos por los medios (O-105).
+- **ved**: sus respaldos propios ocupan 62 GB del disco principal (937 GB, 529 libres) y van en claro (D-384). La copia de Contabo ocupa 99 GB del HDD (1,8 TB). De esos, 35 GB son paquetes en claro de antes del cifrado, que vencen solos antes del 15 de diciembre. `traer-respaldos-contabo.sh` poda a los 30 días por su cuenta y no usa `--delete`.
+- Los medios crecen con cada modelo que se sube. Con treinta copias diarias, cada GB nuevo de medios ocupa 30 GB de disco.
+
+*Lo que se decidió, que es lo recomendado.*
+- **La base, igual: cada noche y 30 días.** Es lo que se pierde de un día para otro, y pesa poco. Respaldar cada menos días ahorraría 40 MB por noche y dejaría días de trabajo sin copia.
+- **Los medios, solo cuando cambian.** Antes de copiarlos, `respaldar.sh` lista en el contenedor el nombre, el tamaño y la fecha de cada archivo, y saca un sha256 de la lista. En Contabo son 7078 archivos y tarda 0,3 s. Si la huella coincide con la de la última copia, y esa copia tiene menos de 7 días, no se repite.
+- **Una copia por semana aunque no cambien.** Así siempre hay un paquete joven, y nada depende de una sola copia vieja.
+- **Los medios se guardan 14 días, no 30.** Nunca más que la base: el aviso de privacidad promete treinta días y no cambia. La copia de ved los sigue guardando 30, porque poda por su cuenta y no borra lo que Contabo borra.
+- **Una nota por cada noche sin copia**, en `backups/.medios-iguales`, con la marca del volcado y el paquete que vale para él. `restaurar.sh` la usa cuando no hay paquete de la misma marca. Sin ella, restaurar el volcado de una noche sin copia dejaría los medios sin reponer, por la regla de la misma marca. La nota vive lo que vive su volcado.
+- **La huella**, en `backups/.huella-de-medios`, que `salud.sh` también mira. Un paquete de hace días con la huella tocada anoche está bien. Con la huella vieja, o si nombra otro paquete, falla como antes.
+- **Una reserva de disco.** El respaldo no empieza si después no quedan 5 GB libres. Cuenta el doble de lo que ocupó la última vez, porque el temporal en claro y el cifrado conviven un momento. Un respaldo que llena el disco deja a la base de la plataforma sin donde escribir.
+- **Variables nuevas**, con su valor por omisión:
+  - `MEDIOS_DIAS_A_CONSERVAR=14`;
+  - `MEDIOS_REPETIR_CADA=7`;
+  - `MEDIOS_SIEMPRE=1`, para copiar los medios una vez aunque no hayan cambiado;
+  - `RESERVA_DE_DISCO_MB=5120`.
+
+  Ninguna hace falta en el `.env` de los servidores. Si los medios se piden por más días que la base, se recortan. Si la repetición pasa de la retención, también, porque si no, el último paquete vencería sin reemplazo.
+
+*Lo que se descartó.*
+- **Copias incrementales de los medios** (`tar --listed-incremental`). Ahorran más, pero restaurar pide la cadena entera, y una pieza perdida rompe las que siguen.
+- **Enlaces duros entre paquetes iguales.** No ocupan, pero la copia de ved (`rsync -rlt`, sin `-H`) los traería como archivos enteros: 2 GB por noche por la red y en el HDD.
+- **Copias semanales o mensuales más viejas**, como en abuelo-padre-hijo. Chocan con los treinta días del aviso.
+- **Reponer los medios más cercanos anteriores cuando no hay nota.** El `tar` de la imagen (BusyBox) sale con «File exists» si se le pide no pisar. Sin eso, pisaría con una versión vieja un modelo reemplazado con el mismo nombre (D-427). Por eso se usa solo la nota, que asegura que son los mismos archivos.
+
+*Cuánto se espera.*
+- **En Contabo**, de 62 GB a unos 20: 30 volcados (1,3 GB) y los paquetes de 14 días. Con el ritmo de estas dos semanas, 7 cambios en 13 días, son 8 a 10 paquetes.
+- **Se libera de a poco.** Nada se borra al desplegar. Cada noche se descartan los paquetes de más de 14 días: los 21 iguales del 15 al 20 de noviembre salen entre el 1 y el 6 de diciembre, y hacia el 13 de diciembre queda lo de régimen.
+- **En ved**, lo mismo con sus respaldos propios.
+- **El respaldo antes de desplegar** dura lo que el volcado de la base cuando los medios no cambiaron: minutos, no 36.
+
+*Qué se probó.*
+- **El banco en bash** (`tests/guiones/respaldosCifrados.sh`), con ocho secciones nuevas, de la 13 a la 20:
+  - dos respaldos seguidos sin cambios dejan un solo paquete, y la nota casa el segundo volcado con el primero;
+  - restaurar ese segundo volcado repone los medios del primer paquete y lo dice;
+  - `salud.sh` da por bueno un paquete de 3 días con la huella de anoche, y falla con la huella de hace 3;
+  - un archivo nuevo hace copiar otra vez;
+  - a los 7 días se copia aunque no haya cambios, y también con `MEDIOS_SIEMPRE`;
+  - la poda: una base de 20 días se queda y una de 40 sale; un paquete de 10 días se queda y uno de 20 sale; la nota de la base que salió, también sale;
+  - los recortes de la retención y de la repetición, y un número mal escrito;
+  - sin espacio no empieza: no vuelca la base ni deja archivos.
+
+  Las 20 secciones, bien, en 35 s.
+- **La huella, en el contenedor de Contabo**, sin escribir nada: 7078 archivos en 0,34 s.
+
+*Puertas, en esta máquina (2026-11-28), sobre D-466 y este cambio juntos:*
+- `typecheck` y `lint` sin errores; los 15 avisos de `lint` son los de siempre.
+- `test:coverage`: 8246 pasan y fallan 6.
+  - 3 son las del entorno, como en D-466: `directorioDeRespaldos` ×2 y `tableroDeRevision`.
+  - `autoria` ×1 y `crearComentarioDelTaller` ×2 se pasaron de los 5 s por la carga. Corridas aparte, con `guionesDeRespaldo`, pasan las 22.
+- `test:integration` y el `build`, los de D-466: este cambio no toca nada de lo que corren.
+
+*En los servidores.* Nada que tocar a mano. Llega con `actualizar.sh`, que trae el guion al anfitrión, donde lo corre el cron, y rige desde el respaldo de las 03:00 siguiente. `traer-respaldos-contabo.sh` de ved no cambia: sigue podando a los 30 días.
+
+*Consecuencias.*
+- (+) Contabo baja a un tercio y deja de sumar 2 GB por respaldo.
+- (+) Restaurar el volcado de cualquier noche repone sus medios, con copia esa noche o sin ella.
+- (+) El respaldo no puede llenar el disco de producción.
+- (−) Un archivo que cambie de contenido sin cambiar de tamaño ni de fecha no se ve hasta la copia de la semana. Subir o reemplazar un archivo siempre le cambia la fecha.
+- (−) La misma copia vale para varias noches. Si está dañada, se descubre al restaurar, como antes, pero afecta a más noches. Lo atenúan la copia semanal y los 30 días de la copia de ved.
+- (−) Los volcados del panel y del despliegue siguen sin medios propios y sin nota, como antes.
+- (−) El panel no lee la nota: muestra las noches sin copia de medios como «solo la base», igual que las del botón.
+- (−) `respaldar.ps1`, el de Windows, sigue copiando los medios cada vez. No es de ved ni de Contabo.
+
 ### O-014 · 2026-09-06 · alta · resuelta
 **Anotar el último acceso dejaba el inicio de sesión colgado varios minutos.**
 El gancho `afterLogin` escribía la fecha con `payload.update` sin pasarle el

@@ -47,9 +47,11 @@ describe('los guiones de respaldo con la llave de cifrado', () => {
     () => {
       const resultado = spawnSync(BASH!, [paraBash(BANCO), paraBash(RAIZ)], {
         encoding: 'utf8',
-        // Doce segundos en un portátil con Windows, más con la suite entera
-        // corriendo al lado. El techo está para que un guion colgado en una
-        // pregunta no deje la suite esperando para siempre.
+        // Doce segundos en un portátil con Windows hasta D-467, y treinta y
+        // cinco desde entonces, por los respaldos seguidos que tienen que caer
+        // en segundos distintos. Más con la suite entera corriendo al lado. El
+        // techo está para que un guion colgado en una pregunta no deje la
+        // suite esperando para siempre.
         timeout: 170_000,
       })
       const salida = `${resultado.stdout ?? ''}${resultado.stderr ?? ''}`

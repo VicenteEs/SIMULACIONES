@@ -163,7 +163,18 @@ para leerla.
   dos salen cifrados y llevan `.age` al final (ver «Cifrado», más abajo).
 - **Dónde:** el directorio `backups/` del clon, en el servidor, fuera del
   contenedor. Sobrevive a cualquier despliegue.
-- **Cuánto se guarda:** 30 días. Se cambia con `DIAS_A_CONSERVAR` en el `.env`.
+- **Los medios, solo cuando cambian** (D-467). Antes de copiarlos se comparan
+  el nombre, el tamaño y la fecha de cada archivo con los de la última copia; si
+  no cambió nada y esa copia tiene menos de 7 días (`MEDIOS_REPETIR_CADA`), no
+  se repite, y `backups/.medios-iguales` anota qué paquete vale para ese
+  volcado. La base sí se vuelca cada noche: pesa unos 40 MB, y los medios, 2 GB
+  que casi nunca cambian.
+- **Cuánto se guarda:** la base, 30 días (`DIAS_A_CONSERVAR`); los medios, 14
+  (`MEDIOS_DIAS_A_CONSERVAR`), que nunca pueden pasar de los de la base: el
+  aviso de privacidad promete treinta. Se cambian en el `.env`.
+- **Espacio:** el respaldo no empieza si después no quedarían libres 5 GB
+  (`RESERVA_DE_DISCO_MB`), porque la base de la plataforma escribe en el mismo
+  disco. Falla, lo dice y no toca nada.
 - **Verificación:** cada respaldo automático se comprueba (`--verificar`): se
   descomprime y se busca la cabecera de un volcado real. Si no la tiene, la
   tarea falla y queda constancia en el registro, en lugar de dejar un archivo
@@ -310,9 +321,11 @@ solicitudes que se lleva fuera de los servidores: el procedimiento está en la
 BITACORA, D-296 («Cómo se atiende una solicitud sobre los datos», paso 6).
 
 Los archivos subidos los repone en el mismo paso, pero solo si en `backups/`
-hay un `medios-*.tar.gz` con la **misma marca de tiempo** que el volcado.
-Restaurar medios de otro día junto a una base de hoy deja fichas apuntando a
-archivos que no existen, así que ante la duda no los toca y lo dice. Es la otra
+hay un `medios-*.tar.gz` con la **misma marca de tiempo** que el volcado, o si
+`backups/.medios-iguales` dice que esa noche los medios eran los de un paquete
+anterior (D-467). Restaurar medios de otro día junto a una base de hoy deja
+fichas apuntando a archivos que no existen, así que ante la duda no los toca y
+lo dice. Es la otra
 cara del límite del panel: un volcado creado desde ahí nunca tiene medios de su
 misma fecha.
 
@@ -467,7 +480,7 @@ fue el último respaldo y cuánto disco queda.
 | «No autorizado» en todo | La cuenta existe pero no está activa; actívela en `/admin-panel/usuarios` |
 | Nadie recibe correos | No hay SMTP configurado; el panel entrega el enlace de clave a mano (`docs/CORREO.md`) |
 | Se quedó fuera del panel | `npx tsx scripts/restablecer-clave.ts correo@ejemplo.cl` genera un enlace de un solo uso |
-| El disco se llenó | `du -sh backups/*` y baje `DIAS_A_CONSERVAR` |
+| El disco se llenó | `du -sh backups/* \| sort -h`; casi todo son los `medios-*`: baje `MEDIOS_DIAS_A_CONSERVAR` |
 
 La plataforma se niega a dejar sin administrador activo: no se puede quitar el
 rol ni desactivar la única cuenta que administra. La regla no vive en el panel

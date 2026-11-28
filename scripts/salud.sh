@@ -106,11 +106,24 @@ if [ -z "$ultimo_medios" ]; then
   echo "     (normal si todavia no se ha subido ninguna imagen ni modelo)"
 else
   edad_medios=$(( ( $(date +%s) - $(stat -c %Y "$ultimo_medios") ) / 86400 ))
+  # Desde D-467 el paquete solo se repite cuando los medios cambian, o a la
+  # semana, asi que su edad ya no dice si el respaldo de anoche los miro. Lo
+  # dice la huella: respaldar.sh la toca cada vez que los compara, y nombra el
+  # paquete que sigue valiendo. Si la huella tiene dias, o nombra otro paquete,
+  # nadie los esta mirando y se marca como antes.
+  edad_huella=""
+  if [ -f backups/.huella-de-medios ] \
+      && [ "$(cut -d' ' -f2 backups/.huella-de-medios)" = "$(basename "$ultimo_medios")" ]; then
+    edad_huella=$(( ( $(date +%s) - $(stat -c %Y backups/.huella-de-medios) ) / 86400 ))
+  fi
   if [ "$edad_medios" -le 2 ]; then
     bien "$ultimo_medios · $(du -h "$ultimo_medios" | cut -f1) · hace $edad_medios dia(s)"
+  elif [ -n "$edad_huella" ] && [ "$edad_huella" -le 2 ]; then
+    bien "$ultimo_medios · $(du -h "$ultimo_medios" | cut -f1) · hace $edad_medios dia(s), sin cambios desde entonces (mirado hace $edad_huella dia(s))"
   else
     fallo "el ultimo respaldo de archivos subidos tiene $edad_medios dias"
   fi
+  echo "    conservados: $(listar_paquetes_de_medios | wc -l)"
 fi
 # Se pregunta si el temporizador existe con "systemctl cat", que sale con 1 si
 # no hay tal unidad. Antes era "systemctl list-timers", que sale con 0 aunque no
