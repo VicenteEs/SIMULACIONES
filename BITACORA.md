@@ -17510,6 +17510,7 @@ El límite de tasa queda sin confirmar.
 - **Lo que quedó mal: `systemd-journal-flush` falló por tiempo** («start operation timed out», a los 90 s). Con el disco lento no alcanzó a pasar el diario de `/run` a `/var/log/journal`, así que el diario de ese arranque queda en memoria y se perdería en el próximo reinicio. Nada más depende de eso, y `fail2ban` lee el diario esté donde esté.
   - El arreglo es `sudo journalctl --flush` y después `sudo systemctl start systemd-journal-flush`. El clasificador de permisos no dejó correrlo desde la sesión, así que lo corre el dueño.
   - Si vuelve a pasar en cada arranque, se puede alargar el tiempo de la unidad. Es el mismo disco de O-105.
+  - *Hecho por el dueño el 2026-11-28, antes de las 09:19:* la unidad quedó `active`. No queda ninguna unidad fallida, `/run/log/journal` está vacío, y `system.journal` en `/var/log/journal` se escribe al momento.
 
 *El 22 sigue abierto a internet, por decisión del dueño* (2026-11-28: «no quiero lo de tailscale»). Se entra solo con llave, sin contraseñas ni root, y `fail2ban` con el umbral de 1 h corta el ruido. No volver a proponer Tailscale para Contabo salvo que él lo pida.
 
