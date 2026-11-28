@@ -17492,6 +17492,12 @@ El límite de tasa queda sin confirmar.
   - Casi todos los ataques van lentos. Con el umbral de siempre, 5 intentos en 10 min, solo 5 IPs llegan a bloquearse. Con una ventana de 1 h serían 9, y con un día, 14.
   - El bloqueo dura 10 min: 92.118.39.71 cayó tres veces ese mismo día.
 - **Lo que se le propuso al dueño en su lugar:** una ventana de 1 h, un bloqueo de 1 h, y bloqueos que crecen con cada reincidencia hasta una semana (`bantime.increment`). Va en `/etc/fail2ban/jail.d/zz-sshd-traumahub.local`, con su OK.
+*Puesto el 2026-11-28 a las 09:00 (Chile), con el OK del dueño («Sí, ponlo»):*
+- **Qué se puso.** `/etc/fail2ban/jail.d/zz-sshd-traumahub.local`, con su porqué en un comentario: `findtime = 1h`, `bantime = 1h`, `bantime.increment = true` y `bantime.maxtime = 1w`. `maxretry` sigue en 5.
+- **Cómo se probó.** Primero en una copia de `/etc/fail2ban` (`fail2ban-client -c … -t`). Después, `fail2ban-client -t` sobre la configuración de verdad, y solo entonces `systemctl reload fail2ban`, que no suelta los bloqueos vigentes.
+- **Lo comprobado.** La jaula contesta 3600, 3600, `True` y 604800, el registro no tiene errores después de recargar, y el SSH con llave entra igual.
+- **Para deshacerlo:** borrar el archivo y `sudo systemctl reload fail2ban`.
+
 *Qué hacer.* El paso a paso se le dio al dueño en la conversación del 2026-11-27. Lo del servidor va de uno en uno con su OK; lo del panel de Cloudflare lo hace él, y después se comprueba desde fuera que la plataforma sigue entera.
 
 ---
