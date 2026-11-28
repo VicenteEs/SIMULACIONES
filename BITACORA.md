@@ -15987,7 +15987,9 @@ Lo reproduje en una copia local de ese caso (2836, en la base desechable): piel,
 - `test:integration`: 409 de 409.
 - El `build`.
 
-*Sin desplegar todavía:* pendiente del OK del dueño para subirlo a `main` y desplegarlo en ved y Contabo.
+*Desplegado* con el OK del dueño («Sí, despliégalo»), junto con D-467, en `127c863`:
+- **ved**, el 2026-11-28: la aplicación nueva arrancó a las 11:54:49, con el respaldo previo `base-20261128-115252`. Salud 200 por fuera, y la huella de este cambio en los estáticos.
+- **Contabo**, el mismo día: `actualizar.sh` empezó a las 11:55:43 y la aplicación arrancó a las 12:38:03. Fueron 42 minutos, casi todos del `build` en el disco lento (O-105). El respaldo previo es `base-20261128-115619`. El ensayo de los casos pasó, con el 11 incluido. Hay 4 procesos `next-server`, salud 200 en https://traumahub.cl y la huella `demasiadoAncho` en los estáticos.
 
 ### D-467 · 2026-11-28 · vigente · pedido del dueño · amplía D-036 y D-295 · supera los treinta días de los medios
 
@@ -16058,6 +16060,10 @@ Lo reproduje en una copia local de ese caso (2836, en la base desechable): piel,
 - (−) Los volcados del panel y del despliegue siguen sin medios propios y sin nota, como antes.
 - (−) El panel no lee la nota: muestra las noches sin copia de medios como «solo la base», igual que las del botón.
 - (−) `respaldar.ps1`, el de Windows, sigue copiando los medios cada vez. No es de ved ni de Contabo.
+
+*Desplegado* con D-466, en `127c863`: en ved a las 11:54:49 y en Contabo a las 12:38:03, el 2026-11-28. El guion nuevo ya está en el anfitrión de los dos. El respaldo del despliegue es solo de la base, como dice arriba, así que la huella de los medios (`backups/.huella-de-medios`) aparece con el respaldo de las 03:00 siguiente. Esa misma noche, ved poda 16 de sus propios paquetes de medios, los de más de 14 días (30 GB). Medido a esa hora:
+- Contabo: 67 GB libres de 193.
+- ved: 529 GB libres de 937.
 
 ### O-014 · 2026-09-06 · alta · resuelta
 **Anotar el último acceso dejaba el inicio de sesión colgado varios minutos.**
