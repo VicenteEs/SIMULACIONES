@@ -17498,6 +17498,19 @@ El límite de tasa queda sin confirmar.
 - **Lo comprobado.** La jaula contesta 3600, 3600, `True` y 604800, el registro no tiene errores después de recargar, y el SSH con llave entra igual.
 - **Para deshacerlo:** borrar el archivo y `sudo systemctl reload fail2ban`.
 
+*Reiniciado el 2026-11-28 a las 09:02 (Chile), con el OK del dueño («Sí, reinicia ahora»):*
+- **Antes.** Se comprobó el respaldo de esa madrugada, la base y los medios cifrados, con el volcado «íntegro y con la cabecera esperada». No corría ningún despliegue, respaldo ni `apt`. A las dos bases se les hizo `CHECKPOINT`, para que el apagado no tuviera que escribir mucho en el disco lento.
+- **Cuánto tardó.** El SSH volvió a las 09:03:54, y los cinco contenedores estuvieron sanos antes de las 09:08.
+- **Cómo volvió.**
+  - El núcleo es el 6.8.0-151 y `libc6` el 2.39-0ubuntu8.12. Ya no pide reinicio.
+  - La base se había apagado limpia («database system was shut down»), sin recuperación al arrancar.
+  - La aplicación corre con 4 procesos y el túnel tiene sus 4 conexiones.
+  - `ufw` y `fail2ban` siguen activos, este con el umbral de 1 h.
+  - Por fuera, la raíz, la salud y un subdominio dan 200, y `www` su 301. La aplicación no registró errores desde que arrancó.
+- **Lo que quedó mal: `systemd-journal-flush` falló por tiempo** («start operation timed out», a los 90 s). Con el disco lento no alcanzó a pasar el diario de `/run` a `/var/log/journal`, así que el diario de ese arranque queda en memoria y se perdería en el próximo reinicio. Nada más depende de eso, y `fail2ban` lee el diario esté donde esté.
+  - El arreglo es `sudo journalctl --flush` y después `sudo systemctl start systemd-journal-flush`. El clasificador de permisos no dejó correrlo desde la sesión, así que lo corre el dueño.
+  - Si vuelve a pasar en cada arranque, se puede alargar el tiempo de la unidad. Es el mismo disco de O-105.
+
 *Qué hacer.* El paso a paso se le dio al dueño en la conversación del 2026-11-27. Lo del servidor va de uno en uno con su OK; lo del panel de Cloudflare lo hace él, y después se comprueba desde fuera que la plataforma sigue entera.
 
 ---
