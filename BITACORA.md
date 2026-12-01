@@ -16155,6 +16155,485 @@ Propuse un interruptor, y el dueño: «si no se hizo quiero hacerlo». Con eso s
 - En los dos, la migración quedó aplicada y la cintilla del caso 11 pasó de «músculo» a «fascia», en la pieza y en la versión 50. Salud 200 por fuera, y la huella «Piel translúcida» en los estáticos.
 - Ningún servidor tiene todavía un caso de radio distal: para mirarlo, Cristóbal tiene que armar uno.
 
+### D-470 · 2026-11-28 · vigente · pedido del dueño
+**El marketing tiene su skill (`.claude/skills/marketing/`) y su carpeta (`marketing/`), con el contexto del producto, el tablero y las piezas. La primera tanda es un video promocional sin audio y siete piezas para Instagram.**
+
+*Qué pasó.* El dueño pidió una skill de marketing con cinco áreas: estrategia y producto, copy y contenido, SEO y GEO, CRO y anuncios, y ventas y retención. La quería «full completa para poder gestionar todo el proyecto en este ámbito», probada con tres casos con y sin ella. Después pidió:
+- un guion y un video promocional «de alto impacto y sin audio», con el énfasis en la simulación y en que los módulos están juntos. La música la pone él;
+- varias publicaciones de Instagram;
+- y una carpeta `marketing` para dejarlo ordenado.
+
+*Lo que cambia.*
+- **La skill.** `SKILL.md` decide qué área toca y qué leer. Cada área tiene su archivo en `referencias/`, entre 240 y 300 líneas cada uno, y se carga solo la que hace falta. Tres casos de prueba quedan en `evals/`.
+- **El contexto, fuera de la skill.** `marketing/CONTEXTO.md` dice:
+  - qué se puede afirmar y con qué fuente del repositorio;
+  - la oferta;
+  - las reglas: sin prueba social inventada, sin promesas clínicas, sin precios publicados y con la revisión del traumatólogo;
+  - y los huecos.
+
+  Va aparte porque cambia con el producto y no con la skill: las cifras escritas dentro de la skill se quedarían viejas sin que nadie lo viera.
+- **`marketing/TABLERO.md`**, con:
+  - las decisiones pendientes del dueño;
+  - lo que está en curso;
+  - los experimentos;
+  - las métricas por mes;
+  - la presencia en asistentes de IA;
+  - la prospección, solo con el recuento: los nombres viven fuera del repositorio;
+  - y lo hecho.
+
+  La sesión siguiente sabe por dónde va sin la conversación que lo hizo.
+- **Cada pieza en `marketing/contenido/AAAA-MM-DD-tema/`**, con su guion o sus textos al lado.
+- **El video** (`2026-11-28-video-promocional/`):
+  - 31 s en vertical (1080 × 1920, 30 cuadros por segundo), sin pista de audio. Los cortes caen en una rejilla de 120 pulsos por minuto para que calce la música.
+  - Recorre incidir, separar, mirar capa por capa, comprobar con fluoroscopia, fijar y equivocarse, con el aviso real de la consola. Después vienen los cuatro módulos y el cierre: «Ensaya la cirugía antes de entrar al pabellón».
+  - Todas las tomas son reales de la plataforma, grabadas en el caso 2833 de una copia local de la base de pruebas.
+  - `guion.md` dice qué cambió respecto del guion y cómo se grabó. Los guiones de grabación y el montaje quedan en `fuentes/`.
+- **Instagram** (`2026-11-28-instagram/`):
+  - once láminas de 1080 × 1350: cinco publicaciones sueltas y un carrusel de seis. Con el Reel del video son siete piezas;
+  - y `textos.md`, con el texto de cada una, las etiquetas, el texto alternativo, el calendario (dos por semana, empezando por el Reel) y lo que se revisa antes de publicar.
+  - Una pregunta de anatomía sobre la pierna se descartó: la estructura azul que se iba a preguntar es la vena tibial posterior vista a través de la fascia, y la pregunta habría enseñado algo equivocado.
+- **La fila del README apunta a `marketing/`.** La primera versión apuntaba a `docs/marketing/`, con D-467, el número que tenía al empezar. Esa fila entró por error en `dfc5d2b`, así que en `main` apunta a una carpeta que no existe. Este cambio la reemplaza. D-468 y D-469 los tomó otra sesión mientras tanto.
+
+*Qué se probó.*
+- **La skill**, con tres casos corridos con y sin ella: un correo frío a jefes de programa, los textos de `/planes` para que coticen más, y por qué la página no aparece en Google. Con la skill pasan 23 de 23 aserciones; sin ella, 20 de 23.
+  - Solo distingue el caso de `/planes`. Sin la skill, los textos no salen en la tabla con la clave de «Medios de la página», que es lo que se pega en el panel, y se cuelan precios en textos listos para pegar.
+  - Los otros dos salen bien con y sin la skill: el repositorio ya da casi todo lo que piden.
+  - Tiempo y tokens, casi iguales.
+- **El video**: `ffprobe` da 1080 × 1920, 30 cuadros por segundo, 31,0 s, H.264 y ninguna pista de audio. Se revisaron a mano cuadros de cada escena.
+- **Las láminas**: miradas una por una, contra lo que muestra la plataforma.
+- **Las puertas no se corrieron enteras**: el cambio no toca la aplicación, solo la skill, el README y archivos de `marketing/`.
+  - Los guiones de `fuentes/` sí entran en `npm run lint`. Copiados tal cual sumaban diez avisos `import/no-anonymous-default-export`, y ahora exportan una función con nombre. `npx eslint marketing` sale sin errores ni avisos, y `node --check` los da por válidos a los trece.
+
+*Consecuencias.*
+- (+) Lo que se haga de marketing empieza del contexto y del tablero, y no inventa lo que el producto no tiene.
+- (+) El video y las publicaciones muestran solo lo que la plataforma hace de verdad.
+- (−) Nada lo ha revisado todavía el traumatólogo. La placa de «Fija.» es una LCP de 3,5 mm de 8 agujeros con tres tornillos, y el caso 2833 pide un tornillo de compresión.
+- (−) Las tomas de los módulos 01 a 03 son de contenido de demostración, con el aviso quitado solo de la imagen. Con contenido revisado en producción, conviene volver a grabarlas.
+- (−) Las tomas, unos 170 MB, no se guardan. Cambiar una imagen exige volver a grabarla; cambiar un texto, no.
+- (−) Dos de los tres casos de prueba no distinguen la skill. Una segunda vuelta necesita casos más difíciles.
+- (−) La cuenta de Instagram no existe, y publicar es del dueño. Umami no guarda las UTM, así que lo que traiga Instagram solo se sabrá preguntando al responder cada cotización.
+- (−) El contexto se escribió con lo que el repositorio decía el 2026-11-28. Si cambian la oferta o los módulos, hay que ponerlo al día a mano.
+
+*Sin subir todavía.* Nada está commiteado. Al subirlo, el video (11 MB) y las láminas (10 MB) entran en git. Si se prefiere no versionar binarios, se dejan fuera y se guardan con los medios: lo decide el dueño.
+
+### D-471 · 2026-11-28 · vigente · pedido del dueño
+**Tres videos de la cirugía entera del caso 2833, cada uno en vertical y en horizontal: «La cirugía, entera» (78 s), «Antes y después» (20 s) y «Cada gesto, medido» (37 s). Es una sola osteosíntesis grabada sin cortes, y las cifras en pantalla son las de la consola.**
+
+*Qué pasó.* El dueño pidió más videos, en vertical y en horizontal para el computador, de alto impacto y de 90 s como mucho. Quería que se apreciara bien la simulación y que todo fuera correcto: la fractura separada, la reducción, la placa derecha y lo demás. También pidió que la cirugía empezara desde arriba en diagonal, viendo la arsenalera, su mesa y el pabellón. Los guiones salieron de la skill de marketing (D-470) y están en `marketing/contenido/2026-11-28-videos-cirugia/`, con los textos para Instagram y LinkedIn.
+
+*Lo que cambia.*
+- **Una cirugía completa y ordenada**, grabada cuadro a cuadro en una copia local de la base de pruebas:
+  - la sala desde arriba;
+  - la fractura sola, con sus lecturas, y las radiografías de antes;
+  - el abordaje medial: incisión sobre el foco, Farabeuf y fascia;
+  - la reducción con pinza de puntas, de 6,1 mm, 8° y 7,9 mm a 0 mm, 0,4° y 0,1 mm;
+  - el periostio, solo donde va la placa;
+  - una DCP 3,5 de 8 agujeros recta, a 0,1° del eje y con 4 agujeros por fragmento;
+  - seis tornillos por la guía doble, de 24 a 28 mm, todos bicorticales. El segundo es de carga, y la consola dice «Comprime 1,0 mm»;
+  - las radiografías de después y un vaivén final sobre el hueso.
+- **Lo que costó que saliera correcto**, contado en el `guion.md` de la pieza:
+  - **Los Farabeuf sostienen solo la piel.** Sin bajarlos a la fascia («Profundizar: a la fascia», en el menú de su fila «en uso»), la fascia cortada se queda en una rendija de 4 mm. El periostótomo no encuentra hueso, y la placa se asienta sobre la fascia, a 10 mm de la tibia y con tornillos de 32 a 48 mm. Así salió la primera grabación, que se tiró.
+  - **La placa cae donde se hace clic y queda con 3 y 5 agujeros por fragmento.** Antes de fijarla hay que correrla a lo largo del hueso (Trasladar, «Proximal ↔ distal»).
+  - **Una vuelta entera alrededor del eje de la pierna pasa por debajo de la mesa.**
+- **Seis MP4 y seis portadas**: 1080 × 1920 y 1920 × 1080, 30 cuadros por segundo, H.264 en `yuv420p` de rango limitado y sin pista de audio. Los cortes caen en la rejilla de 120 pulsos del primer video. Los guiones de grabación y el montaje quedan en `fuentes/`, sin rutas locales.
+
+*Qué se probó.*
+- **`ffprobe`** da las seis duraciones (78, 20 y 37 s), los tamaños, 30 cuadros por segundo, `yuv420p` `tv` y ninguna pista de audio. Un cuadro decodificado del MP4 da los mismos colores medios que su JPEG de origen.
+- **Cuadros revisados a mano**: de cada escena en los seis cortes, de los cortes entre escenas del V1 y de cada portada. Las lecturas se comprobaron contra el registro de la toma: la reducción, el asiento de la placa (holgura media de 1,3 mm) y cada tornillo.
+- **`npx eslint marketing/contenido/2026-11-28-videos-cirugia`** sale limpio, y `node --check` da por válidos todos los guiones.
+- **Las puertas no se corrieron enteras**: no se tocó la aplicación.
+
+*Consecuencias.*
+- (+) Los videos enseñan una técnica completa y verificable, con las lecturas reales de la consola. Contestan «es una animación» con cifras.
+- (+) Lo que se descubrió sirve también para enseñar el simulador: hay que bajar los Farabeuf a la fascia, y la placa se centra antes de fijarla.
+- (−) Nada lo ha revisado el traumatólogo. El caso es una **oblicua**, y lo clásico sería un tornillo de tracción con la placa en neutralización, no la compresión con un tornillo de carga. Si él lo pide, se vuelve a grabar desde la placa.
+- (−) Para un residente, que la placa caiga con 3 y 5 y que los Farabeuf no bajen solos tras abrir la fascia son trampas que el simulador no explica. Queda como hallazgo de producto, sin tocar.
+- (−) El primer video (D-470) quedó en rango completo (`yuvj420p`, `pc`): conviene recodificarlo igual antes de publicarlo.
+- (−) Las tomas (1,3 GB) no se guardan.
+
+*Sin subir todavía.* Nada está commiteado. Al subirlo, los seis MP4 (88 MB) y las portadas (2 MB) entran en git, y el repositorio crece bastante. Lo decide el dueño, como en D-470.
+
+### D-472 · 2026-11-28 · vigente · pedido del dueño · supera el video y las láminas de D-470
+**El video promocional y las láminas de Instagram se rehacen con la cirugía del V1 (D-471). El video dura 87 s, sale en vertical y en horizontal, y agrega un recorrido por la página grabado cuadro a cuadro. Las capas se quitan con un barrido sobre la pierna fracturada al empezar y sobre la operada al final. Lo de D-470 queda en su carpeta, marcado como superado.**
+
+*Qué pasó.* El dueño pidió rehacer el primer video con la calidad del V1. Quería que mostrara esa cirugía, recorriera la página y mantuviera «eso que se van quitando capas... pero mejorado». También pidió rehacer las publicaciones de Instagram. Valen las condiciones de antes: dos formatos, 90 s como mucho, alto impacto y la fractura que se vea separada.
+
+*Lo que cambia.*
+- **El video** (`marketing/contenido/2026-11-28-video-promocional-2/`), con 24 escenas en la rejilla de 120 pulsos:
+  - el gancho;
+  - las capas sobre la pierna fracturada;
+  - «Estúdiala. Examínala. Opérala.»;
+  - el recorrido por la página: la portada, el atlas con Piel · Músculo · Hueso pulsados, la ficha, la rodilla animada de «Examina», el paso a paso de la técnica y «Ver el simulador», que entra al pabellón;
+  - la cirugía del V1 entera;
+  - las capas sobre la pierna operada;
+  - el mosaico de los módulos y el cierre.
+- **Las capas, mejoradas.** En D-470 se apagaban de golpe sobre una pierna sana. Ahora la misma vuelta de cámara se graba cuatro veces: con piel, sin piel, sin fascia y solo hueso. Un barrido cian recorta la de arriba mientras la cámara gira, y como la cámara es la misma, solo cambia la capa. Al empezar acaba en la fractura desplazada; al final, en la placa con sus seis tornillos.
+- **El recorrido por la página** se graba cuadro a cuadro, en escritorio (1440 × 810 a densidad 2) y en teléfono (412 × 732 a densidad 3). Una captura tarda 230–330 ms, así que las animaciones de la página se pausan y se adelantan 1/30 s por cuadro, y los videos con un seek. El puntero y los toques los dibuja el montaje. En horizontal va en una ventana de navegador y en vertical en un teléfono.
+- **Trece láminas de Instagram** (`marketing/contenido/2026-11-28-instagram-2/`), con sus textos. El carrusel pasa de seis a ocho láminas, una por gesto con lo que mide la consola. «Capa por capa» es el mismo cuadro de las cuatro pasadas, con la pierna acostada para que cada franja la corte y la del hueso muestre la fractura. «Todo en un solo lugar» usa la página grabada en el teléfono.
+- Los guiones (`fuentes/`) llevan la carpeta de trabajo como parámetro y usan los de D-471, que ahora exportan sus fases (`completa.mjs`).
+
+*Lo que costó.*
+- **Una cuenta, una sesión.** Para grabar el recorrido en paralelo se entró con la misma cuenta de prueba en un segundo Edge, y la plataforma cerró la sesión del primero en medio de la cirugía. La consola dejó de guardar y la grabación de la pierna operada salió sin tornillos y con «Se inició sesión con su cuenta en otro equipo» abajo. Hubo que repetirla entera. `p2-capas.mjs` ahora se detiene si ve ese aviso o si no hay seis tornillos. Es lo que la plataforma debe hacer (una sesión por cuenta), no un defecto.
+- En la lámina «Capa por capa» la pierna de pie ocupaba dos franjas, y la del hueso mostraba solo el paño: se acostó.
+
+*Qué se probó.*
+- **`ffprobe`**: el vertical da 1080 × 1920, el horizontal 1920 × 1080, y los dos 30 cuadros por segundo, 2610 cuadros (87,0 s), H.264 `yuv420p` y ninguna pista de audio.
+- **Cuadros revisados a mano**: uno por escena en cada formato, y cada lámina. El registro de la grabación da la reducción a 0 mm, 0,4° y 0,1 mm, y los seis tornillos, antes de las pasadas de la pierna operada.
+- **`npx eslint marketing`** sale limpio, y `node --check` da por válidos los guiones nuevos.
+- **Las puertas no se corrieron enteras**: no se tocó la aplicación.
+
+*Consecuencias.*
+- (+) Un solo video cuenta el producto entero: estudiar, examinar, la técnica y operar, con cifras reales de la consola.
+- (+) El barrido de capas sirve de apertura y de cierre: la misma pierna, antes y después.
+- (−) **El caso 2833 no está en producción.** En traumahub.cl hoy solo está el caso 11, de clavo tibial. Quien vea el video y entre no encuentra esta cirugía. O se publica un caso así antes, o el texto dice que es una cirugía de demostración. Lo decide el dueño.
+- (−) Nada lo ha revisado el traumatólogo. La técnica es la de D-471: compresión con placa en una oblicua.
+- (−) La ficha, la técnica y el contenido del mosaico son de demostración, de la base de pruebas. Con fichas revisadas en producción, conviene volver a grabar esos tramos.
+- (−) Las tomas nuevas (1,3 GB) no se guardan.
+
+*Sin subir todavía.* Nada está commiteado. Los dos MP4 pesan 77 MB (40 el vertical y 37 el horizontal), sus portadas 0,7 MB y las láminas 13 MB. Lo de D-470 no se borra: queda en su carpeta, marcado como superado.
+
+### D-473 · 2026-11-29 · vigente · pedido del dueño
+**El video «Equivócate aquí»: tres errores de una primera placa en el caso 2833, cada uno con el aviso de la consola tal como salió en la pantalla y su «así sí» con la misma cámara. Solo en horizontal: un corte general de 65 s y otro para LinkedIn de 73 s, que agrega el panel «Dónde se equivocan más» con datos de prueba rotulados. Se grabó en una sola sesión, con una grabación que se detiene sola si falta un aviso o se cae la sesión.**
+
+*Qué pasó.* El dueño aprobó la idea del guion con ocho condiciones:
+- mostrar lo que el resto del material no muestra, que es la consola que juzga;
+- abrir con «¿Ves el error?»;
+- «así no / así sí» con la misma cámara;
+- la radiografía como prueba;
+- los avisos exactos, con sus cifras;
+- 90 s como mucho;
+- un corte para jefes de programa en LinkedIn con el panel, y solo si se ve «Datos de prueba»;
+- una sola sesión, con una grabación que se detiene sola.
+
+Lo pidió solo en horizontal, hecho con la skill de marketing y con el toque que engancha a quien compra.
+
+*Lo que cambia.*
+- **El video** (`marketing/contenido/2026-11-28-video-equivocate-aqui/`): 1920 × 1080, sin audio, en la rejilla de 120 pulsos.
+  - Abre con la fluoroscopia lateral del tornillo largo y «¿Ves el error?»; a los 2,5 s, un anillo sobre la punta.
+  - Siguen tres errores, cada uno en tres tiempos: así no, lo que dice la consola y así sí.
+    - La incisión sobre la safena y dos pasadas del bisturí profundo, que la cortan junto con la vena y la arteria tibiales posteriores.
+    - La placa fijada con la fractura desplazada 6,1 mm, angulada 8° y acortada 7,9 mm.
+    - Un tornillo de 34 mm donde el medidor dio 26, que asoma 11 mm.
+  - Después, un resumen de los tres avisos frente a lo que se hizo bien, y el cierre «Equivócate aquí, no en el pabellón.» con «Cotiza para tu programa».
+  - El corte de LinkedIn cambia «Un atlas no se equivoca contigo» por el panel y por «Empieza con un piloto. Sin instalar nada.», y cierra con traumahub.cl/planes.
+- **Los avisos salen de la pantalla.** Después de cada gesto equivocado, `eq.mjs` espera el aviso en «Lo que va pasando» y lo guarda tal cual en `avisos.json`. El montaje lo lee de ahí. El tono también es el de la consola: rojo para el vaso y la fijación, que son complicaciones, y ámbar para el tornillo largo, que es una advertencia.
+- **La grabación se detiene sola.** Corta y escribe el motivo en `eq-detenida.txt` en cualquiera de estos casos:
+  - un aviso que no sale en 12 s;
+  - la página que salta a `/entrar`;
+  - la franja de sesión cerrada;
+  - una petición que devuelve 401.
+
+  El manifiesto, por su parte, se niega a montar si a una toma le falta su `datos.json` o a un error su aviso. Esta vez la grabación llegó al final.
+- **El panel con datos de prueba**, solo en la copia desechable de la base:
+  - quince cuentas «Residente de prueba», de rol lector, con correo de `panel-de-prueba.invalid` y una clave aleatoria que no se guarda;
+  - sus recorridos del caso 2833, cargados por `cargar-panel.ts`, que se niega fuera de la copia.
+
+  La tarjeta se capturó con la misma cuenta y en la misma sesión, filtrada a residentes. El rótulo «Datos de prueba» se ve toda la escena, encima de la tarjeta, y debajo dice «Cuentas y recorridos de prueba: no es uso real.» En la copia se le quitó al caso la marca interna «· P-017 (prueba)».
+- `tornillos.mjs`, de D-471, acepta ahora `antesDePoner`, que el error 3 usa para alargar el tornillo. Sin ese parámetro el tornillo es el del medidor, como antes.
+
+*Lo que costó.*
+- **El bisturí de piel no corta vasos.** En el simulador todos los vasos y los nervios están en el plano del músculo (`planoDelRol`, P-012 E6). Por eso el error 1 necesita dos pasadas del bisturí profundo: la primera corta la fascia y la segunda llega al vaso.
+- **«Hay tornillos largos» no sale en el caso 2833**, porque el caso no tiene paso de fijación. Se usó el aviso de cada tornillo, que además trae la cifra.
+- **Fijar sin reducir avisa al segundo tornillo**, no al aplicar el paso. El juicio sale cuando hay tornillos en los dos fragmentos y el implante bloquea el foco.
+- **La fluoroscopia no prueba la fijación sin reducir.** A 768 px, las partes blandas tapan el escalón de la fractura. En esa escena la prueba es la toma de la placa con las cifras del aviso. La radiografía queda para el tornillo largo, cuya punta sí se ve en la lateral a 4×.
+- La tarjeta del panel, a 1280 de ancho, cortaba los pasos en «Reducción de…». Se capturó a 1920 de ancho y a densidad 3, por CDP, porque la captura de Playwright volvía a densidad 2.
+
+*Qué se probó.*
+- **`ffprobe`**: los dos cortes dan 1920 × 1080 a 30 cuadros por segundo, en H.264 High `yuv420p` de rango de video y sin ninguna pista de audio. El general tiene 1950 cuadros (65,0 s) y pesa 8,9 MB. El de LinkedIn tiene 2190 cuadros (73,0 s) y pesa 11,6 MB.
+- **Cuadros revisados a mano**: uno por escena en cada corte, de los JPEG y también del MP4 general. El registro da la reducción del error 3 igual a la del V1 (0 mm, 0,4°, 0,1 mm) y las barras del panel como se cargaron: 11 veces en 10 personas, 6 en 6 y 5 en 4.
+- **`npx eslint marketing`** sale limpio, y `node --check` da por válidos los guiones nuevos y el `tornillos.mjs` cambiado.
+- **Las puertas no se corrieron enteras**: no se tocó la aplicación.
+
+*Consecuencias.*
+- (+) Es la primera pieza que muestra lo que no hacen un atlas ni un video: la consola que juzga. Contesta a «es un juego, no enseña criterio».
+- (+) Lo que dice el video es lo que dijo la pantalla ese día, con sus cifras.
+- (+) La grabación con guardas sirve para las próximas: un error que la consola no juzgó no llega al montaje.
+- (−) **La safena está en el plano equivocado.** La safena mayor y el nervio safeno son subcutáneos, y el simulador los pone bajo la fascia. En pabellón, una incisión de piel sobre la safena podría lesionarla, y en el simulador no. Esto lo decide el traumatólogo. Si se cambia, el error 1 se regraba con la incisión de piel sola.
+- (−) La consola nombra la vena «Vena safena mayor derecha_1», con el sufijo de la malla, y así sale en el video.
+- (−) El traumatólogo no lo ha revisado.
+- (−) El caso 2833 no está en producción, como en D-472.
+- (−) El panel es de prueba. Mostrarlo con datos reales pide un piloto y el permiso de la institución.
+- (−) Decir «Empieza con un piloto» en público, con el aviso, el contrato y los términos sin publicar (D-407), lo decide el dueño.
+- (−) Las tomas de los errores pesan 328 MB y no se guardan.
+
+*Sin subir todavía.* Nada está commiteado. Los dos MP4 pesan 20,5 MB y sus portadas 0,4 MB. Fuera de su carpeta solo cambió `marketing/contenido/2026-11-28-videos-cirugia/fuentes/grabar/tornillos.mjs`.
+
+### D-474 · 2026-12-01 · vigente · pedido del dueño · primera apertura de D-020 · el código va en P-019 E5
+**La portada y `/planes` de `traumahub.cl` se abren a los buscadores y a todos los rastreadores, y nada más. Siguen cerrados `/entrar`, `/registro`, el panel, las pantallas con sesión, la API, el servidor de pruebas y los subdominios de las instituciones. El texto «biblioteca clínica revisada» de la portada se queda tal cual.**
+
+*Qué pasó.* El 2026-11-29 se revisó por qué Google no muestra TraumaHub (`marketing/seo/2026-11-29-visibilidad-en-buscadores.md`). El sitio entero le pide que no lo indexe, y lo hace por tres lados a la vez:
+- la cabecera `X-Robots-Tag: noindex, nofollow` de `next.config.mjs` (línea 209);
+- la etiqueta `<meta name="robots">` de `src/app/(frontend)/layout.tsx` (línea 35);
+- el `public/robots.txt` con `Disallow: /`.
+
+Además no hay mapa del sitio, ni `metadataBase`, ni canónica, y el título y la descripción son los mismos para las dos páginas. Mientras eso siga así, ninguna búsqueda de marca ni ninguna respuesta de un asistente puede llevar a una cotización. Buscando en español no aparece ningún simulador de traumatología hecho para residentes: el hueco es real.
+
+*Lo que decidió el dueño, el 2026-12-01.*
+- **Abrir `/` y `/planes`**, que ya eran públicas para quien tuviera el enlace. Lo único que cambia es que un buscador las pueda listar.
+- **Todos los rastreadores**, los de búsqueda y los que recogen texto para entrenar. En esas dos páginas no hay nada clínico, solo la presentación del producto.
+- **Dejar el texto «biblioteca clínica revisada».** Las palabras del dueño: «quiero que sí diga revisada porque ahora pondré a gente experta a auditar». El texto no se corrige y no se prepara ninguna tabla de correcciones para «Medios de la página».
+- **Solo el bloque A** del documento de SEO. El B (Open Graph, datos estructurados, `llms.txt`, un solo nombre de la empresa) y el C (contenido) siguen como propuestas.
+
+*Lo que se hace* (`P-019`, E5).
+- **Un solo criterio de apertura:** que el nombre del servidor sea exactamente `traumahub.cl`. Ved y los subdominios de las instituciones comparten el código, y si la apertura no dependiera del nombre se abrirían también ellos.
+- **`src/app/robots.ts`** en lugar de `public/robots.txt`. En `traumahub.cl` permite `/` y `/planes`, deja fuera `/api`, `/admin` y `/admin-panel`, y enlaza el mapa del sitio. Con cualquier otro nombre, `Disallow: /`, como hoy.
+- **`src/app/sitemap.ts`** con esas dos URL y ninguna más.
+- **`metadataBase`, canónica, título y descripción** de cada página, con los textos del §4 del documento de SEO.
+- **La cabecera `X-Robots-Tag`** deja de ir en `/` y `/planes` cuando el nombre es `traumahub.cl`, y sigue en todo lo demás. La etiqueta de `layout.tsx` sigue cerrada por omisión, y solo las dos páginas la levantan en su propio `metadata`.
+
+*Consecuencias.*
+- (+) Hay con qué buscar la marca, y el enlace de un post puede salir con título y descripción propios.
+- (+) No cambia D-020: el contenido clínico sigue cerrado. Abrir fichas a las búsquedas informativas («abordaje de Henry») sería otra decisión.
+- (−) **Lo que diga la portada queda citado y guardado en cachés.** La bajada habla de una «biblioteca clínica revisada» y hay casi ninguna ficha publicada. El dueño asume ese riesgo y lo resuelve con la auditoría de expertos que dice que va a poner en marcha: **si la auditoría no está hecha cuando esto se despliegue, la afirmación queda indexada sin respaldo**, y habría que cambiar el texto desde «Medios de la página», sin tocar código. Las promesas de `/planes` sin respaldo (`marketing/CONTEXTO.md` §10) tampoco se corrigieron.
+- (−) Llegarán visitas automáticas a `/planes`.
+- (−) **Un error en las reglas abriría lo privado.** Por eso las pruebas comprueban que, con otro nombre de servidor, todo sale cerrado, y que la prueba se repite por fuera con `curl` después de desplegar.
+- (−) **Hace falta algo del dueño después del despliegue:** dar de alta el sitio en Search Console (registro TXT en el DNS de Cloudflare, de a un paso y con su OK), enviar el mapa y pedir la indexación de las dos páginas. Y revisar con él, sin cambiar nada, si Cloudflare tiene encendido «Bloquear bots de IA» o «Bot Fight Mode».
+
+*Hecho el 2026-12-01, en P-019 E5 (sin desplegar).*
+- **Código.** `src/lib/buscadores.ts` (puro: el criterio, las reglas de `robots`, el mapa y los metadatos de cada página), `src/lib/buscadoresServidor.ts` (lee el `host` de la petición), `src/app/robots.ts`, `src/app/sitemap.ts`, `generateMetadata` en `/` y `/planes`, la cabecera `X-Robots-Tag` repartida en dos reglas de `next.config.mjs` (una con `host` ≠ `traumahub.cl`, otra con `host` = `traumahub.cl` en todo salvo `/` y `/planes`), y `public/robots.txt` retirado. `layout.tsx` no se tocó: sigue en `noindex` por omisión.
+- **Pruebas.** `tests/unit/buscadores.test.ts`, 56 pruebas: la tabla de nombres de servidor (`traumahub.cl` abre; `www`, ved, una institución, `localhost`, vacío y un nombre que *contiene* `traumahub.cl` quedan cerrados, y `SERVIDOR_DE_PRUEBAS` cierra aun con el nombre bueno), las reglas de `robots` y del mapa, los metadatos, que el `layout` siga cerrado, que no exista `public/robots.txt`, y la cabecera evaluada con el propio `matchHas` y el `path-to-regexp` que compila Next sobre las dos reglas de `next.config.mjs`.
+- **Por fuera, con `next build` y `next start`** (sin prefijo, como el despliegue; base desechable limpia) y `curl` con cinco `Host`:
+  - `traumahub.cl`: `/` y `/planes` sin `X-Robots-Tag`, con `<meta name="robots" content="index, follow">`, canónica y título propios; `/entrar`, `/registro`, `/simulador`, `/api/*`, `/admin` y `/admin-panel` con `noindex, nofollow`. `/planes/` redirige (308) a `/planes`. Con `?utm_source=x` sigue abierta.
+  - `www.traumahub.cl`, `ved.traumahub.cl`, `uchile.traumahub.cl` y `localhost`: `noindex, nofollow` en todo, incluidas `/` y `/planes`, en la cabecera y en la etiqueta.
+  - `robots.txt`: con `traumahub.cl` permite `/` y `/planes`, deja fuera `/api`, `/admin` y `/admin-panel` y enlaza el mapa; con cualquier otro nombre, `Disallow: /`. El mapa de `traumahub.cl` lista esas dos URL y nada más; el de los otros nombres, ninguna.
+- **Un detalle que se dejó.** `/robots.txt` y `/sitemap.xml` también salen con `X-Robots-Tag: noindex` en `traumahub.cl`, porque la regla cubre todo menos `/` y `/planes`. No molesta: Google no indexa un `robots.txt`, y un mapa con `noindex` es lo que hacen muchos sitios para que el mapa no salga en los resultados.
+- **Lo que esto no prueba.** Que el `Host` llegue intacto a través de Cloudflare Tunnel. Si el túnel lo reescribiera (por ejemplo a `localhost:3000`), el sitio se quedaría cerrado, que es el fallo seguro, y no se vería la apertura. Se comprueba con `curl -I https://traumahub.cl/planes` al desplegar: no debe traer `X-Robots-Tag`.
+
+### D-475 · 2026-12-01 · vigente · salió al rehacer el video con el peroné (D-476)
+**Apoyar una placa ya no se lleva el tornillo de tracción puesto antes. Se van la placa anterior y los tornillos de sus agujeros; el tornillo de una trayectoria de dos clics y los de bloqueo de un clavo se quedan.**
+
+*Qué pasó.* Para el video del peroné distal (D-476) se operó una fractura oblicua con la técnica AO: primero el tornillo de tracción, de delante atrás y perpendicular al trazo, y después la placa de tercio de caña que lo neutraliza. Al apoyar la placa, el tornillo de tracción desaparecía sin ningún aviso. `colocarPlaca` llamaba a `quitarImplantes`, que se lleva todos los tornillos de la escena, también los que no son de la placa. Así, el orden de la técnica no se podía hacer.
+
+*Lo que cambia.*
+- **`quitarLaPlacaYSusTornillos`**, nueva en `src/components/simulador/implantesEnLaEscena.ts`. Quita la placa puesta y los tornillos de sus agujeros. Deja los que tienen `libre` (los de una trayectoria de dos clics) y los que tienen `deClavo` (los de bloqueo).
+- **`colocarPlaca` la usa en lugar de `quitarImplantes`.** Una placa nueva sigue sustituyendo a la anterior con sus tornillos, como antes.
+- **No cambian** «Quitar la placa», «Cambiar la placa» ni «Reiniciar el caso». Siguen llamando a `quitarImplantes(true)` y se llevan todo.
+
+*Qué se probó.*
+- **Una prueba nueva** en `tests/unit/implantesEnLaEscena.test.ts` pone un tornillo libre, una placa con un tornillo en su agujero 1 y una segunda placa. Queda solo el libre, con su id −1, y la escena guarda la placa nueva y ese tornillo.
+- Pasan las 129 pruebas de los 6 archivos de implantes, y `eslint` sale limpio.
+- `npm run typecheck` da un solo error, y es anterior: está en `marketing/contenido/2026-11-28-video-equivocate-aqui/fuentes/grabar/cargar-panel.ts` (98,26), un `create` de Payload sin `draft`. No es de este cambio.
+- **En la aplicación de la grabación**, el tornillo de tracción sigue en `sonda('tornillos')` con la placa ya apoyada y fijada.
+- **No se corrieron las puertas enteras** de `AGENTS.md`.
+
+*Consecuencias.*
+- (+) La fijación de una oblicua con tracción y neutralización se puede hacer en su orden, que es el que se enseña.
+- (−) **«Quitar la placa» todavía se lleva el tornillo de tracción.** Quien quite la placa para volver a apoyarla lo pierde sin aviso. Arreglarlo pide decidir qué hace ese botón con lo que no es de la placa. *(Resuelto el 2026-12-01 en D-478.)*
+- (−) **El aviso de la perforación oblicua.** Cuando se perfora el tornillo de tracción, que va a unos 46° del eje del hueso porque es perpendicular al trazo, el registro avisa en ámbar «No quedó perpendicular al eje del hueso». Esa regla es la de los tornillos de placa y no debería aplicarse a un tornillo de tracción (`lineaDeLaPerforacion.ts`). No bloquea nada, y no se corrigió aquí. *(Resuelto el 2026-12-01 en D-478.)*
+
+*Sin subir todavía.* No está commiteado. Cambiaron `src/components/simulador/implantesEnLaEscena.ts` y su prueba.
+
+### D-476 · 2026-12-01 · vigente · pedido del dueño · supera el horizontal de D-472
+**El video promocional se rehace con otra cirugía: una fractura oblicua del peroné distal operada con la técnica AO —tornillo de tracción perpendicular al trazo y placa de tercio de caña de neutralización— y cerrada por planos. Lo demás es la edición que el dueño hizo el 2026-11-30, de 144 s, con sus textos, su orden y sus tiempos, medidos cuadro a cuadro. Sale a 1920 × 1080, sin audio, con 4319 cuadros (143,97 s). Las fotos de la plataforma que esa edición traía de otro caso se tomaron de esta cirugía.**
+
+*Qué pasó.* El traumatólogo revisó el video el 2026-11-30 y dejó tres cosas:
+- «Ojo q la técnica ao es para operar»: después de «Examina», la técnica AO se podía leer como parte del examen físico;
+- «Las fracturas diafisiarias de tibia se operan con clavo endomedular. Si pudiera ser una fibula baja sería bueno»;
+- «Me dicen que la sutura ta fea, usar una sutura correcta y que se vea profesional».
+
+El dueño pidió:
+- una operación intachable, «que cumpla al 100», con una fractura que se opere con placa;
+- el mismo video con lo nuevo, nada más, y sin tocar el audio;
+- sumar lo que agrega su edición del 2026-11-30, «solo las imágenes, el audio no», con las imágenes de las suturas tomadas de esta cirugía.
+
+*Lo que cambia* (`marketing/contenido/2026-12-01-video-promocional-3/`).
+- **La cirugía.** Es el caso 2837 de la copia «video» de la base, armado en el Taller sobre el modelo 1485. Se graba de corrido, en 15 fases, y las cifras son las que dio la consola:
+  - abordaje lateral sobre el foco, con la fascia abierta en el trazo de la piel;
+  - reducción con la pinza de puntas, de 4,3 mm, 10,8° y 2,9 mm a 0,1 mm, 0,2° y 0,1 mm;
+  - tornillo de tracción cortical de 3,5 × 22 mm, de delante atrás, con su técnica: deslizamiento de 3,5, rosca de 2,5, avellanado, medida y machuelo. Es perpendicular al trazo: el plano de la fractura se mide sobre el hueso reducido (97 puntos, 0,18 mm de residuo) y corre a 43° del eje, y el tornillo va por su normal, a 46°. La consola dice que comprime 1,0 mm y que la diástasis baja a 0;
+  - periostio despegado solo bajo la placa: unos 410 mm²;
+  - placa de tercio de caña de 6 agujeros y 78 mm, moldeada con la plantilla de aluminio y la grifa: 4 dobleces entre agujeros, con 49° de flexión y 7° de torsión en total. Se apoya donde estuvo la plantilla, con tres agujeros sobre cada fragmento, toca el 29 % de su cara a 1,2 mm de media y se sujeta con la pinza de Verbrugge;
+  - seis tornillos. En el fragmento proximal, corticales bicorticales de 20, 18 y 16 mm. En el distal, uno de 18 mm junto al foco, 2 mm más corto de lo que pedía el medidor porque la tibia queda 1,6 mm detrás, y dos esponjosos de 4,0 unicorticales de 16 y 14 mm frente al astrágalo, que no entran a la articulación;
+  - fluoroscopia AP y lateral, antes y después;
+  - cierre por planos: la fascia con Vicryl 2-0 corrido (32 puntadas), el subcutáneo con Vicryl 3-0 corrido y la piel con 14 puntos simples de Nylon 3-0, con los cabos cortados.
+
+  Con todo puesto, la consola marca 0,1 mm, 0,2° y 0 mm con siete tornillos, y la piel sube 4,7 mm sobre la placa.
+- **El montaje** (`fuentes/montaje/promo2.html`) sigue la edición del 2026-11-30, medida cuadro a cuadro: 29 escenas y 4319 cuadros.
+  - La cirugía ocupa los mismos cuadros que allá la de la tibia, del 1434 al 2644. Dentro, los cortes son los suyos, porque los pasos son otros: en lugar del periostio y del tornillo de carga va el tornillo de tracción, con sus etapas en el tablero, y después de la fluoroscopia va el cierre.
+  - Las tomas del tornillo de tracción y del cierre se grabaron más cerca, y cada una lleva su encuadre en `ajustes.json` para que el tablero no tape la herida.
+  - Las capas del principio y del final se graban a la altura de la mesa y de lado, con la cámara que se acerca y no gira.
+  - Cada lámina se comparó con los cuadros de la edición, que viene a 1024 × 576, hasta que sus cajas coincidieron a 1–4 px y sus fundidos al cuadro.
+  - Después se comparó el video armado con la edición cuadro a cuadro, por el brillo medio de cada cuadro y por el salto de imagen entre cuadros. El principio, que estaba medido a ojo, se rehízo: el destello del gancho entraba 5 cuadros tarde; las cifras, 8 cuadros tarde y después de 9 de negro, con un fondo quieto donde allá avanza la sala desenfocada; las capas de antes corrían más lentas, y «Fractura de peroné distal» llegaba 25 cuadros tarde; y cuatro fundidos caían 1 o 2 cuadros antes. La tabla entraba casi dos cuadros tarde, y su cita con ella, cuando allá la cita entra sola y despacio, entera hacia el cuadro 36 de la escena.
+- **El rótulo de la técnica** dice ahora «03 · Técnica quirúrgica AO · Cómo se opera, paso a paso.», en lugar de «03 · Técnica AO · Cada gesto, con su porqué.», y el del mosaico, «03 · Técnica quirúrgica». Así no se lee como parte del examen.
+- **Las fotos de las láminas** «Cada disparo» e «Informe» son de esta cirugía: la pantalla con el monitor de fluoroscopia y su contador, y la herida cerrada. La edición traía la sutura en zigzag de otro caso.
+- **Los guiones** (`fuentes/grabar/`) son los de D-471 y D-472 adaptados, con la carpeta de trabajo como parámetro. Son nuevos `plano.mjs` y `traccion.mjs` (el plano del trazo y el tornillo perpendicular a él), `moldear.mjs` (la plantilla y la grifa), `pcompleta.mjs` (las 15 fases de corrido), `captura-disparo.mjs`, `lecturas-finales.mjs` y `recortar.mjs`.
+
+*Lo que costó.*
+- **Apoyar la placa se llevaba el tornillo de tracción**, sin aviso. Se arregló en la plataforma (D-475).
+- **La raya de la incisión cosida se veía solo en las puntas**: la piel abultada sobre la placa la tapaba en el medio. Se arregló en la plataforma (D-477), y la cirugía se volvió a grabar entera.
+- **El cierre de la fascia de un clic no hacía nada.** Sobre la placa, el clic abre el menú de la placa: `alBajarSobreUnObjeto` escucha en la fase de captura. El guion pica la herida fuera de la placa, con margen.
+- **«Seguir donde lo dejó» deja la piel sin abultar.** La marca de la cara de dentro (`aCaraDeDentro`) se pone al cargar, y solo si la piel no tiene cortes. Al volver, las cabezas de los tornillos asomaban por la piel cerrada. Por eso la cirugía se graba de corrido, y la grabación se detiene si el abultamiento sale en 0.
+- **La línea de la trayectoria** del tornillo de tracción se quedaba hasta el final. Se borra al terminar el tornillo.
+- **Los cuadros quietos guardaban la etapa equivocada**, porque todos compartían el mismo objeto de datos: el tablero del tornillo de tracción decía «comprime 1,0» antes de la primera broca. `cirugia.mjs` guarda ahora una copia en cada cuadro. Donde la toma ya soltó el gesto y el cuadro guarda `null`, el montaje usa el último dato que hubo (`datoVigente`).
+- **El monitor de la sala** muestra un rótulo fijo, «Fractura distal de tibia, 43-A · Placa lateral». Con la cámara de las capas de D-472, que gira desde arriba, entraba en cuadro. Las capas se graban ahora a la altura de la mesa y no lo ven, y la foto del cierre se recorta sin él.
+- **La foto de «Cada disparo» salió tres veces mal**: la «Guía de ejes» cruzaba la pierna con el eje de cada fragmento, la barra de los atajos del lienzo tapaba el contador y el buscador de «Pedir instrumento» quedó abierto encima del panel. `captura-disparo.mjs` apaga la guía, pliega la barra y cierra el buscador.
+- ffmpeg 9.1 ya no acepta `-vsync`. Para sacar cuadros exactos de la edición se usa `-fps_mode passthrough`.
+
+*Qué se probó.*
+- **`ffprobe`**: 1920 × 1080 a 30 cuadros por segundo, 4319 cuadros (143,97 s), H.264 High `yuv420p` de rango de video y ninguna pista de audio.
+- **La edición, cuadro a cuadro.** Cada escena se miró junto a la de la edición. Además se midió, en los dos videos, el brillo medio de cada cuadro (`signalstats`) y el salto de imagen entre cuadros (`scene`):
+  - los ocho cortes secos de fuera de la cirugía caen en el mismo cuadro que allá, y no hay ningún cuadro en negro en un video y no en el otro;
+  - en las escenas con el mismo contenido allá y acá —la palabra, el recorrido por la página, la tabla, el mosaico, la última palabra y el cierre— y en las cifras, el brillo de cada cuadro se aparta del de la edición entre 0,1 y 1,8 de media. Pasan de 2 solo 18 cuadros sueltos, con 4,5 como mucho, casi todos en fundidos donde allá el corte no llega al negro o en el velo de las cifras, que allá sube de a dos cuadros iguales.
+- **Las cifras de la cirugía**: el registro de la grabación da las de cada gesto, y `lecturas-finales.mjs` las lee de la consola con todo puesto.
+- **`npx eslint marketing`** sale limpio, y `node --check` da por válidos los guiones.
+- **Las puertas no se corrieron enteras.** Este cambio vive en `marketing/`. Los dos arreglos de la plataforma que salieron de él tienen su entrada y sus pruebas (D-475, D-477).
+
+*Consecuencias.*
+- (+) La técnica es la que se enseña para una oblicua del peroné distal: tracción y neutralización, en su orden.
+- (+) La sutura es la de un abordaje lateral, por planos y con la piel en puntos simples, y las fotos son de ella.
+- (+) Como el video corta en los mismos cuadros que la edición, la música de esa edición calza tal cual, salvo dentro de la cirugía, donde los pasos son otros. Sus cortes tampoco iban al pulso.
+- (−) **El caso 2837 no está en producción.** En traumahub.cl hoy hay un solo caso publicado, el 11, de clavo tibial. Quien vea el video y entre no encuentra esta cirugía. O se publica un caso así antes, o el texto dice que es una cirugía de demostración. Lo decide el dueño.
+- (−) **El recorrido por la página es el de D-472.** Enseña la ficha de la diáfisis tibial y la técnica con placa de compresión en la diáfisis (42-A2), que es la asociación que pidió evitar el traumatólogo. La base no tiene ficha ni técnica del peroné distal.
+- (−) **La clasificación.** El caso dice «Peroné (diáfisis)», 4F2-A2, y el trazo parece estar a la altura de la sindesmosis, que sería un 44-B. En el video no se ve. Lo revisa el traumatólogo.
+- (−) La prueba de la sindesmosis después de fijar no se ve, porque el simulador no la tiene.
+- (−) El subcutáneo no se ve: en este modelo la grasa va con la piel, y la consola lo dice.
+- (−) **«Seguir donde lo dejó» y el clic sobre la placa siguen como estaban.** Quien vuelva a un caso con la piel cortada la ve sin abultar, y quien quiera cerrar la fascia sobre la placa abre el menú de la placa. No se arreglaron aquí.
+- (−) Lo que viene tal cual de la edición no se comprobó: «Radiación que casi no se mide en la formación» no trae fuente, y la tabla comparativa marca con ✓ la «Variedad de casos» de TraumaHub, con una cita («Blumstein 2020 · Orland 2020») que no se revisó.
+- (−) **Siguen con la placa en la diáfisis de tibia** el vertical de D-472, el Reel y las láminas de la segunda tanda de Instagram, «Equivócate aquí» (D-473) y los videos de la cirugía (D-471). Están marcados en el tablero.
+- (−) Nada lo ha revisado el traumatólogo.
+- (−) Las tomas (2,2 GB) no se guardan.
+
+*Sin subir todavía.* Nada está commiteado. El MP4 pesa 51 MB y su portada 0,3 MB. Fuera de su carpeta cambió `marketing/TABLERO.md`, y en la plataforma, lo de D-475 y D-477.
+
+### D-477 · 2026-12-01 · vigente · salió al rehacer el video con el peroné (D-476) · amplía D-340 y D-434
+**La raya de la incisión cosida y el borde de la herida suben con la piel abultada. Sobre una placa ya no quedan tapados en el medio y a la vista solo en las puntas.**
+
+*Qué pasó.* En el cierre del peroné del video (D-476), la piel subió 4,7 mm sobre la placa (D-340). La raya de la incisión cosida (D-434) se quedó un milímetro por encima de la piel sin el bulto:
+- en el medio, la piel abultada la tapaba;
+- en las puntas, donde ya no hay bulto, se veía.
+
+Quedaban dos rayas rojo oscuro sueltas a los lados de los 14 puntos, como si ahí la herida siguiera abierta. Era lo primero que se veía de una sutura que el traumatólogo había pedido «correcta y que se vea profesional».
+
+*Por qué.* La herida (`heridas.ts`) tiende la raya y el borde con la piel que compone ella, sin el bulto:
+- la cinta va por los nodos del trazo, un milímetro por encima a lo largo de la normal;
+- el borde copia los labios.
+
+El abultamiento (`abultamientoEnLaEscena.ts`) es la última capa de lo que mueve la piel: se suma antes de cada dibujo. El hilo de la sutura ya se apoyaba otra vez en la piel abultada, dentro de la caja de lo que subió. La raya y el borde no.
+
+*Lo que cambia* (`abultamientoEnLaEscena.ts`).
+- **`subirLasHeridas`.** Corre cada vez que el abultamiento sube o baja una piel. A cada herida de esa piel:
+  - le vuelve a copiar el borde de la piel de ahora (`refrescarBordes`);
+  - le suma a la cinta lo que subió el labio de su lado (`subirLaCinta`): el «más» en los vértices pares y el «menos» en los nones, repartido entre los dos vértices del labio entre los que cae.
+  - Con el vértice más cercano, sin repartir, la cinta subía a escalones de los 2 mm del labio. Lo que no subió no suma nada.
+- **La herida que vuelve a tender su cinta sin tocar la piel** se nota por la versión del atributo (`CINTAS_SUBIDAS`), y la cinta se sube sin volver a abultar. Pasa al quemar el borde, al profundizar o al cerrar la fascia, que le quita a la herida de la piel lo de «profundizada» (`actualizarLaProfundidad`). Sin esto, la cinta quedaba otra vez bajo el bulto hasta que algo moviera la piel.
+- **Al bajar la piel** (`quitarElAbultamiento`), el borde y la cinta vuelven a lo que tiende la herida.
+
+*Qué se probó.*
+- **Tres pruebas nuevas** en `tests/unit/abultamientoDeLaPiel.test.ts`, con una incisión de 24 mm sobre la placa de la escena de prueba:
+  - con la piel abultada, la cinta queda por encima de ella y el borde, en ella;
+  - si la herida vuelve a tender la cinta, la cinta sube otra vez sin volver a abultar;
+  - si la placa se va, la cinta vuelve a lo de antes.
+- **Sin el cambio fallan las dos primeras.** La tercera guarda que la vuelta siga igual.
+- Pasan las 101 pruebas de `abultamientoDeLaPiel`, `heridasEnLaEscena` e `implantesEnLaEscena`, y `eslint` sale limpio.
+- `npm run typecheck` da solo el error anterior de `cargar-panel.ts` (D-475).
+- **En la aplicación de la grabación**, con la piel 4,7 mm arriba sobre la placa del peroné, la raya se ve entera de punta a punta entre los 14 puntos (la vista `cierre-300-205` de la grabación del 2026-12-01). Antes del cambio se veía solo en las puntas.
+- **No se corrieron las puertas enteras** de `AGENTS.md`.
+
+*Consecuencias.*
+- (+) La incisión cosida es una sola raya fina entre los puntos, de punta a punta, como la quería D-434, también sobre una placa o un trozo que alza la piel.
+- (−) Cada vez que el abultamiento se rehace, se vuelven a tender el borde y la cinta de las heridas de esa piel. Pasa en cada cuadro mientras se arrastra algo bajo la piel cerrada. Cuesta lo que miden sus labios por los nodos de la cinta, unos pocos miles de cuentas.
+- (−) La cinta sigue siendo una recta entre nodos del trazo. Sobre un bulto muy curvo y nodos muy separados, podría hundirse entre dos de ellos. En el cierre del peroné, con los nodos que deja el bisturí, no se hunde en ninguna parte: de muy cerca se ve algún escalón, de menos de un milímetro, donde cambia de tramo.
+
+*Sin subir todavía.* No está commiteado. Cambiaron `src/components/simulador/abultamientoEnLaEscena.ts` y su prueba.
+
+### D-478 · 2026-12-01 · vigente · pedido del dueño · cierra lo abierto de D-475 · hecho en P-019 E3
+**«Quitar la placa» y «Cambiar la placa» se llevan la placa y los tornillos de sus agujeros, y dejan el tornillo de tracción (y cualquier tornillo de trayectoria libre o de clavo). El aviso ámbar de «No quedó perpendicular al eje del hueso» no se aplica a la perforación de un tornillo de tracción. «Reiniciar el caso» sigue llevándose todo.**
+
+*Qué pasó.* D-475 dejó dos cosas abiertas al rehacer el video del peroné (D-476): quien quitaba la placa para volver a apoyarla perdía sin aviso el tornillo de tracción, y la perforación de ese tornillo salía con un aviso ámbar que es de otra regla. El dueño las vio en las tarjetas de tareas y pidió que se arreglen.
+
+*Lo que decidió el dueño, el 2026-12-01.* Entre llevarse todo, dejar el tornillo o preguntar, eligió dejar el tornillo de tracción: lo que no es de la placa no se va con ella. El registro lo dice en su línea.
+
+*Por qué.* La técnica AO pone primero el tornillo de tracción, perpendicular al trazo y no al eje, y después la placa de neutralización que lo protege. Quitar la placa es deshacer lo segundo, no lo primero. Y la regla «perpendicular al eje» (`lineaDeLaPerforacion.ts`) es la de los tornillos de placa, que van en un agujero de la placa. En una tracción oblicua la frase es además falsa: el trazo corre a 43° del eje y el tornillo va a 46°.
+
+*Lo que cambia.*
+- `quitarLaPlacaYSusTornillos` (`implantesEnLaEscena.ts`), que D-475 creó para apoyar una placa, pasa a ser también lo que hacen «Quitar la placa» y «Cambiar la placa». `quitarImplantes(true)` queda para «Reiniciar el caso».
+- El menú de la placa (`menuDelObjeto.ts`) cuenta solo los tornillos de sus agujeros al decir cuántos se van, y su confirmación dice que el de tracción se queda.
+- La perforación de trayectoria libre no recibe el veredicto de la regla `torcida`.
+
+*Supera* la consecuencia (−) de D-475 que decía que «Quitar la placa» todavía se llevaba el tornillo de tracción, y su (−) sobre el aviso ámbar.
+
+*Hecho el 2026-12-01.*
+- **`tornillosDeLaPlaca`** (`src/lib/menuDelObjeto.ts`) separa los tornillos de los agujeros de los de trayectoria libre o de clavo. `objetosPuestos` cuenta solo los primeros en `tornillos` y los otros en `quedan`. La pregunta de «Retirar la placa» dice los dos («Se quitan también sus 6 tornillos. Se queda el tornillo de trayectoria libre (el de tracción).»), y `textoDeLaPlacaRetirada` es la línea del registro, que antes no existía al retirarla.
+- **`quitarImplantes(conPlaca, dejandoLosAjenos)`** en el lienzo. Las tres salidas de la placa piden `true, true`: «Retirar la placa» del menú, «Cambiar por otra de…» y el botón «Quitar la placa» del panel del instrumento (`quitarLaPlacaDelPanel`). «Reiniciar el caso» sigue con `quitarImplantes(true)`.
+- **El aviso ámbar.** `PerforacionHecha` y `AgujeroHecho` traen `libre`, que el lienzo copia de la perforación por trayectoria de dos clics. `lineaDeLaPerforacion` no juzga la regla `torcida` cuando es `libre`, y sí sigue avisando si la broca se pasó de largo.
+- **Pruebas.** Tres nuevas en `tests/unit/lineaDeLaPerforacion.test.ts` (la tracción a 46° sale en verde, el mismo ángulo por un agujero de placa sale en ámbar, y la que se pasa de largo se avisa), cinco en `tests/unit/menuDelObjeto.test.ts` (los conteos, las dos preguntas, el registro, y el cableado de las tres salidas) y la de antes, que contaba todos los tornillos, puesta al día.
+- **En la aplicación** (caso 2837, copia desechable): «Retirar la placa» del clic derecho la saca y el registro dice «Placa retirada.». **Sin comprobar en pantalla:** el diálogo con un tornillo de tracción puesto y la perforación del de tracción con el aviso ámbar; los dos están cubiertos por las pruebas y por el cableado, pero no se repitió la cirugía entera para verlos.
+- (−) **«Quitar los tornillos»**, el otro botón del panel, sigue sacando todos, también el de tracción: es lo que dice su nombre.
+
+### D-479 · 2026-12-01 · vigente · salió al rehacer el video con el peroné (D-476) · amplía D-340 y D-462
+**La piel recargada se abulta sobre la placa como la de antes de recargar. «Seguir donde lo dejó», «Deshacer», «Repetir este paso» y la recarga de la página la dejaban plana, con la placa y las cabezas de los tornillos a ras.**
+
+*Qué pasó.* Al grabar el cierre del peroné (D-476) quedó escrito en el guion que, si la pestaña se retomaba con «Seguir donde lo dejó», la piel no subía sobre la placa y «las cabezas asoman». Se esquivó grabando de corrido. Sin recargar la piel sube 4,0 mm en el caso 2837 con la placa apoyada. Tras «Seguir donde lo dejó», 0.
+
+*Por qué.* La piel solo puede subir si tiene marcada su cara de dentro (`marcarLaCaraDeDentro`, D-340): se separan las dos caras por conectividad, y eso ya no se puede después del primer corte, porque la pared de la herida las une. La marca se pone al vestir la malla como piel (`vestirElModelo`), y esa lo hace con el papel de la pieza.
+- En un caso que no declara sus piezas (las pone el modelo, D-176), el papel llega con `piezasConLasDelModelo`. D-462 ya sumaba esas piezas **antes** de `restaurarSesion`, para que el corte encontrara la piel, pero no volvía a vestir.
+- Las piezas se aplicaban y la piel se vestía **después**, en el efecto de las piezas del pintado siguiente. Para entonces `restaurarSesion` ya había devuelto las incisiones: la piel tenía cortes, `marcarLaCaraDeDentro` salía sin hacer nada, y sin el atributo `abultarUnaPiel` no la toca.
+
+*Lo que cambia* (`LienzoQuirurgico.tsx`, en la carga del modelo). En el mismo bloque que suma las piezas del modelo, y solo cuando suman, se llama a `aplicarPiezas` y a `vestirElModelo` antes de `restaurarSesion`. Con todas las piezas declaradas no hace falta: la carga ya las había vestido.
+
+*Qué se probó.*
+- **En la aplicación** (caso 2837 en la copia de la grabación, con piel abierta, Farabeuf, fascia, periostio y placa apoyada): antes del arreglo, 4,0 mm antes de recargar y 0 después; con el arreglo, 4,0 y 4,0. Las siete heridas vuelven con las mismas aberturas (37, 36, 37, 34, 33, 34 y 34 mm) y los dos separadores de la fascia, en 22 y 8 mm.
+- **`tests/unit/pielAlReanudar.test.ts`**, tres pruebas que leen el código de la carga: que se aplican y se visten las piezas que suma el modelo, que primero se aplican y después se visten, y que solo ocurre cuando el modelo sumó piezas. El cableado del lienzo no se puede montar en una prueba, y el orden es lo que se rompió.
+
+*Consecuencias.*
+- (+) La sutura sobre una placa se ve igual al volver al caso que sin haberlo dejado, y D-477 (la raya de la incisión sobre el bulto) vale también para el que reanuda.
+- (+) El guion de la grabación ya no necesita ir de corrido por esto.
+- (−) **Vestir dos veces la piel** en un caso con sesión que guardar: es una pasada más sobre las mallas, de pocos milisegundos, y la segunda no rehace lo que ya está vestido (`vestirElModelo` sale si el aspecto no cambió).
+- (−) Un caso que declara todas sus piezas no pasa por ahí. Si tuviera la piel sin marcar por otra causa, este arreglo no lo cubre.
+
+### D-480 · 2026-12-01 · vigente · salió al rehacer el video con el peroné (D-476) · amplía el menú de P-013 pedido 7
+**El clic izquierdo de «Coser» no abre el menú de lo puesto en el paciente cuando el cierre de un clic está armado o hay un instrumento en la mano. Cerrar la fascia, el subcutáneo o la piel sobre la placa ya no abre «Retirar la placa».**
+
+*Qué pasó.* Un clic izquierdo sobre algo puesto en el paciente abre su menú (P-013, pedido 7), y se decide antes que los demás manejadores. Cerrar una herida se hace justo encima de la placa: la fascia y la piel la cubren. El clic del cierre, el del punto o el de la tijera de hilos caía sobre la placa y abría su menú en lugar de coser. El guion de la grabación (D-476) lo esquivaba con `sobreLosImplantes`, que busca un punto de la herida que no caiga sobre un implante.
+
+*Lo que cambia.*
+- **`elIzquierdoAbreElMenu`** (`src/lib/menuDelObjeto.ts`). Los modos que ya hacen algo con el clic (`fijar`, `perforar`, `info`, `modelar`, `enclavar`, `elevar`) nunca lo abren. `coser` tampoco, con el cierre de un clic armado o con un instrumento en la mano. Con la mano vacía en «Coser», sí, que es lo útil.
+- **`MODOS_CON_SU_PROPIO_CLIC`** es un `Record<Modo, boolean>`: un modo nuevo sin su entrada rompe el `typecheck`, y la prueba lo comprueba además contra el tipo `Modo` del lienzo.
+- El clic derecho sigue abriendo el menú en todos los modos.
+
+*Qué se probó.*
+- **`tests/unit/menuDelObjeto.test.ts`**, seis pruebas nuevas: la tabla decide todos los modos, los seis modos con su propio clic, los demás modos abren con la mano como esté, y las tres formas de `coser`.
+- **En la aplicación** (caso 2837, placa apoyada, portaagujas en la mano): con «Cerrar la fascia» armado, el clic izquierdo sobre la placa cerró la fascia («La fascia quedó cerrada con una sutura continua de Vicryl 2-0 (32 puntadas)») y no abrió ningún menú. El clic derecho en el mismo punto abrió el de la placa. Con «Mirar» y el mismo clic, abrió el menú: el punto sí estaba sobre la placa.
+
+*Consecuencias.*
+- (+) El cierre por planos no obliga a esquivar la placa con el cursor.
+- (−) Con un instrumento en la mano en «Coser» el menú de lo puesto solo se abre con el clic derecho o desde la lista «En uso». No se probó la tijera de hilos, el extractor de corchetes ni el drenaje: están dentro de la regla («instrumento en la mano») pero no se repasaron uno por uno.
+
+### D-481 · 2026-12-01 · vigente · pedido del dueño · hecho en P-019 E4
+**La portada muestra el caso del peroné distal con capturas reales de la consola y de la fluoroscopia, y la técnica AO con un render del mismo caso. Se corrige de paso el corte axial, que se bajaba a la mitad de su resolución.**
+
+*Qué pasó.* Las tres fotos del simulador de la portada eran de noviembre y dos eran de una tibia: `consola.webp` (un caso de diáfisis de tibia, con el cuerpo diminuto) y `tecnica-osteosintesis.webp` (una placa recta sobre una tibia). El traumatólogo dijo que la diáfisis de tibia se opera con clavo endomedular, así que la portada mostraba como técnica AO algo que el equipo no haría. `fluoroscopia.webp` pesaba 12 KB y se veía dentada. El dueño pidió imágenes más llamativas y actuales (2026-12-01), reales y sin montajes.
+
+*Lo que cambia* (`src/components/portada/`).
+
+| Archivo | Antes | Ahora |
+|---|---|---|
+| `consola.webp` | 1712 × 1112, 105 KB, tibia con clavo, interfaz vieja | 1712 × 1112, 184 KB: el caso 2837 terminado (40/40) con la herida suturada sobre la placa, el monitor con el disparo AP a 4× y su miniatura lateral, la barra de medidas y el panel «Caso terminado» |
+| `fluoroscopia.webp` | 384 × 384, 12 KB | 512 × 512, 35 KB: el disparo AP a 4×, centrado, con la placa y sus tornillos |
+| `tecnica-osteosintesis.webp` | 880 × 1280, 18 KB, tibia | 880 × 1280, 33 KB, con transparencia: el peroné distal con el tornillo de tracción y la placa de tercio de caña de seis agujeros, renderizados en Blender con `scripts/atlas/capturas/tecnica_ao_perone.py` sobre el modelo del caso (el mismo esquema de iluminación que `tecnica_ao.py`) |
+
+- **Las marcas.** `MARCAS_DE_LA_CONSOLA` se volvió a medir sobre la captura nueva (1 junto al monitor, 2 en el hueco de la tarjeta de angulación y 3 a la derecha de «Insumos utilizados»), y `PASOS_AO` va ahora a la izquierda del hueso, a la altura del primer tornillo proximal, del trazo con su tornillo de tracción y del último tornillo distal.
+- **Los textos alternativos** de las tres fotos (`espaciosDeLaPagina.ts`) dicen peroné distal, tornillo de tracción y placa de neutralización. Lo clínico de esas frases (que la placa sea «de neutralización», que el tornillo sea «de tracción») sale de lo que dice el caso 2837 y lo ha de ver el traumatólogo.
+- **Cómo se ven** (`portada.css`). La consola lleva un borde cian y un resplandor tenue: es una interfaz oscura sobre un fondo marino y con solo la sombra negra se confundía con él. La lupa pasó de 220 a 250 px y tiene su propio resplandor. Las líneas de los pasos de la técnica llevan un filo oscuro, porque sobre el hueso blanco el trazo claro no se distinguía.
+- **El corte axial** de Interpreta (`IlustracionInterpreta`). Es apaisado (1360 × 617) y el círculo lo recorta con `object-fit: cover`, de modo que la imagen se estira hasta el alto del círculo y necesita unas 2,2 veces su ancho. Su `sizes` pedía el ancho del círculo a secas (240 px), `next/image` mandaba la de 256 px de ancho y el navegador la ampliaba más del doble: el corte se veía a bloques, en producción también. Ahora pide `88vw` y `540px`, y sirve la de 640. Los otros dos cortes eran verticales y no tenían el problema.
+
+*Lo que se retocó, para que conste.* Las capturas son reales, pero dos cosas se quitaron para que se vean limpias: en la base local de la grabación varios instrumentos llevan « PRUEBA-LOCAL» en el nombre (los marcó una sesión anterior, y en producción no lo llevan), y se quitó del texto de la página antes de capturar; y el aviso pasajero «Se recuperó lo que había puesto en el paciente.», que sale al volver al caso, se cubrió en la imagen con un trozo del propio paño azul de al lado. Nada más: ni se movió, ni se añadió, ni se recortó nada de la interfaz.
+
+*Qué se probó.*
+- **En el navegador**, con la portada de este árbol sobre una base desechable propia (`portada_vista`, en el clúster de 55437), a 1440, 1024 y 390 px de ancho: Técnica, Opera e Interpreta. Los números caen donde deben en los tres anchos, la lupa no pisa el hilo, las líneas de la técnica se ven sobre el hueso. La portada no tiene esquema oscuro, así que no hay otra variante que mirar.
+- **`tests/unit/espaciosDeLaPagina.test.ts`**, sin cambios y en verde con los textos nuevos.
+- **El corte axial**: la imagen que llega al navegador pasó de 256 a 640 px de ancho (se mide con `currentSrc`), y se ve nítida.
+- **Peso.** Las tres fotos suman 252 KB y antes 135 KB; el corte axial sube de 256 a 640 px de ancho en el servidor. Es lo que sube la portada, y las demás fotos no cambian.
+
+*Consecuencias.*
+- (+) La portada enseña el producto de hoy y un caso que el equipo operaría con placa. Sirve de póster a lo que se promete en «Opera».
+- (+) Al ser archivos del repositorio, se ven en cuanto se despliegue, sin tocar «Medios de la página». En producción ninguna foto de la portada se subió desde el panel (se miró el 2026-12-01).
+- (−) **Las marcas están medidas sobre estas capturas.** Con otra captura de la consola, o con la técnica en otro encuadre, hay que volver a medirlas; el código lo dice en sus comentarios.
+- (−) **La captura de la consola lleva el retoque de arriba.** Si el dueño prefiere que no tenga ninguno, se repite el caso en una base sin el sufijo y sin el aviso (el aviso sale solo al volver a un caso guardado).
+- (−) **El caso 2837 terminado ya no ofrece «Seguir donde lo dejó»**: solo «Empezar en práctica» o «Empezar en evaluación», y esos reinician el caso. Quien capture otra vez tiene que rehacer la cirugía (unos 25 minutos con `ensayo.mjs`).
+- (−) **Las capas, el examen (Lachman) y los cortes coronal y sagital no se tocaron.** Se miraron y se juzgaron bien; el dueño dijo «imágenes más llamativas» y esas no se rehicieron.
+- (−) Ver la portada en producción junto a la local queda para después de desplegar: aquí solo se pudo mirar la local.
+
 ### O-014 · 2026-09-06 · alta · resuelta
 **Anotar el último acceso dejaba el inicio de sesión colgado varios minutos.**
 El gancho `afterLogin` escribía la fecha con `payload.update` sin pasarle el
@@ -17761,6 +18240,46 @@ El límite de tasa queda sin confirmar.
 *El 22 sigue abierto a internet, por decisión del dueño* (2026-11-28: «no quiero lo de tailscale»). Se entra solo con llave, sin contraseñas ni root, y `fail2ban` con el umbral de 1 h corta el ruido. No volver a proponer Tailscale para Contabo salvo que él lo pida.
 
 *Qué hacer.* El paso a paso se le dio al dueño en la conversación del 2026-11-27. Lo del servidor va de uno en uno con su OK; lo del panel de Cloudflare lo hace él, y después se comprueba desde fuera que la plataforma sigue entera.
+
+### O-107 · 2026-11-28 · baja · abierta
+**«La conexión no es privada» en `www.traumahub.cl`, y en la raíz, es el bloqueo de LaLiga en los operadores españoles y no la plataforma. No se toca nada.**
+*Qué se ve.* El sábado 2026-11-28, hacia las 21:00, Chrome daba «La conexión no es privada» al abrir `www.traumahub.cl` en el equipo del dueño. El certificado que llegaba era `core1.netops.test`, autofirmado, de «Widgits Pty Ltd / Packetland» y válido de 2026-02-19 a 2124. Si se aceptaba, salía una página: «El acceso a la presente dirección IP ha sido bloqueado en cumplimiento de una resolución judicial…», de la Sección Mercantil del Tribunal de Instancia de Barcelona, a pedido de LaLiga y de Telefónica Audiovisual Digital.
+*Lo que se sabe.* Se miró solo leyendo, desde el equipo del dueño y desde Contabo.
+- **Desde fuera de España está todo bien.** Desde Contabo:
+  - la raíz entrega el certificado de Let's Encrypt (YE2) con `traumahub.cl` y `*.traumahub.cl`, vigente hasta el 2027-02-13, y contesta 200;
+  - `www` entrega el mismo certificado y contesta 301 a `https://traumahub.cl/`. El 301 lo da Cloudflare (`server: cloudflare`, sin cabeceras de la aplicación): es la redirección de `www` a la raíz puesta el 2026-11-15 (O-106).
+- **El DNS no tiene nada raro.** Los servidores de Cloudflare dan para `www`, sin CNAME:
+  - dos A (104.21.22.172 y 172.67.205.243) y dos AAAA, todas de Cloudflare;
+  - las mismas que la raíz y que un subdominio inventado.
+
+  El comodín no le quita nada a `www`. Freehost solo está en el MX (`mail.traumahub.cl`).
+- **El túnel tiene la ruta.** La configuración que `cloudflared` recibió del panel (versión 3, 2026-11-28 12:08 UTC) manda `traumahub.cl`, `www.traumahub.cl` y `*.traumahub.cl` a `http://traumahub:3000`, y un 404 para el resto.
+- **El que corta es el operador.**
+  - Desde el equipo del dueño, todos los resolutores dan otras IP de Cloudflare para el dominio, incluidos 1.1.1.1 y 8.8.8.8: 188.114.96.5 y 188.114.97.5, del rango 188.114.96.0/20.
+  - Esas dos devuelven `core1.netops.test` y la página de LaLiga, en la raíz y en `www` por igual.
+  - Forzando 104.21.22.172 desde el mismo equipo, la raíz da 200 y `www` su 301, con el certificado bueno.
+  - La conexión del equipo no tiene IPv6.
+- Por esa resolución, los operadores españoles bloquean durante los partidos de LaLiga IP de Cloudflare que comparten miles de páginas, entre ellas las de retransmisiones piratas. Cloudflare reparte sus IP entre los clientes, y en el plan gratuito no se elige cuál le toca a cada uno.
+*Decisión.* No se cambia nada en Cloudflare, en el DNS ni en el servidor. No hay nada roto, y el bloqueo se levanta solo al terminar el partido.
+*Por qué.* Las salidas cuestan más que el problema:
+- una IP fija de Cloudflare es de los planes de empresa;
+- un nombre fuera de Cloudflare obligaría a reabrir el 443, cerrado con el túnel (D-381), y dejaría ese nombre sin las reglas de O-106.
+
+El público de la plataforma está en Chile.
+*Consecuencia.*
+- (+) La plataforma sigue detrás del túnel, sin puertos abiertos.
+- (−) Quien entre desde un operador español en horario de partido ve un aviso que parece un ataque o un certificado roto, y no puede entrar sin VPN. Eso incluye al dueño cuando su conexión sale por un operador español.
+- Se vuelve a mirar si llegan usuarios desde España.
+*Cómo reconocerlo.* Si `traumahub.cl` «se cae» con un error de certificado y el certificado es `core1.netops.test`, probar desde Contabo antes de tocar nada (`ssh contabo`, y allí `curl -sI https://www.traumahub.cl/`).
+
+### O-108 · 2026-12-01 · baja · abierta
+**`tests/integration/privacidad.test.ts` («eliminarla borra lo que el aviso dice que se borra…») falla en la corrida completa de `npm run test:coverage` y pasa sola. No se ha diagnosticado.**
+
+*Qué se ve.* En la corrida de P-019 E8, esa prueba falló en las dos corridas completas de `npm run test:coverage` (la segunda, sobre una base recién rehecha con `npm run db:pruebas -- --rehacer`) y en una de integración sobre una base ya usada, y pasó en `npm run test:integration` (25 archivos, 409 pruebas) sobre una base recién rehecha. La falla es siempre la misma: la consulta de la baja (`acción = elimino`, `colección = usuarios`, `documentoId = la cuenta`) devuelve una fila con el detalle «una cuenta de rol admin» y no «una cuenta de rol editor». Es decir, el registro de otra baja con el mismo `documentoId`.
+
+*Lo que se sabe.* No la causa ningún cambio de esta vuelta: no se tocó la baja de cuentas, el registro de acciones ni esa prueba, ni sus archivos. Lo que no se sabe es de dónde sale la otra baja: una cuenta de rol admin con el mismo `documentoId` que la cuenta que la prueba acaba de crear. Dos cuentas con el mismo id no deberían existir (los ids salen de una secuencia), así que el origen es otro, y no se buscó.
+
+*Qué falta.* Encontrar qué archivo de `tests/`, corriendo junto con las unitarias, da de baja esa cuenta admin contra la base de verdad, y acotar la consulta de la prueba con algo que sea solo suyo (el correo, por ejemplo). Mientras tanto, la puerta que vale para el control de acceso es `npm run test:integration`, que pasa.
 
 ---
 
@@ -23044,6 +23563,136 @@ Los despliegues:
 - Contabo: antes, un respaldo verificado y cifrado, `base-`/`medios-20261126-121035` (36 min, los medios ya pesan 1,98 GB). El override era igual a la plantilla. Terminó a las 13:06 (Chile), en 20 min, con su propio respaldo cifrado, `base-20261126-124719`. El ensayo dio 2 casos, 0 errores y los mismos 2 avisos. Corren 4 procesos y la salud da 200 por fuera. En el registro de arranque no hay errores, salvo el «No tienes permiso» de la propia comprobación sin cookie.
 - En los dos, el código servido trae la propiedad `juicioDeLosEjes`, de D-461.
 - **C1 desde fuera, en los dos:** `/pabellon/sala.glb` y `/api/modelos-3d/file/broca-2-0.glb` sin cookie dan 403 con `Content-Security-Policy: script-src 'none'; object-src 'none'; sandbox; frame-ancestors 'none'`. La portada sigue con la CSP general.
+
+### P-019 · 2026-12-01 · hecha en el árbol, sin subir: E0 a E8 (D-474, D-478 a D-481); falta lo que es del dueño
+
+#### De dónde sale
+
+Al rehacer el video promocional con el peroné distal (D-476) aparecieron tres fallos del simulador que quedaron como tarjetas de tareas, dos de ellos ya anotados en D-475 como consecuencias (−). El dueño pidió, el 2026-12-01: «un plan para abordar todo lo que encontraste, más arreglar la página de inicio con imágenes actualizadas, por ejemplo la del simulador, imágenes más llamativas… el plan detallado, full técnico, copiado en bitácora, y empieza; todas las preguntas al inicio». Se juntaron en la vuelta:
+- los tres fallos del simulador (E1 a E3);
+- la portada con imágenes reales y mejor presentación (E4);
+- la apertura a buscadores que el dueño había dejado como propuesta, D-474 (E5);
+- un borrador de ficha y técnica del peroné distal, para que lo revise el traumatólogo (E6);
+- el error de `npm run typecheck` que D-475 y D-477 declararon anterior (E7);
+- las cinco puertas de «Antes de subir» enteras, que ni D-475 ni D-477 corrieron (E8).
+
+#### Lo que decidió el dueño
+
+Todas las preguntas se hicieron al principio, en dos tandas.
+
+| Tema | Decisión |
+|---|---|
+| Imágenes de la portada | **Capturas reales del simulador**, del caso 2837 (peroné distal). Nada de montajes inventados |
+| Alcance de la portada | **Las diez fotos y cómo se ven** (marcos, sombras, tamaños de la consola y de la lupa de fluoroscopia). Los textos, el orden y el contenido de las secciones no cambian |
+| «Quitar la placa» | **Deja el tornillo de tracción** (D-478) |
+| Mirar `traumahub.cl` | Sí. Hay cosas de producción que no están en local. Hecho: ver «Lo comprobado en producción» |
+| Ficha y técnica del peroné | Un **borrador** para el traumatólogo. No se carga en ninguna base |
+| SEO | **Bloque A**, con todos los rastreadores, y **sin tocar** el texto «revisada» (D-474) |
+| Piezas de marketing con la tibia | **No ahora.** Quedan como fase pendiente, con sus pasos escritos (F1) |
+| Commits | Ninguno. Subir, desplegar y publicar es del dueño |
+
+#### Lo comprobado en producción (2026-12-01, `https://traumahub.cl`, en el navegador de la aplicación)
+
+- **Ninguna foto de la portada se subió desde el panel.** Todas son las originales del repositorio (`/_next/static/media/*.webp`). Reemplazar los archivos de `src/components/portada/imagenes/` se ve en cuanto se despliegue, sin tocar «Medios de la página».
+- **Lo que difiere del local es información de la base, no código:** cuatro módulos y no cinco, el módulo 06 de Interpreta con su rótulo «Próximamente», la sección del equipo con su foto servida por `/api/foto-del-equipo/3300`, el formulario de Cotizar y las preguntas frecuentes.
+- **Las fotos de partida son de noviembre** (2026-11-03 a 2026-11-05), y dos son de una tibia: `consola.webp` (un caso de diáfisis de tibia, con el cuerpo entero diminuto en el centro) y `tecnica-osteosintesis.webp` (una placa recta sobre una tibia). `fluoroscopia.webp` pesa 12 KB y se ve por eso: pocos píxeles, mucho borde dentado.
+
+#### Reglas que valen en toda la vuelta
+
+- **Nada se commitea ni se sube.** El árbol ya trae sin subir D-475, D-477 y lo de marketing.
+- **Una sola base de pruebas, desechable.** La aplicación de la grabación corre en `localhost:3121` sobre la copia «video» (puerto 55441), que tiene el caso 2837. La base de desarrollo del `.env` (5432) no se toca. La cuenta de prueba sale de `cuenta-de-prueba.json` del scratchpad y no se copia al repositorio ni se repite en el chat. Una cuenta, una sesión: nunca la misma en dos navegadores.
+- **Lo clínico lo revisa el traumatólogo** antes de que salga. Esta vuelta no publica nada clínico.
+- **La sangre sigue apagada** (D-453). **La arsenalera no se rehace** con `armar.py` ni `final.sh`.
+- **Lo que se escribe a mano pasa por `ruta()`** y cada cambio lleva su prueba y su entrada. Sin prettier. Antes de tocar Next, la guía de `node_modules/next/dist/docs/`.
+- **Orden:** los tres arreglos del simulador primero (se verifican en la aplicación, y la portada se captura con ella ya arreglada), después la portada, el SEO y el borrador; al final el `typecheck` y las puertas.
+
+#### Etapas
+
+- [x] **E0 · Reunir hallazgos y decisiones.** Hecho el 2026-12-01: código de los tres fallos leído, portada y producción vistas, documento de SEO releído, y las preguntas al dueño respondidas.
+
+- [x] **E1 · La piel no se abulta tras «Seguir donde lo dejó».** *Hecho el 2026-12-01, en D-479: la hipótesis se confirmó (4,0 mm antes de recargar, 0 después, y 4,0 con el arreglo).*
+  - *Qué pasa.* Con la placa puesta y la piel cerrada, la piel sube sobre ella (D-340, `abultamientoEnLaEscena.ts`). Al volver al caso con «Seguir donde lo dejó» la piel queda plana sobre la placa.
+  - *Hipótesis, sin confirmar.* El abultamiento marca la cara de dentro de la piel con el atributo `aCaraDeDentro` (`marcarLaCaraDeDentro`, que se salta mallas sin cadena de vértices: `cadenaDeLaMalla(malla).length > 0`). En la carga, `LienzoQuirurgico.tsx` hace `aplicarPiezas` → `vestirElModelo` → `alCargar` → `piezasConLasDelModelo` → `restaurarSesion` (hacia las líneas 4295 a 4327). Los cortes de la sesión se reproducen en `restaurarSesion`, y el rol `piel` de las piezas del modelo se aplica antes de ellos pero no después: la piel cortada no se vuelve a vestir y se salta.
+  - *Cómo.* **Primero reproducirlo**, con la sonda `window.__sondaDelLienzo` sobre el caso 2837: cerrar con la placa, recargar, «Seguir…» y leer cuánto sube la piel (4,7 mm en el caso de la grabación). Si la hipótesis se confirma, repetir `aplicarPiezas` y `vestirElModelo` (o solo el marcado de la cara de dentro) después de `piezasConLasDelModelo` y antes de `restaurarSesion`, sin duplicar efectos. Si no se confirma, se escribe la causa real en la entrada.
+  - *Cómo se comprueba.* Una prueba en `tests/unit/abultamientoDeLaPiel.test.ts` con una piel que gana su rol después de cortada; y el recorrido en el navegador, con la subida de la piel igual antes y después de recargar.
+  - *Riesgo.* Que repetir el vestido deshaga algo que `restaurarSesion` dependía de ver sin vestir. El recorrido incluye una sesión con incisión, Farabeuf y fascia.
+
+- [x] **E2 · El cierre sobre una placa abre su menú.** *Hecho el 2026-12-01, en D-480. La regla quedó más estrecha que «todo `coser`»: con la mano vacía el menú sigue abriéndose.*
+  - *Qué pasa.* En modo cierre, el clic izquierdo sobre la placa abre el menú del objeto («Retirar la placa…») en lugar de poner el punto o seguir el corrido.
+  - *Dónde.* `alBajarSobreUnObjeto` (≈ línea 11616), `MODOS_SIN_MENU_CON_EL_IZQUIERDO` (≈ 11614), `objetoPuestoBajoElCursor` (≈ 7047), el tipo `Modo` (≈ 605) y `cierreDeUnClic`, que se arma cuando el modo es `coser`.
+  - *Cómo.* El predicado «el clic izquierdo abre el menú del objeto» sale a `src/lib/menuDelObjeto.ts`, puro: `modo` y «cierre armado» entran, un booleano sale. En `coser` y con el cierre armado, no abre. El clic derecho sigue abriéndolo. En el lienzo queda solo el cableado.
+  - *Cómo se comprueba.* Una prueba que recorre **todos** los valores de `Modo` (un modo nuevo obliga a decidir), y el recorrido en el navegador: fascia, subcutáneo y piel con Vicryl y con Nylon, un punto suelto sobre la placa, y el clic derecho, que sigue abriendo el menú.
+
+- [x] **E3 · El tornillo de tracción: el aviso y «Quitar la placa» (D-478).** *Hecho el 2026-12-01. El aviso se distingue por `libre`, que ya traía la perforación del lienzo.*
+  - *3a · El aviso ámbar.* `lineaDeLaPerforacion.ts` (la regla `torcida`, línea 45) la llama `ConsolaQuirurgica.tsx` (≈ 7753) con `juzga` en práctica. Hay que ver cómo se distingue la perforación de una trayectoria libre de la de un agujero de placa en `AgujeroHecho`, y no aplicar ahí la regla. Si la consola ya mide el ángulo con el trazo de la fractura, la línea puede decirlo. Prueba en `tests/unit/lineaDeLaPerforacion.test.ts`.
+  - *3b · «Quitar la placa» y «Cambiar la placa».* En lugar de `quitarImplantes(true)` (≈ 3067 del lienzo), `quitarLaPlacaYSusTornillos` (`implantesEnLaEscena.ts` ≈ 194). `menuDelObjeto.ts` (263 a 265) cuenta en `objetosPuestos` todos los tornillos, y debe contar solo los de la placa. La confirmación dice cuántos se van y que el de tracción se queda; la línea del registro, lo mismo. «Reiniciar el caso» no cambia. Pruebas en `tests/unit/menuDelObjeto.test.ts` y `implantesEnLaEscena.test.ts`.
+  - *Cómo se comprueba.* En el caso 2837: tornillo de tracción, placa con sus seis tornillos, «Quitar la placa»; quedan el de tracción y nada más. Después, apoyar otra placa.
+
+- [x] **E4 · La portada: imágenes reales y cómo se ven.** *Hecho el 2026-12-01, en D-481: consola, lupa y técnica nuevas, marcas medidas de nuevo, marco y resplandor, y el corte axial, que se bajaba a la mitad de su resolución. Las capas, el examen y los cortes coronal y sagital se miraron y no se tocaron.*
+  - *Qué se reemplaza.* Los originales de `src/components/portada/imagenes/`, con el mismo nombre y la misma proporción (`imagenes.ts`, `IMAGENES_DE_PARTIDA`):
+    - `consola.webp` → la consola quirúrgica real del caso 2837 con la placa y sus tornillos, más cerca y mejor encuadrada (hoy el cuerpo es un punto), 3:2 y de 1600 px o más (`espaciosDeLaPagina.ts`, `portada.opera.consola`);
+    - `fluoroscopia.webp` → un disparo lateral del mismo caso, cuadrado y a buena resolución (la lupa lo recorta en círculo);
+    - `tecnica-osteosintesis.webp` → la fijación AO del peroné distal (tornillo de tracción y placa de tercio de caña), con el fondo transparente. Se adapta `scripts/atlas/capturas/tecnica_ao.py` (Blender 5.2 en `C:\Program Files\Blender Foundation\Blender 5.2`, fuera del `PATH`): `--salida`, `--ancho 880 --alto 1280`, `--muestras 160`, y `--marcas` imprime las posiciones para `PASOS_AO`. El WebP se escribe con Pillow (calidad 85, `method=6`, `alpha_quality=100`).
+  - *Qué se mira y se mejora si hace falta.* Las capas piel, músculo y hueso (comparten el recorte y se rehacen las tres a la vez, D-235), el examen (`maniobra-lachman.webp`) y los tres cortes de Interpreta: brillo, tamaño y encuadre. Sin montajes.
+  - *Qué hay que volver a apuntar.* Con imágenes nuevas, los números 1-2-3 de la consola (`MARCAS_DE_LA_CONSOLA`, `Ilustraciones.tsx` 114 a 119) y los tres pasos de la técnica (`PASOS_AO`, 79 a 83) caen en otro sitio; solo se dibujan cuando la foto es la original (`original === true`), así que una foto subida desde el panel no se ve afectada. También los textos alternativos de `espaciosDeLaPagina.ts`, que hoy dicen «fractura oblicua de la diáfisis de la tibia… placa recta» y «diáfisis de la tibia», con la prueba `espaciosDeLaPagina.test.ts`.
+  - *Cómo se ven* (`portada.css`). `.p-pantalla` (marco de 1 px, radio de 16 px y una sombra grande), `.p-marca-numero`, `.p-fluoro` (la lupa), la tarjeta marina de la técnica (849 a 880) y la media query de 1314: marcos, sombras y tamaños de la consola y de la lupa, sin tocar el orden ni los textos. Cada cambio se mira en escritorio, tableta y móvil, en claro y en oscuro.
+  - *Peso.* Cada WebP, lo más liviano que no se note, sin pasar de lo que pesan hoy más un margen razonable (la portada carga todas las capas).
+  - *Cómo se comprueba.* Con una base desechable sembrada como producción (cuatro módulos y el equipo), la portada local junto a `traumahub.cl`, y capturas de antes y después. El dueño revisa el resultado en «Medios de la página» por si alguna foto aparece como «cambiada».
+  - *Riesgo.* Que `next/image` guarde en caché la miniatura vieja (el desenfoque se calcula al compilar): reiniciar el servidor de desarrollo tras reemplazar los archivos.
+
+- [x] **E5 · Buscadores, bloque A (D-474).** *Hecho el 2026-12-01, sin desplegar: ver el «Hecho» de D-474. Falta lo del dueño tras desplegar (comprobar con `curl -I` por fuera, Search Console y Cloudflare).*
+  - *Antes.* Leer `node_modules/next/dist/docs/` para `metadata`, `robots` y `sitemap` de esta versión. Mirar `src/lib/anfitrion.ts` para reutilizar cómo se lee el nombre del servidor.
+  - *Hacer.* `src/app/robots.ts` y `src/app/sitemap.ts`; `metadataBase`, canónica, título y descripción en `/` y `/planes` (los textos del §4 del documento de SEO); levantar el `noindex` en esas dos páginas solo cuando el servidor sea `traumahub.cl`; sacar `public/robots.txt`; y que la cabecera `X-Robots-Tag` de `next.config.mjs` (línea 209) no vaya en `/` y `/planes` en `traumahub.cl` y siga en todo lo demás. `/admin-panel` sigue con `noindex` y fuera del rastreo.
+  - *Pruebas.* Que `robots` y `sitemap` no listan nada privado; que con otro nombre (ved, un subdominio, `localhost`) todo sale cerrado; que una página con sesión sigue con `noindex`; y la prueba de cabeceras, siguiendo a `cabecerasDeArchivos.test.ts`.
+  - *Cómo se comprueba por fuera.* `curl -I` con tres valores de `Host` contra `next start`, sobre una base desechable. Después de desplegar, lo mismo contra `traumahub.cl` y ved.
+  - *Del dueño, después de desplegar.* Search Console, el mapa y la mirada a Cloudflare (D-474). De a un paso y con su OK.
+
+- [x] **E6 · Borrador de ficha y técnica del peroné distal.** *Hecho el 2026-12-01: `docs/BORRADOR-FICHA-PERONE-DISTAL.md`, con todos los campos clínicos en «Por confirmar» y los datos medidos del caso 2837. No se cargó en ninguna base.*
+  - *Qué.* Un documento para que el traumatólogo lo revise, en el formato de `docs/COMO-ESCRIBIR-UNA-FICHA.md` y con los campos de `src/collections/Patologias.ts` y `CasosAO.ts`, para poder cargarlo después sin rehacerlo. Sale de lo que ya está medido en el caso 2837 (`marketing/contenido/2026-12-01-video-promocional-3/guion.md`): la fractura oblicua a 43° del eje, el tornillo de tracción a 46°, la placa de tercio de caña de neutralización de 6 agujeros, tres tornillos por fragmento.
+  - *Lo que no se inventa.* La clasificación (Weber, AO/OTA), las indicaciones, los abordajes, las complicaciones y la bibliografía quedan marcados «por confirmar por el traumatólogo». Nada de esto se carga en ninguna base ni se publica.
+  - *Dónde.* `docs/BORRADOR-FICHA-PERONE-DISTAL.md`, con una nota de que es un borrador sin revisar.
+
+- [x] **E7 · El `typecheck`.** *Hecho el 2026-12-01: faltaba `usuario` (no `draft`) en el `create` de `actividad`; `cargar-panel.ts` lo pasa con la cuenta que ya tenía.* `marketing/contenido/2026-11-28-video-equivocate-aqui/fuentes/grabar/cargar-panel.ts` (98, 26): un `payload.create` de la colección `actividad` sin `draft`, el único error que `npm run typecheck` da desde D-475. Se arregla pasando lo que la colección pide, sin cambiar lo que el guion hace.
+
+- [x] **E8 · Las puertas y el cierre.** *Hecho el 2026-12-01; el resultado está al final, en «Estado».* `npm run typecheck`, `npm run lint`, `npm run test:coverage`, `npm run test:integration` y `npm run build`, en ese orden, sobre una base desechable (`npm run db:pruebas`) y con el entorno limpio que pide la memoria de pruebas de esta máquina (`NEXT_PUBLIC_BASE_PATH=`, `TZ=`, `NEXT_PUBLIC_SERVER_URL=`). Las pruebas que fallan por el entorno se miran una por una y se anotan; ninguna se da por buena sin repetirla. Después, recorrer en el navegador lo tocado, anotar los D de la vuelta y dejar esta lista con su estado.
+
+#### Fase pendiente: las piezas de marketing con la tibia (F1)
+
+No es de esta vuelta. Siguen con la tibia, y el traumatólogo dijo que las diafisarias de tibia se operan con clavo endomedular. Cuando el dueño lo pida, en este orden:
+1. El promocional vertical 2 (`2026-11-28-video-promocional-2`): rehacer sus tomas de cirugía con el caso 2837, con la grabación de D-476 como base (`marketing/contenido/2026-12-01-video-promocional-3/fuentes/grabar/`).
+2. Las 13 láminas de Instagram 2 (`2026-11-28-instagram-2`): cambiar las fotos de tibia por las de este caso.
+3. «Equivócate aquí» (D-473, `2026-11-28-video-equivocate-aqui`): los errores se grabaron sobre la tibia; hay que decidir si se repiten sobre el peroné (los avisos de la consola son otros).
+4. Los videos de la cirugía (D-471, `2026-11-28-videos-cirugia`): el Farabeuf, la placa centrada y la fluoroscopia, sobre el caso nuevo.
+En todas: lo clínico pasa por el traumatólogo antes de salir.
+
+#### Fuera de esta vuelta
+
+- Los bloques B y C del documento de SEO: Open Graph, datos estructurados, `llms.txt`, un solo nombre para la empresa y las páginas de contenido.
+- Cargar el peroné distal como ficha y técnica en una base real.
+- Corregir las promesas de `/planes` sin respaldo (`marketing/CONTEXTO.md` §10).
+- Subir, desplegar y publicar. Los hace el dueño.
+
+#### Estado (2026-12-01)
+
+**E0 a E8 hechas en el árbol de trabajo. Nada está commiteado, subido ni desplegado.** Las decisiones de la vuelta: D-474 (buscadores), D-478 (tornillo de tracción y «Quitar la placa»), D-479 (piel al reanudar), D-480 (menú al cerrar sobre la placa) y D-481 (portada).
+
+*Las puertas de «Antes de subir»* (en Git Bash con `NEXT_PUBLIC_BASE_PATH= TZ= NEXT_PUBLIC_SERVER_URL=`, y la base de pruebas rehecha antes de cada corrida de integración):
+- **`npm run typecheck`**: limpio. El error de `cargar-panel.ts` (E7) estaba arreglado.
+- **`npm run lint`**: 0 errores y 15 avisos, todos de `<img>` en archivos que esta vuelta no tocó.
+- **`npm run build`**: bien, compilado como el despliegue (sin prefijo y con `NEXT_PUBLIC_SERVER_URL=https://traumahub.cl`). `/robots.txt` y `/sitemap.xml` salen como rutas dinámicas.
+- **`npm run test:integration`**: 25 archivos y 409 pruebas, todas en verde, sobre una base recién rehecha. (Sobre una base ya usada fallaron además `entradas` dos veces y `privacidad`: `entradas` cuenta sesiones de la última hora y probablemente arrastra las de la corrida anterior. Conviene rehacer la base antes de cada corrida; lo de `privacidad` es O-108.)
+- **`npm run test:coverage`**: la cobertura es de 87,1 % en sentencias, 79,5 % en ramas, 88,0 % en funciones y 88,7 % en líneas, contra un umbral de 58 %. La orden **sale con error** por pruebas que fallan:
+  - **Por el entorno de Windows, siempre:** `directorioDeRespaldos` ×2 (el `chmod` de Windows no quita permisos) y `tableroDeRevision` (con `TZ=` vacío sale media hora corrida). Están anotadas en la memoria de pruebas de esta máquina desde noviembre.
+  - **Solo cuando corren todas a la vez:** `respaldoCifrado` («si `pg_dump` falla… no queda nada», se cruza con otra prueba de respaldos en la misma carpeta) pasa sola; `autoria` y `crearComentarioDelTaller` vencieron a los 5 s en una corrida cargada y pasan solas. Y `privacidad`, que no se ha diagnosticado (O-108).
+  - **Eran de esta vuelta y se arreglaron:** `guiaDeBrocaDcp` y `tornilloQueEntra`, que leen el código del lienzo buscando la firma `quitarImplantes: (conPlaca) => {`, que D-478 cambió a `(conPlaca, dejandoLosAjenos = false)`. Se actualizaron las dos búsquedas y pasan.
+
+*Lo que no se probó, o queda para después de desplegar:*
+- Que `traumahub.cl` salga abierta de verdad a través de Cloudflare Tunnel (el `Host` puede llegar reescrito): `curl -I https://traumahub.cl/planes` no debe traer `X-Robots-Tag`. Todo lo demás de D-474 sí se verificó por fuera con `next start` y `curl`.
+- La portada de producción junto a la local, y la lectura de los textos alternativos por el traumatólogo.
+- De D-478 y D-480 se probaron en la aplicación el caso 2837 y el clic sobre la placa, pero no la tijera de hilos, el extractor de corchetes ni el drenaje con el instrumento en la mano.
+- «Piel translúcida» y el resto del simulador no cambiaron en esta vuelta.
+
+*De ahora en adelante* queda la fase F1 (las piezas de marketing con el caso del peroné), que el dueño dejó para después, y lo que es suyo: commitear, subir, desplegar, Search Console y la revisión de Cloudflare.
 
 ---
 
