@@ -25,6 +25,7 @@ import {
   quitarElAbultamiento,
 } from '@/components/simulador/abultamientoEnLaEscena'
 import { conSuBulto } from '@/components/simulador/trazoEnReposo'
+import { cortarCapa, refrescarBordes } from '@/components/simulador/heridas'
 
 /**
  * La piel que se hincha (P-013, pedidos 1 y 8 de Cristóbal): «al cerrar, la mitad de la placa quedó afuera de la piel» y
@@ -373,6 +374,67 @@ describe('en la escena', () => {
     expect(lienzo).toContain('const cambio = abultamiento.alDia(pieles, loQueEmpujaLaPiel(), mm)')
     expect(lienzo).toContain('if (t.implantes?.placa) deGrupo(t.implantes.placa.grupo)')
     expect(lienzo).toContain("const delFoco = m === t.fragmento || !!t.posesReducidas?.has(m) || rolDe.get(m.name) === 'fragmento'")
+  })
+
+  /** Una incisión de 24 mm a lo largo de la placa, en x = 0,3 mm para no caer sobre una fila de vértices de la rejilla. */
+  function incisionSobreLaPlaca(piel: THREE.Mesh) {
+    const puntos: THREE.Vector3[] = []
+    const normales: THREE.Vector3[] = []
+    for (let y = -12; y <= 12.001; y += 1) {
+      puntos.push(new THREE.Vector3(0.0003, y / 1000, 0))
+      normales.push(new THREE.Vector3(0, 0, 1))
+    }
+    return cortarCapa(piel, puntos, normales, { profundidad: 0.002, alcance: 0.004, unidadesPorMm: 0.001 })!
+  }
+  /** La altura en mm de los vértices de una cinta o un borde que caen sobre el medio de la placa (|y| < 5 mm). */
+  const alturasEnElMedio = (g: THREE.BufferGeometry) => {
+    const p = g.getAttribute('position')
+    const hasta = Math.min(p.count, g.drawRange.count)
+    const alturas: number[] = []
+    for (let i = 0; i < hasta; i++) if (Math.abs(p.getY(i)) < 0.005) alturas.push(p.getZ(i) * 1000)
+    return alturas
+  }
+  /** Lo alto de la piel sobre la placa: la cara de arriba de la placa, a 2 mm, con la dermis encima. */
+  const PISO_MM = 2 + HOLGURA_DE_LA_CARA_DE_FUERA_MM
+
+  it('la incisión sube con la piel sobre la placa: su cinta y su borde no quedan debajo de ella (D-477)', () => {
+    // Era la sutura del peroné del video del 2026-12-01: la piel subía 4,7 mm sobre la placa y la raya de la incisión se
+    // quedaba a un milímetro de la piel sin bulto, tapada en el medio y a la vista solo en las puntas.
+    const { piel, placaDeMetal } = escena()
+    const herida = incisionSobreLaPlaca(piel)
+    expect(Math.max(...alturasEnElMedio(herida.cinta.geometry))).toBeLessThan(1.5)
+    expect(crearAbultamientoDeLaPiel().alDia([piel], [placaDeMetal], 1000)).toBe(true)
+    const cinta = alturasEnElMedio(herida.cinta.geometry)
+    expect(cinta.length).toBeGreaterThan(0)
+    // Un milímetro por encima de la piel, menos lo que la piel se curva entre los vértices del labio.
+    for (const z of cinta) expect(z).toBeGreaterThanOrEqual(PISO_MM + 0.5)
+    const borde = alturasEnElMedio(herida.bordes.geometry)
+    expect(borde.length).toBeGreaterThan(0)
+    for (const z of borde) expect(z).toBeGreaterThanOrEqual(PISO_MM - 0.05)
+  })
+
+  it('si la herida vuelve a tender la cinta sin tocar la piel, la cinta sube otra vez sin volver a abultar (D-477)', () => {
+    const { piel, placaDeMetal } = escena()
+    const herida = incisionSobreLaPlaca(piel)
+    const a = crearAbultamientoDeLaPiel()
+    a.alDia([piel], [placaDeMetal], 1000)
+    // Como al cerrar la fascia (`actualizarLaProfundidad`): la herida tiende la cinta de nuevo, sin el bulto.
+    refrescarBordes(herida)
+    expect(Math.max(...alturasEnElMedio(herida.cinta.geometry))).toBeLessThan(1.5)
+    expect(a.alDia([piel], [placaDeMetal], 1000)).toBe(false)
+    for (const z of alturasEnElMedio(herida.cinta.geometry)) expect(z).toBeGreaterThanOrEqual(PISO_MM + 0.5)
+  })
+
+  it('cuando la placa se va, la cinta vuelve a donde la tiende la herida (D-477)', () => {
+    const { piel, placaDeMetal } = escena()
+    const herida = incisionSobreLaPlaca(piel)
+    const antes = Float32Array.from(herida.cinta.geometry.getAttribute('position').array as Float32Array)
+    const a = crearAbultamientoDeLaPiel()
+    a.alDia([piel], [placaDeMetal], 1000)
+    placaDeMetal.position.z = -0.02
+    placaDeMetal.updateMatrixWorld(true)
+    expect(a.alDia([piel], [placaDeMetal], 1000)).toBe(true)
+    expect([...(herida.cinta.geometry.getAttribute('position').array as Float32Array)]).toEqual([...antes])
   })
 })
 

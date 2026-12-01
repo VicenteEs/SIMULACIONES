@@ -15,7 +15,7 @@ import {
   verticesDeLaCaraDeDentro,
 } from '@/lib/abultamientoDeLaPiel'
 import { enderezarPosiciones } from '@/lib/corteDeMalla'
-import { ATRIBUTO_DE_LA_PARED, cadenaDeLaMalla } from './heridas'
+import { ATRIBUTO_DE_LA_PARED, cadenaDeLaMalla, refrescarBordes, type HeridaEnCapa } from './heridas'
 
 /**
  * La piel que se hincha sobre lo que tiene debajo, dentro de la escena (P-013, pedidos 1 y 8): la cuenta está en
@@ -95,6 +95,90 @@ export function quitarElAbultamiento(malla: THREE.Mesh) {
   }
   malla.geometry.boundingBox = previa.cajaDeLaBase.clone()
   malla.geometry.boundingSphere = previa.esferaDeLaBase.clone()
+  subirLasHeridas(malla)
+}
+
+/** La versión con que quedó la cinta de cada herida después de subirla: si cambia, la herida la volvió a tender (D-477). */
+const CINTAS_SUBIDAS = new WeakMap<THREE.Mesh, number>()
+
+/**
+ * El borde y la cinta de las heridas de esta piel, sobre la piel de ahora (D-477). La herida los tiende con la piel que
+ * compone ella, sin el bulto: el borde copia sus labios y la cinta va un milímetro por encima del trazo. Sobre la placa la
+ * piel sube hasta 5 mm y los dejaba debajo: de la incisión cosida se veían solo las puntas, donde ya no hay bulto, dos
+ * rayas oscuras sueltas a los lados de los puntos, como si ahí la herida siguiera abierta. Era lo primero que llamaba la
+ * atención en la sutura del peroné del video del 2026-12-01. El borde se copia otra vez, ahora de la piel ya abultada, y
+ * la cinta sube lo que subió el labio de su lado.
+ */
+function subirLasHeridas(malla: THREE.Mesh) {
+  const abultada = ABULTADAS.get(malla) ?? null
+  for (const h of cadenaDeLaMalla(malla)) {
+    refrescarBordes(h)
+    subirLaCinta(h, abultada)
+  }
+}
+
+/**
+ * Le suma a la cinta, recién tendida por la herida, lo que subió la piel bajo cada vértice: lo del labio de su lado (el
+ * «más» en los pares y el «menos» en los nones, como los tiende `actualizarCinta`), repartido entre los dos vértices del
+ * labio entre los que cae. Con el vértice más cercano, sin repartir, la cinta subía a escalones de un labio de 2 mm. Lo
+ * que no subió no suma nada: en las puntas de la incisión, fuera del bulto, la cinta se queda donde la tendió la herida.
+ */
+function subirLaCinta(h: HeridaEnCapa, abultada: PielAbultada | null) {
+  const cinta = h.cinta.geometry.getAttribute('position') as THREE.BufferAttribute
+  if (abultada && abultada.vertices.length > 0) {
+    const { base, desplazamientos } = abultada
+    const lugar = new Map<number, number>()
+    abultada.vertices.forEach((v, k) => lugar.set(v, k))
+    const labios = [h.corte.labios.mas, h.corte.labios.menos]
+    const sube = new THREE.Vector3()
+    const sumar = (v: number, peso: number) => {
+      const k = lugar.get(v)
+      if (k === undefined || peso === 0) return
+      sube.x += desplazamientos[k * 3] * peso
+      sube.y += desplazamientos[k * 3 + 1] * peso
+      sube.z += desplazamientos[k * 3 + 2] * peso
+    }
+    for (let j = 0; j < cinta.count; j++) {
+      const labio = labios[j % 2]
+      if (labio.length === 0) continue
+      const x = cinta.getX(j)
+      const y = cinta.getY(j)
+      const z = cinta.getZ(j)
+      let menor = Infinity
+      let desde = labio[0]
+      let hasta = labio[0]
+      let s = 0
+      for (let i = 0; i < labio.length; i++) {
+        const p = labio[i]
+        const q = labio[Math.min(i + 1, labio.length - 1)]
+        const ex = base[q * 3] - base[p * 3]
+        const ey = base[q * 3 + 1] - base[p * 3 + 1]
+        const ez = base[q * 3 + 2] - base[p * 3 + 2]
+        const largo = ex * ex + ey * ey + ez * ez
+        const t =
+          largo > 0
+            ? Math.min(1, Math.max(0, ((x - base[p * 3]) * ex + (y - base[p * 3 + 1]) * ey + (z - base[p * 3 + 2]) * ez) / largo))
+            : 0
+        const dx = base[p * 3] + ex * t - x
+        const dy = base[p * 3 + 1] + ey * t - y
+        const dz = base[p * 3 + 2] + ez * t - z
+        const distancia = dx * dx + dy * dy + dz * dz
+        if (distancia < menor) {
+          menor = distancia
+          desde = p
+          hasta = q
+          s = t
+        }
+      }
+      sube.set(0, 0, 0)
+      sumar(desde, 1 - s)
+      sumar(hasta, s)
+      cinta.setXYZ(j, x + sube.x, y + sube.y, z + sube.z)
+    }
+    cinta.needsUpdate = true
+    h.cinta.geometry.computeBoundingSphere()
+  }
+  CINTAS_SUBIDAS.set(h.cinta, cinta.version)
 }
 
 /**
@@ -273,7 +357,20 @@ export function crearAbultamientoDeLaPiel(): AbultamientoDeLaPiel {
         return quitado
       }
       const firma = firmaDe(pieles, empujan, mmPorUnidad)
-      if (firma === firmaAnterior) return false
+      if (firma === firmaAnterior) {
+        // La herida vuelve a tender su cinta sin tocar la piel —al quemar el borde, al profundizar o al cerrar la fascia,
+        // que le quita a la de la piel lo de «profundizada»—, y la cinta quedaba otra vez bajo el bulto hasta que algo
+        // moviera la piel (D-477). Se sube sola, sin volver a abultar: el bulto es el mismo.
+        for (const piel of pieles) {
+          const abultada = ABULTADAS.get(piel)
+          if (!abultada) continue
+          for (const h of cadenaDeLaMalla(piel)) {
+            const version = (h.cinta.geometry.getAttribute('position') as THREE.BufferAttribute).version
+            if (CINTAS_SUBIDAS.get(h.cinta) !== version) subirLaCinta(h, abultada)
+          }
+        }
+        return false
+      }
       firmaAnterior = firma
       const inicio = performance.now()
       let cambio = false
@@ -936,6 +1033,7 @@ function abultarUnaPiel(malla: THREE.Mesh, puntos: Float32Array, mmPorUnidad: nu
     desplazamientos,
     caja: dondeSubio,
   })
+  subirLasHeridas(malla)
   return true
 }
 

@@ -21,6 +21,29 @@ describe('la línea de un agujero', () => {
     })
   })
 
+  it('por una trayectoria libre —el tornillo de tracción— no se juzga la perpendicular al eje, y sale en verde (P-019 E3)', () => {
+    // La perforación del peroné del video: perpendicular al trazo, que corre a 43° del eje, y por eso a 46° de él.
+    const traccion: AgujeroHecho = { diametroMm: 3.5, profundidadMm: 16.2, anguloConElEje: 46, bicortical: true, sePasoMm: 1.0, libre: true }
+    const linea = lineaDeLaPerforacion(traccion, true)
+    expect(linea.texto).toBe('Perforación de Ø 3,5 mm y 16,2 mm, bicortical, 46° con el eje del hueso.')
+    expect(linea.clase).toBe('bien')
+  })
+
+  it('el mismo ángulo por el agujero de una placa sí se juzga', () => {
+    const deLaPlaca: AgujeroHecho = { diametroMm: 2.5, profundidadMm: 16.2, anguloConElEje: 46, bicortical: true, sePasoMm: 1.0 }
+    const linea = lineaDeLaPerforacion(deLaPlaca, true)
+    expect(linea.texto).toContain('No quedó perpendicular al eje del hueso.')
+    expect(linea.clase).toBe('atencion')
+  })
+
+  it('una trayectoria libre que se pasa de largo se sigue avisando: lo que no juzga es solo el ángulo', () => {
+    const larga: AgujeroHecho = { diametroMm: 3.5, profundidadMm: 22, anguloConElEje: 46, bicortical: true, sePasoMm: 4.6, libre: true }
+    const linea = lineaDeLaPerforacion(larga, true)
+    expect(linea.texto).toContain('Se pasó 4,6 mm de la cortical opuesta')
+    expect(linea.texto).not.toContain('perpendicular')
+    expect(linea.clase).toBe('atencion')
+  })
+
   it('en evaluación, la misma descripción sin juicio y con el tono neutro', () => {
     const linea = lineaDeLaPerforacion(oblicuo, false)
     expect(linea.clase).toBe('neutro')

@@ -471,7 +471,7 @@ import {
   llevaHoja,
 } from '@/lib/hojaCefalica'
 import { medirElGancho } from './ganchoEnLaEscena'
-import { agujeroBajoElPunto, ajustarPlaca, apoyoDeLaPlaca, reanclarPlaca, colocarPlaca, ejeDeLaPlaca, clonarConRecursos, colocarTornillo, colocarTornilloEnLinea, crearImplantes, grosorEnElAgujero, medirAlLoLargoDeUnaLinea, medirBajoElAgujero, posicionDelAgujero, quitarImplantes, quitarTornillos, quitarUnTornillo, soltarGrupo, type ImplantesEnEscena, type PlacaColocada, type TornilloEnEscena } from './implantesEnLaEscena'
+import { agujeroBajoElPunto, ajustarPlaca, apoyoDeLaPlaca, reanclarPlaca, colocarPlaca, ejeDeLaPlaca, clonarConRecursos, colocarTornillo, colocarTornilloEnLinea, crearImplantes, grosorEnElAgujero, medirAlLoLargoDeUnaLinea, medirBajoElAgujero, posicionDelAgujero, quitarImplantes, quitarLaPlacaYSusTornillos, quitarTornillos, quitarUnTornillo, soltarGrupo, type ImplantesEnEscena, type PlacaColocada, type TornilloEnEscena } from './implantesEnLaEscena'
 import {
   avisoDeCalibre,
   avisoDelAsiento,
@@ -499,7 +499,7 @@ import {
   textoDelAvellanado,
   type TallaDelAgujero,
 } from '@/lib/tallaDelAgujero'
-import type { ObjetoPuesto } from '@/lib/menuDelObjeto'
+import { elIzquierdoAbreElMenu, type ObjetoPuesto } from '@/lib/menuDelObjeto'
 import {
   AVISO_DE_LA_FASCIA,
   AVISO_DEL_REPASO,
@@ -974,8 +974,11 @@ export interface MandoDelLienzo {
    * misma: se llama cuando el lienzo de la imagen se vació o es otro (apagar y encender, cambiar de modo).
    */
   reiniciarFluoroscopia: () => void
-  /** Quita los tornillos puestos, y la placa si `conPlaca`. */
-  quitarImplantes: (conPlaca: boolean) => void
+  /**
+   * Quita los tornillos puestos, y la placa si `conPlaca`. Con `dejandoLosAjenos` (y `conPlaca`) solo se va la placa y los
+   * tornillos de sus agujeros: el de tracción, los de trayectoria libre y los de un clavo se quedan (D-478).
+   */
+  quitarImplantes: (conPlaca: boolean, dejandoLosAjenos?: boolean) => void
   /**
    * Retira un solo tornillo puesto (P-013, pedido 5 de Cristóbal: «necesito poder sacar un tornillo para poner otro»): el
    * de un agujero de la placa por su índice, el de la trayectoria o el de bloqueo del clavo por su número negativo, que es
@@ -1376,6 +1379,8 @@ export interface PerforacionHecha {
   direccion: Punto
   /** Se perforó a mano, sin el motor (P-017 E8). */
   aMano?: boolean
+  /** Por la trayectoria de dos clics y no por el agujero de una placa: el registro no le juzga la perpendicular al eje (P-019 E3). */
+  libre?: boolean
   /**
    * Si la broca cruzó la piel cerrada y qué la protegía (P-017 E8): la camisa, la guía roscada o nada. Sin el dato, en abierto.
    * El aviso de la que entró sin protección ya se dio al entrar.
@@ -3064,13 +3069,15 @@ export function LienzoQuirurgico({
       return true
     },
 
-    quitarImplantes: (conPlaca) => {
+    quitarImplantes: (conPlaca, dejandoLosAjenos = false) => {
       const imp = taller.current.implantes
       if (!imp) return
       // El que está entrando no está en la lista de los puestos (pedido 13): se saca aparte, o quedaría flotando sin placa.
       taller.current.sacarElTornillo?.()
       if (conPlaca) {
-        quitarImplantes(imp)
+        // «Retirar la placa» y «Cambiarla» dejan el tornillo de tracción y los de trayectoria libre (D-478); «Reiniciar el caso», nada.
+        if (dejandoLosAjenos) quitarLaPlacaYSusTornillos(imp)
+        else quitarImplantes(imp)
         // Lo que se había elegido en los orificios de esa placa no vale para la siguiente (P-004 E10), y la guía se va con ella.
         taller.current.desviaciones?.clear()
         quitarLaGuia(taller.current)
@@ -4320,6 +4327,12 @@ export function LienzoQuirurgico({
           if (conLasDelModelo.length !== ultimas.current.piezas.length) {
             ultimas.current = { ...ultimas.current, piezas: conLasDelModelo }
             taller.current.cierrePorPlanos = conLasDelModelo.some((p) => p.rol === 'fascia')
+            // Y se visten ahora, no en el efecto de las piezas del pintado siguiente: la piel solo se puede marcar por la
+            // cara de dentro mientras no tenga cortes (`marcarLaCaraDeDentro`), y `restaurarSesion` los devuelve en la
+            // línea de abajo. Vestida después, la piel recargada no sabía cuál era su cara de dentro y no se abultaba sobre
+            // la placa: «Seguir donde lo dejó», «Deshacer» y «Repetir este paso» la dejaban plana (P-019 E1).
+            aplicarPiezas(taller.current, conLasDelModelo)
+            vestirElModelo(aspecto.current, raiz, (nombre) => taller.current.rolesAplicados.get(nombre), milimetros)
           }
         }
         // Después de avisar a la consola, que en `alCargar` se pone a cero: lo recuperado de la sesión se avisa
@@ -6457,8 +6470,9 @@ export function LienzoQuirurgico({
       }
       // La camisa sale con la broca que pasó por ella (P-017 E8), como la guía: la sostenía una mano.
       if (p.porLaCamisa) quitarLaCamisa(taller.current)
-      const comoSePerforo: Pick<PerforacionHecha, 'aMano' | 'partesBlandas'> = {
+      const comoSePerforo: Pick<PerforacionHecha, 'aMano' | 'libre' | 'partesBlandas'> = {
         ...(p.aMano ? { aMano: true } : {}),
+        ...(p.libre ? { libre: true } : {}),
         ...(p.cruzaLaPiel
           ? { partesBlandas: { cruzaLaPiel: true, proteccion: p.porLaCamisa || p.orificio?.guiado ? 'camisa' : p.conGuiaRoscada ? 'guia-roscada' : null } }
           : {}),
@@ -11610,8 +11624,9 @@ export function LienzoQuirurgico({
     // antes que los demás manejadores y que `OrbitControls`, y solo si lo puesto está a la vista: tapado por la piel no se
     // pincha. Fijar y perforar quedan fuera, porque ahí el clic sobre la placa elige su agujero; y en «Pinzar» las pinzas de
     // piel siguen levantándose con un clic y tensándose con el arrastre (su menú está en el clic derecho y en «En uso»).
-    // En «Mirar» el arrastre que empieza sobre la placa sigue girando la vista: allí solo cuenta el clic sin arrastre.
-    const MODOS_SIN_MENU_CON_EL_IZQUIERDO: readonly Modo[] = ['fijar', 'perforar', 'info', 'modelar', 'enclavar', 'elevar']
+    // En «Mirar» el arrastre que empieza sobre la placa sigue girando la vista: allí solo cuenta el clic sin arrastre. Cuándo se
+    // abre y cuándo no lo decide `elIzquierdoAbreElMenu` (`menuDelObjeto.ts`); en «Coser», con el cierre armado o con un
+    // instrumento en la mano, el clic es del cierre y no abre el menú de la placa que haya debajo (P-019 E2).
     let clicSobreUnObjeto: { x: number; y: number; id: number; objeto: ObjetoPuesto } | null = null
     const alBajarSobreUnObjeto = (evento: PointerEvent) => {
       clicSobreUnObjeto = null
@@ -11619,7 +11634,7 @@ export function LienzoQuirurgico({
       const t = taller.current
       if (t.separadorEnLaMano || t.pinzaEnLaMano) return
       const modo = ultimas.current.modo
-      if (MODOS_SIN_MENU_CON_EL_IZQUIERDO.includes(modo)) return
+      if (!elIzquierdoAbreElMenu(modo, { cierreArmado: !!ultimas.current.cierreDeUnClic, instrumentoEnLaMano: !!ultimas.current.instrumento })) return
       aCoordenadas(evento)
       const objeto = objetoPuestoBajoElCursor()
       if (!objeto || (modo === 'pinzar' && objeto.tipo === 'pinza-de-piel')) return

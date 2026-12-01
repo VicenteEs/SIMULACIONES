@@ -20,6 +20,12 @@ export interface AgujeroHecho {
   sePasoMm: number
   aMano?: boolean
   partesBlandas?: { cruzaLaPiel: boolean; proteccion: Proteccion }
+  /**
+   * Va por la trayectoria de dos clics y no por el agujero de una placa (P-019 E3, D-478). Ahí «perpendicular al eje del
+   * hueso» no es lo que se pide: un tornillo de tracción va perpendicular al trazo de la fractura, y en una oblicua queda
+   * a 40° o 50° del eje. La línea describe el ángulo, pero no lo juzga.
+   */
+  libre?: boolean
 }
 
 /** Más de esto fuera del eje se dice en práctica: una broca a ojo cae siempre a unos grados de los 90. */
@@ -42,7 +48,8 @@ export function lineaDeLaPerforacion(hecha: AgujeroHecho, juzga: boolean): Anota
     hecha.bicortical ? 'bicortical' : 'solo la cortical cercana',
     `${Math.round(hecha.anguloConElEje)}° con el eje del hueso`,
   ]
-  const torcida = juzga && Math.abs(90 - hecha.anguloConElEje) > GRADOS_FUERA_DE_LA_PERPENDICULAR
+  // La regla es la del tornillo de una placa: el de una trayectoria libre (el de tracción) no la juzga, aunque se juzgue lo demás.
+  const torcida = juzga && !hecha.libre && Math.abs(90 - hecha.anguloConElEje) > GRADOS_FUERA_DE_LA_PERPENDICULAR
   const larga = hecha.sePasoMm > MM_QUE_SE_PASA_Y_SE_DICE
   const sePaso = !larga
     ? ''

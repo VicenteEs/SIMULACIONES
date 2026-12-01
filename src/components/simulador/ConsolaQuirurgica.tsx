@@ -94,8 +94,10 @@ import { MenuDelObjeto } from './MenuDelObjeto'
 import {
   accionesDelObjeto,
   claveDelObjeto,
+  loQueSeQueda,
   nombreDelObjeto,
   objetosPuestos,
+  textoDeLaPlacaRetirada,
   type AccionDelObjeto,
   type ContextoDelMenu,
   type ObjetoPuesto,
@@ -2901,6 +2903,15 @@ export function ConsolaQuirurgica({
     setMenuDelObjeto({ clave: claveDelObjeto(objeto), x, y })
   }
   /**
+   * «Quitar la placa» del panel del instrumento: lo mismo que «Retirar la placa» de su menú. Se va la placa y los tornillos de
+   * sus agujeros, y el de tracción se queda; el registro lo dice (D-478).
+   */
+  const quitarLaPlacaDelPanel = () => {
+    const puesta = objetosEnUso.find((o): o is Extract<ObjetoPuesto, { tipo: 'placa' }> => o.tipo === 'placa')
+    mando.current?.quitarImplantes(true, true)
+    if (puesta) anotar(textoDeLaPlacaRetirada(puesta), 'bien')
+  }
+  /**
    * El tornillo de la bandeja con que se cambia uno puesto: del mismo diámetro y la misma clase —bloqueado o no, de placa o
    * de clavo—, y el último que se usó si es uno de ellos. `null` si la bandeja no tiene otro igual: entonces solo se retira.
    * Cada instrumento se lee con un objeto nuevo: el compilador de React da por hecho que lo que se pasa a una función puede
@@ -2980,19 +2991,21 @@ export function ConsolaQuirurgica({
             o.tornillos > 0 &&
             !(await confirmar({
               titulo: `¿Cambiarla por una de ${valor} agujeros?`,
-              mensaje: `Se retira la placa puesta con ${o.tornillos === 1 ? 'su tornillo' : `sus ${o.tornillos} tornillos`}.`,
+              mensaje: `Se retira la placa puesta con ${o.tornillos === 1 ? 'su tornillo' : `sus ${o.tornillos} tornillos`}.${loQueSeQueda(o.quedan)}`,
               confirmar: 'Cambiar la placa',
             }))
           )
             return
-          m.quitarImplantes(true)
+          // Sin el tornillo de tracción ni los de trayectoria libre: no son de la placa, y el registro dice que se quedan (D-478).
+          m.quitarImplantes(true, true)
           elegirInstrumento(idDeLaPlacaRecta(nueva))
-          anotar(`Placa retirada. En la mano, la ${nombreDeLaPlacaRecta(nueva)}: apóyela sobre el hueso con un clic.`, 'bien')
+          anotar(`${textoDeLaPlacaRetirada(o)} En la mano, la ${nombreDeLaPlacaRecta(nueva)}: apóyela sobre el hueso con un clic.`, 'bien')
           return
         }
         if (a.id === 'retirar') {
           if (a.pregunta && !(await confirmar({ titulo: '¿Retirar la placa?', mensaje: a.pregunta, confirmar: 'Retirar la placa' }))) return
-          m.quitarImplantes(true)
+          m.quitarImplantes(true, true)
+          anotar(textoDeLaPlacaRetirada(o), 'bien')
         }
         return
       }
@@ -6552,7 +6565,7 @@ instrumentoElegido ? (
                       type="button"
                       className="consola-boton"
                       disabled={!fijacion}
-                      onClick={() => mando.current?.quitarImplantes(true)}
+                      onClick={quitarLaPlacaDelPanel}
                     >
                       Quitar la placa
                     </button>

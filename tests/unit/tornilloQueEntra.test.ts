@@ -170,7 +170,7 @@ describe('el cableado', () => {
   })
 
   it('quitar los implantes saca también el que está entrando', () => {
-    const quitar = lienzo.slice(lienzo.indexOf('    quitarImplantes: (conPlaca) => {'))
+    const quitar = lienzo.slice(lienzo.indexOf('    quitarImplantes: (conPlaca, dejandoLosAjenos = false) => {'))
     expect(quitar.slice(0, 500)).toContain('taller.current.sacarElTornillo?.()')
   })
 

@@ -221,7 +221,7 @@ describe('el cableado en el lienzo, la consola y la sonda', () => {
 
   it('elegir el punto a mano, o quitar la placa, quita la guía', () => {
     expect(tramo('fijarDesviacionDelAgujero: (indice, mm) => {', 'marcarElPuntoDeBrocado: (indice) =>')).toContain('if (t.guiaEnElAgujero?.indice === indice) quitarLaGuia(t)')
-    expect(tramo('quitarImplantes: (conPlaca) => {', 'quitarTornillos(imp)')).toContain('quitarLaGuia(taller.current)')
+    expect(tramo('quitarImplantes: (conPlaca, dejandoLosAjenos = false) => {', 'quitarTornillos(imp)')).toContain('quitarLaGuia(taller.current)')
   })
 
   it('la consola elige el extremo, pasa al modo de fijar y se lo da al lienzo; la sonda la ve', () => {

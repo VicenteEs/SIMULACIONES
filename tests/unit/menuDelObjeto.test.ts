@@ -6,9 +6,13 @@ import { join } from 'node:path'
 import {
   accionesDelObjeto,
   claveDelObjeto,
+  elIzquierdoAbreElMenu,
   largosParaCambiar,
+  MODOS_CON_SU_PROPIO_CLIC,
   nombreDelObjeto,
   objetosPuestos,
+  textoDeLaPlacaRetirada,
+  tornillosDeLaPlaca,
   type ContextoDelMenu,
   type ObjetoPuesto,
 } from '@/lib/menuDelObjeto'
@@ -159,9 +163,10 @@ describe('lo puesto, como lo cuenta la consola', () => {
     expect(lista.map((o) => o.tipo)).toEqual(['separador', 'pinza-de-piel', 'placa', 'tornillo', 'tornillo', 'aguja', 'aguja'])
   })
 
-  it('la placa cuenta todos los tornillos que se van con ella, también el de la trayectoria', () => {
+  it('la placa cuenta solo los tornillos de sus agujeros; el de la trayectoria se queda cuando se retira (D-478)', () => {
     const p = lista.find((o) => o.tipo === 'placa')
-    expect(p?.tipo === 'placa' && p.tornillos).toBe(2)
+    expect(p?.tipo === 'placa' && p.tornillos).toBe(1)
+    expect(p?.tipo === 'placa' && p.quedan).toBe(1)
   })
 
   it('el tornillo de la trayectoria no es de ningún agujero, y su clave es la de la escena', () => {
@@ -170,6 +175,42 @@ describe('lo puesto, como lo cuenta la consola', () => {
     expect(claveDelObjeto(libre!)).toBe('tornillo:-1')
     expect(nombreDelObjeto(libre!)).toBe('Tornillo de la trayectoria · 3,5 × 40 mm')
     expect(nombreDelObjeto(lista.filter((o) => o.tipo === 'tornillo')[0]!)).toBe('Tornillo del agujero 1 · 3,5 × 14 mm')
+  })
+})
+
+describe('retirar la placa deja el tornillo de tracción (D-478)', () => {
+  it('de los tornillos puestos, los de sus agujeros se van y los de trayectoria libre o de clavo se quedan', () => {
+    expect(tornillosDeLaPlaca([{}, {}, { libre: true }])).toEqual({ propios: 2, quedan: 1 })
+    expect(tornillosDeLaPlaca([{ deClavo: 'proximal-1' }, { libre: true }])).toEqual({ propios: 0, quedan: 2 })
+    expect(tornillosDeLaPlaca([])).toEqual({ propios: 0, quedan: 0 })
+  })
+
+  it('la pregunta de «Retirar la placa» dice qué se va y qué se queda', () => {
+    const conTraccion: ObjetoPuesto = { ...placa, tornillos: 6, quedan: 1 }
+    const retirar = accionesDelObjeto(conTraccion, conHerida).at(-1)
+    expect(retirar?.id === 'retirar' && retirar.pregunta).toBe('Se quitan también sus 6 tornillos. Se queda el tornillo de trayectoria libre (el de tracción).')
+    const dos: ObjetoPuesto = { ...placa, tornillos: 1, quedan: 2 }
+    const otro = accionesDelObjeto(dos, conHerida).at(-1)
+    expect(otro?.id === 'retirar' && otro.pregunta).toBe('Se quitan también su tornillo. Se quedan los 2 tornillos de trayectoria libre (los de tracción).')
+  })
+
+  it('sin tornillos de sus agujeros no hay pregunta, aunque haya uno de tracción: no se va nada más que la placa', () => {
+    const soloTraccion: ObjetoPuesto = { ...placa, tornillos: 0, quedan: 1 }
+    const retirar = accionesDelObjeto(soloTraccion, conHerida).at(-1)
+    expect(retirar?.id === 'retirar' && retirar.pregunta).toBeNull()
+  })
+
+  it('el registro dice lo que se fue y lo que se quedó', () => {
+    expect(textoDeLaPlacaRetirada({ ...placa, tornillos: 6, quedan: 1 } as Extract<ObjetoPuesto, { tipo: 'placa' }>)).toBe(
+      'Placa retirada con sus 6 tornillos. Se queda el tornillo de trayectoria libre (el de tracción).',
+    )
+    expect(textoDeLaPlacaRetirada({ ...placa, tornillos: 1 } as Extract<ObjetoPuesto, { tipo: 'placa' }>)).toBe('Placa retirada con su tornillo.')
+    expect(textoDeLaPlacaRetirada({ ...placa, tornillos: 0 } as Extract<ObjetoPuesto, { tipo: 'placa' }>)).toBe('Placa retirada.')
+  })
+
+  it('con un tornillo de tracción puesto, una placa sin tornillos sigue ofreciendo soltarse para moverla', () => {
+    const acciones = accionesDelObjeto({ ...placa, tornillos: 0, quedan: 1 }, conHerida).map((a) => a.id)
+    expect(acciones).toContain('soltar-la-fijacion')
   })
 })
 
@@ -217,6 +258,43 @@ describe('el menú pintado', () => {
   })
 })
 
+describe('el clic izquierdo y el menú de lo puesto (P-019 E2)', () => {
+  const lienzo = readFileSync(join(process.cwd(), 'src/components/simulador/LienzoQuirurgico.tsx'), 'utf8')
+  /** Los valores del tipo `Modo`, leídos del lienzo: un modo nuevo tiene que aparecer en la tabla. */
+  const modos = [...(/export type Modo = ([^\n]+)/.exec(lienzo)?.[1] ?? '').matchAll(/'([a-z]+)'/g)].map((m) => m[1])
+  const vacia = { cierreArmado: false, instrumentoEnLaMano: false }
+
+  it('la tabla decide todos los modos del lienzo, ni uno más ni uno menos', () => {
+    expect(modos.length).toBeGreaterThan(10)
+    expect(Object.keys(MODOS_CON_SU_PROPIO_CLIC).sort()).toEqual([...modos].sort())
+  })
+
+  it('donde el clic ya hace algo sobre lo puesto, nunca abre el menú, con la mano como esté', () => {
+    for (const modo of ['fijar', 'perforar', 'info', 'modelar', 'enclavar', 'elevar'] as const) {
+      expect(elIzquierdoAbreElMenu(modo, vacia), modo).toBe(false)
+    }
+  })
+
+  it('en los demás modos abre el menú con la mano como esté', () => {
+    for (const modo of modos.filter((m) => m !== 'coser' && !MODOS_CON_SU_PROPIO_CLIC[m as keyof typeof MODOS_CON_SU_PROPIO_CLIC])) {
+      expect(elIzquierdoAbreElMenu(modo as 'orbitar', vacia), modo).toBe(true)
+      expect(elIzquierdoAbreElMenu(modo as 'orbitar', { cierreArmado: true, instrumentoEnLaMano: true }), modo).toBe(true)
+    }
+  })
+
+  it('coser con el cierre de un clic armado: el clic es del cierre y no abre el menú de la placa de debajo', () => {
+    expect(elIzquierdoAbreElMenu('coser', { cierreArmado: true, instrumentoEnLaMano: false })).toBe(false)
+  })
+
+  it('coser con un instrumento en la mano (portaagujas, tijera, extractor, drenaje): el clic es suyo', () => {
+    expect(elIzquierdoAbreElMenu('coser', { cierreArmado: false, instrumentoEnLaMano: true })).toBe(false)
+  })
+
+  it('coser con la mano vacía y sin cierre armado: el clic sigue abriendo el menú, que es lo útil', () => {
+    expect(elIzquierdoAbreElMenu('coser', vacia)).toBe(true)
+  })
+})
+
 describe('el cableado', () => {
   const consola = readFileSync(join(process.cwd(), 'src/components/simulador/ConsolaQuirurgica.tsx'), 'utf8')
   const lienzo = readFileSync(join(process.cwd(), 'src/components/simulador/LienzoQuirurgico.tsx'), 'utf8')
@@ -225,8 +303,17 @@ describe('el cableado', () => {
   it('pinchar algo puesto en la escena abre su menú, con el clic izquierdo y con el derecho', () => {
     expect(consola).toContain('alPincharUnObjeto={abrirElMenuDelObjeto}')
     expect(lienzo).toContain("superficie.addEventListener('pointerdown', alBajarSobreUnObjeto, true)")
-    // Donde el clic izquierdo ya hace algo sobre lo puesto —fijar, perforar, la ficha—, sigue haciéndolo.
-    expect(lienzo).toContain("const MODOS_SIN_MENU_CON_EL_IZQUIERDO: readonly Modo[] = ['fijar', 'perforar', 'info', 'modelar', 'enclavar', 'elevar']")
+    // Donde el clic izquierdo ya hace algo sobre lo puesto —fijar, perforar, la ficha, coser—, sigue haciéndolo: lo decide
+    // `elIzquierdoAbreElMenu`, con la mano y el cierre tal como están en ese momento (P-019 E2).
+    expect(lienzo).toContain('elIzquierdoAbreElMenu(modo, { cierreArmado: !!ultimas.current.cierreDeUnClic, instrumentoEnLaMano: !!ultimas.current.instrumento })')
+  })
+
+  it('retirar y cambiar la placa dejan el tornillo de tracción; reiniciar el caso se lleva todo (D-478)', () => {
+    // Las tres salidas de la placa —el menú, el cambio y el botón del panel— piden `dejandoLosAjenos`; solo «Reiniciar» no.
+    expect(consola.match(/quitarImplantes\(true, true\)/g)?.length).toBe(3)
+    expect(consola.match(/quitarImplantes\(true\)/g)?.length).toBe(1)
+    expect(consola).toContain('onClick={quitarLaPlacaDelPanel}')
+    expect(lienzo).toContain('if (dejandoLosAjenos) quitarLaPlacaYSusTornillos(imp)')
   })
 
   it('la mesa lista lo que está en uso, debajo de «En la mano», y cada fila abre el mismo menú', () => {

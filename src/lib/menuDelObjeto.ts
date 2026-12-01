@@ -16,9 +16,52 @@
  * el gesto de siempre (pedido 13 de P-004), que es parte de lo que se evalúa.
  */
 
+import type { Modo } from '@/components/simulador/LienzoQuirurgico'
 import type { SerieDeLargos } from './fijacion'
 
 export type PlanoDelObjeto = 'piel' | 'fascia' | 'musculo' | 'hueso'
+
+/**
+ * En qué modos el clic izquierdo sobre algo puesto NO abre su menú, porque ahí el clic ya hace otra cosa con ello: en
+ * `fijar` y `perforar` elige el agujero de la placa, en `info` abre la ficha, y en `modelar`, `enclavar` y `elevar` es del
+ * gesto del modo. Es un `Record` y no una lista para que un modo nuevo obligue a decidir aquí: sin su entrada, el
+ * `typecheck` falla, y la prueba lo vuelve a comprobar contra el tipo `Modo` del lienzo.
+ *
+ * `coser` es `false` y no `true` a propósito: con la mano vacía su clic no hace nada y el menú sigue siendo útil. Cuándo no
+ * se abre en `coser` lo dice `elIzquierdoAbreElMenu`.
+ */
+export const MODOS_CON_SU_PROPIO_CLIC: Readonly<Record<Modo, boolean>> = {
+  orbitar: false,
+  trazar: false,
+  mover: false,
+  senalar: false,
+  separar: false,
+  pinzar: false,
+  perforar: true,
+  coser: false,
+  fijar: true,
+  disecar: false,
+  reducir: false,
+  modelar: true,
+  elevar: true,
+  enclavar: true,
+  info: true,
+}
+
+/**
+ * ¿Abre el clic izquierdo el menú de lo puesto en el paciente que tiene debajo, en vez de lo que haría el modo? (P-013,
+ * pedido 7). Los modos de `MODOS_CON_SU_PROPIO_CLIC` nunca; y `coser` tampoco mientras haya con qué coser: con el cierre de
+ * un clic armado o un instrumento en la mano (el portaagujas con su hilo, la tijera, el extractor de corchetes, el drenaje).
+ *
+ * Se vio al cerrar la herida sobre la placa del peroné (P-019 E2): la fascia y la piel se cierran justo encima de la placa,
+ * el clic caía sobre ella y abría «Retirar la placa» en vez de picar el punto o cerrar. El clic derecho sigue abriendo el
+ * menú en todos los modos: es el gesto para pedirlo sin que el modo lo pise.
+ */
+export function elIzquierdoAbreElMenu(modo: Modo, mano: { cierreArmado: boolean; instrumentoEnLaMano: boolean }): boolean {
+  if (MODOS_CON_SU_PROPIO_CLIC[modo]) return false
+  if (modo === 'coser' && (mano.cierreArmado || mano.instrumentoEnLaMano)) return false
+  return true
+}
 
 /** Lo que hay puesto, como lo ve el menú. */
 export type ObjetoPuesto =
@@ -35,7 +78,16 @@ export type ObjetoPuesto =
     }
   | { tipo: 'pinza-de-piel'; id: number; alturaMm: number }
   | { tipo: 'pinza-de-reduccion'; id: number; nombre: string; pieza: string }
-  | { tipo: 'placa'; nombre: string; fijada: boolean; agujeros: number; tornillos: number }
+  | {
+      tipo: 'placa'
+      nombre: string
+      fijada: boolean
+      agujeros: number
+      /** Los tornillos de sus agujeros: los que se van con ella. */
+      tornillos: number
+      /** Los que no son de sus agujeros —el de tracción y cualquiera de trayectoria libre, los de bloqueo de un clavo— y se quedan (D-478). */
+      quedan?: number
+    }
   | {
       tipo: 'tornillo'
       /** La clave con que lo guarda la escena: el agujero de la placa, o un número negativo. */
@@ -142,6 +194,33 @@ export function largosParaCambiar(actualMm: number, serie: SerieDeLargos, sugeri
 }
 
 /**
+ * Cuántos de los tornillos puestos son de los agujeros de la placa y cuántos no (D-478). Quitar la placa se lleva los
+ * primeros y deja los otros: el tornillo de tracción de una oblicua, perpendicular al trazo, se pone antes de la placa y es
+ * lo que ella protege; retirarla es deshacer lo segundo y no lo primero. Los de bloqueo de un clavo tampoco son suyos.
+ */
+export function tornillosDeLaPlaca(tornillos: readonly { libre?: boolean; deClavo?: string | null }[]): { propios: number; quedan: number } {
+  const quedan = tornillos.filter((t) => t.libre || t.deClavo).length
+  return { propios: tornillos.length - quedan, quedan }
+}
+
+/** Lo que se queda al retirar la placa, dicho para la pregunta y para el registro; vacío si no queda nada. */
+export function loQueSeQueda(quedan: number | undefined): string {
+  if (!quedan) return ''
+  return quedan === 1
+    ? ' Se queda el tornillo de trayectoria libre (el de tracción).'
+    : ` Se quedan los ${quedan} tornillos de trayectoria libre (los de tracción).`
+}
+
+/**
+ * La línea del registro cuando se retira la placa: qué se fue con ella y qué se quedó. Es lo que dice la consola al
+ * retirarla y al cambiarla, para que nadie busque el tornillo de tracción creyendo que se fue (D-478).
+ */
+export function textoDeLaPlacaRetirada(o: Extract<ObjetoPuesto, { tipo: 'placa' }>): string {
+  const con = o.tornillos === 0 ? '' : o.tornillos === 1 ? ' con su tornillo' : ` con sus ${o.tornillos} tornillos`
+  return `Placa retirada${con}.${loQueSeQueda(o.quedan)}`
+}
+
+/**
  * Lo que ofrece cada cosa puesta, en el orden en que se lee. **«Retirar» va siempre, y al final** (Cristóbal: «siempre
  * debe aparecer la de retirar»): al final para que la mano lo encuentre siempre en el mismo sitio, y no arriba, donde un
  * clic de más saca lo que se quería ajustar.
@@ -190,7 +269,7 @@ export function accionesDelObjeto(o: ObjetoPuesto, c: ContextoDelMenu): AccionDe
       acciones.push({
         id: 'retirar',
         etiqueta: 'Retirar la placa',
-        pregunta: o.tornillos > 0 ? `Se quitan también ${o.tornillos === 1 ? 'su tornillo' : `sus ${o.tornillos} tornillos`}.` : null,
+        pregunta: o.tornillos > 0 ? `Se quitan también ${o.tornillos === 1 ? 'su tornillo' : `sus ${o.tornillos} tornillos`}.${loQueSeQueda(o.quedan)}` : null,
       })
       break
     }
@@ -260,9 +339,12 @@ export function objetosPuestos(p: LoPuestoEnLaConsola): ObjetoPuesto[] {
   for (const q of p.pellizcos?.lista ?? []) lista.push({ tipo: 'pinza-de-piel', id: q.id, alturaMm: q.alturaMm })
   for (const q of p.pinzasDeReduccion?.pinzas ?? []) lista.push({ tipo: 'pinza-de-reduccion', id: q.id, nombre: q.nombre, pieza: q.pieza })
   const f = p.fijacion
-  // Todos los tornillos cuentan para la placa: «Retirar la placa» los saca todos (`quitarImplantes(true)`), también los de la
-  // trayectoria, y la pregunta tiene que decir los que de verdad se van.
-  if (f?.placa) lista.push({ tipo: 'placa', nombre: f.placa.nombre, fijada: !!f.placa.fijada, agujeros: f.placa.agujeros, tornillos: f.tornillos.length })
+  // Solo los tornillos de sus agujeros cuentan para la placa: «Retirar la placa» deja el de tracción y los de trayectoria libre
+  // (`quitarLaPlacaYSusTornillos`, D-478), y la pregunta tiene que decir los que de verdad se van y los que se quedan.
+  if (f?.placa) {
+    const { propios, quedan } = tornillosDeLaPlaca(f.tornillos)
+    lista.push({ tipo: 'placa', nombre: f.placa.nombre, fijada: !!f.placa.fijada, agujeros: f.placa.agujeros, tornillos: propios, quedan })
+  }
   for (const t of f?.tornillos ?? []) {
     lista.push({
       tipo: 'tornillo',

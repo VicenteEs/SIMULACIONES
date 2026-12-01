@@ -5,6 +5,7 @@ import {
   ajustarPlaca,
   colocarPlaca,
   colocarTornillo,
+  colocarTornilloEnLinea,
   crearImplantes,
   grosorEnElAgujero,
   medirAlLoLargoDeUnaLinea,
@@ -237,6 +238,62 @@ describe('colocar una placa', () => {
     })
     expect(c.implantes.placa?.nombre).toBe('Otra')
     expect(c.implantes.tornillos.size).toBe(0)
+  })
+
+  it('una placa nueva no se lleva el tornillo de tracción puesto antes, y sí los de la placa a la que sustituye (D-475)', () => {
+    // El orden de la técnica AO en una oblicua: el tornillo de tracción primero, por su trayectoria, y después la placa que
+    // lo neutraliza. Antes, apoyar la placa lo quitaba sin decir nada.
+    const { escena, hueso } = escenaConHueso()
+    const implantes = crearImplantes()
+    // De lado a lado del cilindro, a 30 mm del centro y por debajo de la cara donde se apoya la placa.
+    colocarTornilloEnLinea({
+      escena,
+      plantilla: plantillaDeTornillo(),
+      id: -1,
+      entrada: new THREE.Vector3(6, 30, 0),
+      haciaDentro: new THREE.Vector3(-1, 0, 0),
+      largoMm: 14,
+      diametroMm: 3.5,
+      largoDelModeloMm: 24,
+      bloqueado: false,
+      milimetrosPorUnidad: 1,
+      huesos: [hueso],
+      implantes,
+    })
+    const apoyar = (nombre: string) =>
+      colocarPlaca({
+        escena,
+        plantilla: plantillaDePlaca(),
+        nombre,
+        agujerosMm: AGUJEROS,
+        punto: new THREE.Vector3(0, 0, 6),
+        normal: NORMAL_Z(),
+        ejeDelHueso: EJE_Y(),
+        milimetrosPorUnidad: 1,
+        huesos: [hueso],
+        implantes,
+      })!
+    const primera = apoyar('Primera')
+    expect([...implantes.tornillos.keys()]).toEqual([-1])
+    colocarTornillo({
+      escena,
+      plantilla: plantillaDeTornillo(),
+      placa: primera,
+      agujero: 1,
+      largoMm: 18,
+      diametroMm: 3.5,
+      largoDelModeloMm: 24,
+      bloqueado: false,
+      huesos: [hueso],
+      implantes,
+    })
+    expect(implantes.tornillos.size).toBe(2)
+    apoyar('Segunda')
+    expect(implantes.placa?.nombre).toBe('Segunda')
+    expect([...implantes.tornillos.keys()]).toEqual([-1])
+    expect(implantes.tornillos.get(-1)?.datos.libre).toBe(true)
+    // En la escena quedan el hueso, la segunda placa y el tornillo de tracción: la primera y su tornillo salieron.
+    expect(escena.children).toHaveLength(3)
   })
 })
 

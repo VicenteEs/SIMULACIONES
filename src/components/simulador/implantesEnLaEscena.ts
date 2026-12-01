@@ -186,6 +186,22 @@ export function quitarImplantes(imp: ImplantesEnEscena) {
 }
 
 /**
+ * La placa puesta y los tornillos de sus agujeros, sin los que no son suyos: el de una trayectoria de dos clics (`libre`) y
+ * los de bloqueo de un clavo (`deClavo`). Es lo que se va al apoyar una placa nueva. Antes `colocarPlaca` llamaba a
+ * `quitarImplantes`, y el tornillo de tracción puesto primero desaparecía sin aviso al apoyar la placa: el orden de la técnica
+ * AO en una oblicua —tracción primero y después la placa que la neutraliza— no se podía hacer (D-475).
+ */
+export function quitarLaPlacaYSusTornillos(imp: ImplantesEnEscena) {
+  for (const [id, t] of imp.tornillos) {
+    if (t.datos.libre || t.datos.deClavo) continue
+    soltarGrupo(t.grupo)
+    imp.tornillos.delete(id)
+  }
+  if (imp.placa) soltarGrupo(imp.placa.grupo)
+  imp.placa = undefined
+}
+
+/**
  * Una base ortonormal con `y` y `z` dados (z se ajusta para ser perpendicular a y):
  * el cuaternión que lleva los ejes locales del modelo a esos del mundo.
  */
@@ -297,7 +313,7 @@ export function colocarPlaca(p: {
     doblada = { mapa: mapaEnElMarcoDelGrupo(p.contorno, centroLocal, mitadMm), texto: textoDelContorno(p.contorno, mitadMm), contorno: p.contorno }
   }
 
-  quitarImplantes(p.implantes)
+  quitarLaPlacaYSusTornillos(p.implantes)
   const placa: PlacaColocada = {
     grupo,
     nombre: p.nombre,
