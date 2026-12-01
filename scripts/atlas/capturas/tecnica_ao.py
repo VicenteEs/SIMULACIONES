@@ -1,6 +1,8 @@
 """Dibuja la tibia y el peroné derechos con una fractura diafisaria reducida y fijada con una placa LCP: la imagen del
 capítulo «Técnica AO» de la portada (abordaje, reducción y fijación), con fondo transparente.
 
+Ya no es la imagen de la portada: desde P-019 E4 esta usa la del peroné distal (`tecnica_ao_perone.py`), la cirugía del caso 2837.
+
     blender --background --factory-startup --python tecnica_ao.py -- --salida CARPETA [--ancho 880] [--alto 1280]
             [--muestras 160] [--nombre tecnica-osteosintesis] [--marcas]
 

@@ -874,7 +874,8 @@ button.p-ilus-video-boton:focus-visible { outline: 3px solid var(--tono); outlin
 .p-tecnica-pasos { position: absolute; inset: 0; z-index: 2; margin: 0; padding: 0; list-style: none; }
 /* El `left` y el `top` de cada paso los pone `PASOS_AO`, medidos sobre la imagen. */
 .p-tecnica-pasos li { position: absolute; right: -34%; display: flex; align-items: center; transform: translateY(-50%); }
-.p-tecnica-pasos li::after { content: ''; flex: 1; order: 1; height: 1px; background: color-mix(in srgb, var(--tono) 55%, #fff); }
+/* Sobre el hueso, que ahora es blanco, el trazo claro no se distinguía: lleva un filo oscuro detrás. */
+.p-tecnica-pasos li::after { content: ''; flex: 1; order: 1; height: 1px; background: color-mix(in srgb, var(--tono) 55%, #fff); box-shadow: 0 0 0 0.5px rgba(20, 18, 70, 0.55); }
 .p-tecnica-pasos .p-chip { order: 2; }
 .p-tecnica-numero {
   display: grid;
@@ -890,8 +891,16 @@ button.p-ilus-video-boton:focus-visible { outline: 3px solid var(--tono); outlin
   font-weight: 700;
 }
 
-/* Opera: la consola y la lupa de fluoroscopia. */
-.p-pantalla { position: relative; border: 1px solid var(--sobre-tinta-borde); border-radius: 16px; box-shadow: 0 40px 90px rgba(0, 0, 0, 0.45); }
+/* Opera: la consola y la lupa de fluoroscopia.
+   La captura es de una interfaz oscura sobre un fondo marino, y con solo la
+   sombra negra de antes se confundía con él (D-481): el borde cian y el
+   resplandor tenue la despegan sin cambiar su color, que es el de la consola. */
+.p-pantalla {
+  position: relative;
+  border: 1px solid color-mix(in srgb, var(--cian-claro) 38%, transparent);
+  border-radius: 16px;
+  box-shadow: 0 40px 90px rgba(0, 0, 0, 0.45), 0 0 80px color-mix(in srgb, var(--cian-claro) 16%, transparent);
+}
 .p-pantalla > .imagen-con-carga { border-radius: 15px; }
 .p-marca-numero {
   position: absolute;
@@ -914,14 +923,14 @@ button.p-ilus-video-boton:focus-visible { outline: 3px solid var(--tono); outlin
 .p-capitulo-destacado .p-capitulo-accion { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: var(--e-6); }
 .p-fluoro {
   flex: none;
-  width: clamp(140px, 15vw, 220px);
+  width: clamp(150px, 17vw, 250px);
   margin-right: max(0px, calc(72px - var(--p-hueco) / 2));
   aspect-ratio: 1;
   overflow: hidden;
   border: 4px solid var(--cian-claro);
   border-radius: 50%;
   background: #000;
-  box-shadow: var(--sombra-3);
+  box-shadow: var(--sombra-3), 0 0 40px color-mix(in srgb, var(--cian-claro) 28%, transparent);
 }
 .p-fluoro .imagen-con-carga,
 .p-fluoro img { width: 100%; height: 100%; object-fit: cover; }

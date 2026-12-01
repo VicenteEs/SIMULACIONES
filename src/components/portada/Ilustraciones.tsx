@@ -10,7 +10,7 @@ import { LupaConVideo, type FuenteDeVideo } from './LupaConVideo'
  *
  * Cada una es una foto de «Medios de la página» con su marco y unos rótulos
  * encima. Los rótulos que señalan un sitio concreto de la captura —los pasos
- * sobre la tibia, los números sobre la consola— solo salen con la captura de
+ * sobre el peroné, los números sobre la consola— solo salen con la captura de
  * partida (`data-original`): sus posiciones se midieron sobre ella, y sobre
  * una foto que suba el administrador apuntarían a cualquier parte. Los que no
  * señalan nada —«Por segmento», «Axial»— salen siempre. El video de Examina
@@ -69,23 +69,27 @@ export function IlustracionExamina({ foto }: { foto: FotoParaPintar }) {
 }
 
 /**
- * Dónde caen los tres números sobre la osteosíntesis de partida (D-275), en
- * tanto por ciento de la tarjeta: el centro de cada círculo. Van pegados al
- * borde de la tibia y no encima de lo que señalan: en una tarjeta de 440 px
- * un círculo de 28 px tapaba justo eso —la placa mide unos 18 px de ancho y
- * del trazo asoman dos puntas de 7—. La línea que sale de cada uno cruza la
- * placa a su altura: el extremo proximal, el trazo y los tornillos distales.
+ * Dónde caen los tres números sobre la osteosíntesis de partida (D-275, y D-481
+ * con el peroné distal), en tanto por ciento de la tarjeta: el centro de cada
+ * círculo. Van en el aire a la izquierda del hueso y no encima de lo que
+ * señalan: en una tarjeta de 440 px un círculo de 28 px tapa justo eso, y la
+ * placa del peroné mide unos 40 px de ancho. La línea que sale de cada uno
+ * cruza la placa a su altura: el primer tornillo proximal (el abordaje lateral
+ * llega hasta ahí), el trazo de fractura con su tornillo de tracción, y el
+ * último tornillo distal. Las alturas están medidas sobre la imagen de
+ * `scripts/atlas/capturas/tecnica_ao_perone.py`: si se renderiza otra vez con
+ * otro encuadre, se miden de nuevo.
  */
 const PASOS_AO = [
-  { n: 1, rotulo: 'Abordaje', x: 26.6, y: 48 },
-  { n: 2, rotulo: 'Reducción', x: 28.6, y: 62.4 },
-  { n: 3, rotulo: 'Fijación', x: 29.6, y: 70.7 },
+  { n: 1, rotulo: 'Abordaje', x: 20, y: 34 },
+  { n: 2, rotulo: 'Reducción', x: 20, y: 55.5 },
+  { n: 3, rotulo: 'Fijación', x: 20, y: 73 },
 ] as const
 
 /** La mitad del círculo del número (`.p-tecnica-numero`): `left` es su borde y `PASOS_AO`, su centro. */
 const MEDIO_CIRCULO_PX = 14
 
-/** Técnica AO: la tibia fracturada y fijada con su placa, en una tarjeta marina, con abordaje, reducción y fijación marcados. */
+/** Técnica AO: el peroné distal fracturado y fijado con su placa, en una tarjeta marina, con abordaje, reducción y fijación marcados. */
 export function IlustracionTecnica({ foto }: { foto: FotoParaPintar }) {
   return (
     <figure className="p-ilus p-ilus-tecnica" data-original={foto.original || undefined}>
@@ -111,11 +115,18 @@ export function IlustracionTecnica({ foto }: { foto: FotoParaPintar }) {
   )
 }
 
-/** Dónde caen los tres números sobre la captura de la consola, en tanto por ciento. */
+/**
+ * Dónde caen los tres números sobre la captura de la consola, en tanto por
+ * ciento: 1 junto al monitor de fluoroscopia, 2 en la barra de medidas de abajo
+ * (en el hueco de la tarjeta de angulación, donde no hay texto) y 3 en el panel
+ * de insumos, a la derecha de su rótulo. Medidos sobre la captura de 1712 × 1112
+ * del caso del peroné distal (D-481): con otra captura se miden de nuevo, que
+ * la barra y los paneles no caen en el mismo sitio.
+ */
 const MARCAS_DE_LA_CONSOLA = [
-  { n: 1, x: 72.5, y: 38 },
-  { n: 2, x: 41, y: 95 },
-  { n: 3, x: 90, y: 68 },
+  { n: 1, x: 64.5, y: 37.8 },
+  { n: 2, x: 41, y: 94 },
+  { n: 3, x: 94, y: 50 },
 ] as const
 
 /** Opera: la captura real de la consola, con los números de sus tres puntos. */
@@ -147,7 +158,7 @@ export function IlustracionOpera({ consola }: { consola: FotoParaPintar }) {
 export function LupaDeFluoroscopia({ foto }: { foto: FotoParaPintar }) {
   return (
     <div className="p-fluoro">
-      <Foto foto={foto} sizes="230px" />
+      <Foto foto={foto} sizes="250px" />
     </div>
   )
 }
@@ -167,7 +178,11 @@ export function IlustracionInterpreta({
       {(
         [
           ['coronal', 'Coronal', coronal, '(max-width: 900px) 60vw, 390px'],
-          ['axial', 'Axial', axial, '(max-width: 900px) 40vw, 240px'],
+          // El axial es apaisado (1360 × 617) y el círculo lo recorta con `object-fit: cover`: la imagen se estira hasta
+          // el alto del círculo, así que se baja con el ancho que le queda a ese alto, unas 2,2 veces el del círculo. Con
+          // el del círculo a secas (240 px) `next/image` mandaba la de 256 y el navegador la ampliaba al doble: el corte se
+          // veía a bloques (D-481).
+          ['axial', 'Axial', axial, '(max-width: 900px) 88vw, 540px'],
           ['sagital', 'Sagital', sagital, '(max-width: 900px) 40vw, 250px'],
         ] as const
       ).map(([clave, nombre, foto, sizes]) => (
