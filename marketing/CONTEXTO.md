@@ -228,10 +228,10 @@ Promesas o textos que no cuadran con el producto (comprobado el 2026-11-28):
   varios textos comerciales siguen como borrador (D-231, D-235).
 - Todo el sitio está en `noindex` por dos lados (`layout.tsx` y
   `next.config.mjs`; el `public/robots.txt` se retiró). **D-474 decidió abrir
-  `/` y `/planes` solo en `traumahub.cl`**, y el código ya está hecho (`robots.ts`,
-  `sitemap.ts`, `buscadores.ts`; P-019 E5), pero **no se ha desplegado**: hasta
-  entonces el sitio sigue cerrado. Falta lo del dueño: Search Console y revisar
-  Cloudflare, de a un paso.
+  `/` y `/planes` solo en `traumahub.cl`**, y desde el 2026-12-01 está desplegado
+  en producción (`robots.ts`, `sitemap.ts`, `buscadores.ts`; P-019 E5, verificado
+  por fuera a través de Cloudflare). ved y las instituciones siguen cerrados.
+  Falta lo del dueño: Search Console y revisar Cloudflare, de a un paso.
 - `docs/CORREO.md` está desactualizado respecto de la dirección de producción.
 - **En el simulador, la safena mayor y el nervio safeno van bajo la fascia**
   (todos los vasos y nervios en el plano del músculo, P-012 E6), y en la

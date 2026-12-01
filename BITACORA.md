@@ -16389,7 +16389,7 @@ Además no hay mapa del sitio, ni `metadataBase`, ni canónica, y el título y l
 - (−) **Un error en las reglas abriría lo privado.** Por eso las pruebas comprueban que, con otro nombre de servidor, todo sale cerrado, y que la prueba se repite por fuera con `curl` después de desplegar.
 - (−) **Hace falta algo del dueño después del despliegue:** dar de alta el sitio en Search Console (registro TXT en el DNS de Cloudflare, de a un paso y con su OK), enviar el mapa y pedir la indexación de las dos páginas. Y revisar con él, sin cambiar nada, si Cloudflare tiene encendido «Bloquear bots de IA» o «Bot Fight Mode».
 
-*Hecho el 2026-12-01, en P-019 E5 (sin desplegar).*
+*Hecho el 2026-12-01, en P-019 E5, y desplegado el mismo día (ver «Estado» de P-019).*
 - **Código.** `src/lib/buscadores.ts` (puro: el criterio, las reglas de `robots`, el mapa y los metadatos de cada página), `src/lib/buscadoresServidor.ts` (lee el `host` de la petición), `src/app/robots.ts`, `src/app/sitemap.ts`, `generateMetadata` en `/` y `/planes`, la cabecera `X-Robots-Tag` repartida en dos reglas de `next.config.mjs` (una con `host` ≠ `traumahub.cl`, otra con `host` = `traumahub.cl` en todo salvo `/` y `/planes`), y `public/robots.txt` retirado. `layout.tsx` no se tocó: sigue en `noindex` por omisión.
 - **Pruebas.** `tests/unit/buscadores.test.ts`, 56 pruebas: la tabla de nombres de servidor (`traumahub.cl` abre; `www`, ved, una institución, `localhost`, vacío y un nombre que *contiene* `traumahub.cl` quedan cerrados, y `SERVIDOR_DE_PRUEBAS` cierra aun con el nombre bueno), las reglas de `robots` y del mapa, los metadatos, que el `layout` siga cerrado, que no exista `public/robots.txt`, y la cabecera evaluada con el propio `matchHas` y el `path-to-regexp` que compila Next sobre las dos reglas de `next.config.mjs`.
 - **Por fuera, con `next build` y `next start`** (sin prefijo, como el despliegue; base desechable limpia) y `curl` con cinco `Host`:
@@ -23564,7 +23564,7 @@ Los despliegues:
 - En los dos, el código servido trae la propiedad `juicioDeLosEjes`, de D-461.
 - **C1 desde fuera, en los dos:** `/pabellon/sala.glb` y `/api/modelos-3d/file/broca-2-0.glb` sin cookie dan 403 con `Content-Security-Policy: script-src 'none'; object-src 'none'; sandbox; frame-ancestors 'none'`. La portada sigue con la CSP general.
 
-### P-019 · 2026-12-01 · hecha en el árbol, sin subir: E0 a E8 (D-474, D-478 a D-481); falta lo que es del dueño
+### P-019 · 2026-12-01 · hecha y desplegada en ved y Contabo (E0 a E8; D-474, D-478 a D-481); falta lo que es del dueño
 
 #### De dónde sale
 
@@ -23599,7 +23599,7 @@ Todas las preguntas se hicieron al principio, en dos tandas.
 
 #### Reglas que valen en toda la vuelta
 
-- **Nada se commitea ni se sube.** El árbol ya trae sin subir D-475, D-477 y lo de marketing.
+- **Nada se commitea ni se sube mientras se trabaja.** Al final el dueño pidió commitear, subir y desplegar, y se hizo (ver «Estado»). El árbol traía sin subir D-475, D-477 y lo de marketing.
 - **Una sola base de pruebas, desechable.** La aplicación de la grabación corre en `localhost:3121` sobre la copia «video» (puerto 55441), que tiene el caso 2837. La base de desarrollo del `.env` (5432) no se toca. La cuenta de prueba sale de `cuenta-de-prueba.json` del scratchpad y no se copia al repositorio ni se repite en el chat. Una cuenta, una sesión: nunca la misma en dos navegadores.
 - **Lo clínico lo revisa el traumatólogo** antes de que salga. Esta vuelta no publica nada clínico.
 - **La sangre sigue apagada** (D-453). **La arsenalera no se rehace** con `armar.py` ni `final.sh`.
@@ -23640,7 +23640,7 @@ Todas las preguntas se hicieron al principio, en dos tandas.
   - *Cómo se comprueba.* Con una base desechable sembrada como producción (cuatro módulos y el equipo), la portada local junto a `traumahub.cl`, y capturas de antes y después. El dueño revisa el resultado en «Medios de la página» por si alguna foto aparece como «cambiada».
   - *Riesgo.* Que `next/image` guarde en caché la miniatura vieja (el desenfoque se calcula al compilar): reiniciar el servidor de desarrollo tras reemplazar los archivos.
 
-- [x] **E5 · Buscadores, bloque A (D-474).** *Hecho el 2026-12-01, sin desplegar: ver el «Hecho» de D-474. Falta lo del dueño tras desplegar (comprobar con `curl -I` por fuera, Search Console y Cloudflare).*
+- [x] **E5 · Buscadores, bloque A (D-474).** *Hecho el 2026-12-01 y desplegado ese día en ved y Contabo; verificado por fuera en `https://traumahub.cl` (ver «Estado»). Falta lo del dueño: Search Console y la mirada a Cloudflare.*
   - *Antes.* Leer `node_modules/next/dist/docs/` para `metadata`, `robots` y `sitemap` de esta versión. Mirar `src/lib/anfitrion.ts` para reutilizar cómo se lee el nombre del servidor.
   - *Hacer.* `src/app/robots.ts` y `src/app/sitemap.ts`; `metadataBase`, canónica, título y descripción en `/` y `/planes` (los textos del §4 del documento de SEO); levantar el `noindex` en esas dos páginas solo cuando el servidor sea `traumahub.cl`; sacar `public/robots.txt`; y que la cabecera `X-Robots-Tag` de `next.config.mjs` (línea 209) no vaya en `/` y `/planes` en `traumahub.cl` y siga en todo lo demás. `/admin-panel` sigue con `noindex` y fuera del rastreo.
   - *Pruebas.* Que `robots` y `sitemap` no listan nada privado; que con otro nombre (ved, un subdominio, `localhost`) todo sale cerrado; que una página con sesión sigue con `noindex`; y la prueba de cabeceras, siguiendo a `cabecerasDeArchivos.test.ts`.
@@ -23674,7 +23674,7 @@ En todas: lo clínico pasa por el traumatólogo antes de salir.
 
 #### Estado (2026-12-01)
 
-**E0 a E8 hechas en el árbol de trabajo. Nada está commiteado, subido ni desplegado.** Las decisiones de la vuelta: D-474 (buscadores), D-478 (tornillo de tracción y «Quitar la placa»), D-479 (piel al reanudar), D-480 (menú al cerrar sobre la placa) y D-481 (portada).
+**E0 a E8 hechas, commiteadas, subidas a `origin/main` (`ffefbe5`) y desplegadas el 2026-12-01 en ved y en Contabo.** Las decisiones de la vuelta: D-474 (buscadores), D-478 (tornillo de tracción y «Quitar la placa»), D-479 (piel al reanudar), D-480 (menú al cerrar sobre la placa) y D-481 (portada).
 
 *Las puertas de «Antes de subir»* (en Git Bash con `NEXT_PUBLIC_BASE_PATH= TZ= NEXT_PUBLIC_SERVER_URL=`, y la base de pruebas rehecha antes de cada corrida de integración):
 - **`npm run typecheck`**: limpio. El error de `cargar-panel.ts` (E7) estaba arreglado.
@@ -23686,13 +23686,17 @@ En todas: lo clínico pasa por el traumatólogo antes de salir.
   - **Solo cuando corren todas a la vez:** `respaldoCifrado` («si `pg_dump` falla… no queda nada», se cruza con otra prueba de respaldos en la misma carpeta) pasa sola; `autoria` y `crearComentarioDelTaller` vencieron a los 5 s en una corrida cargada y pasan solas. Y `privacidad`, que no se ha diagnosticado (O-108).
   - **Eran de esta vuelta y se arreglaron:** `guiaDeBrocaDcp` y `tornilloQueEntra`, que leen el código del lienzo buscando la firma `quitarImplantes: (conPlaca) => {`, que D-478 cambió a `(conPlaca, dejandoLosAjenos = false)`. Se actualizaron las dos búsquedas y pasan.
 
-*Lo que no se probó, o queda para después de desplegar:*
-- Que `traumahub.cl` salga abierta de verdad a través de Cloudflare Tunnel (el `Host` puede llegar reescrito): `curl -I https://traumahub.cl/planes` no debe traer `X-Robots-Tag`. Todo lo demás de D-474 sí se verificó por fuera con `next start` y `curl`.
-- La portada de producción junto a la local, y la lectura de los textos alternativos por el traumatólogo.
+*Desplegado el 2026-12-01.* Siete commits, de `1598d7f` a `ffefbe5`, subidos a `origin/main` (`ab56798..ffefbe5`): el `.gitignore` de los videos y el `.dockerignore`, el simulador (D-475, D-477 a D-480), la portada (D-481), los buscadores (D-474), el borrador de ficha, el marketing y esta bitácora. Los videos de `marketing/` no viajan (`.gitignore`); `marketing` tampoco entra en el contexto de Docker.
+- **ved**, a las 10:48 (hora del servidor): árbol limpio en `abde530`, override igual a la plantilla, `actualizar.sh` en subshell con nohup, ~3 min, contenedor sano, `HEAD` `ffefbe5`. Sale con su portada nueva (los textos alternativos de peroné distal, las tres imágenes servidas desde `_next/static/media`, sin ninguna foto subida desde el panel) y **sigue cerrado a buscadores**: `Disallow: /`, `noindex, nofollow` y el mapa sin URL.
+- **Contabo**, a las 10:51: árbol limpio en `abde530`, override igual a la plantilla, 66 GB libres, respaldo cifrado de las 03:00 y el propio de `actualizar.sh` (`base-20261201-105142`), ~5 min, ensayo de los casos sin errores, `salud.sh` «Todo en orden», 64 GB libres.
+- **El SEO, por fuera, desde Contabo y desde el PC, a través de Cloudflare** (lo que faltaba): `/` y `/planes` salen **sin `X-Robots-Tag`**, con `index, follow`, la canónica y su título; `/entrar`, `/registro`, `/simulador` y `/api/salud` con `noindex, nofollow`; `robots.txt` permite `/` y `/planes` y enlaza el mapa; el mapa lista las dos URL; `www` da 301 a la raíz (lo pone Cloudflare). **El `Host` llega intacto por el túnel**, así que el sitio quedó abierto como se diseñó.
+- La portada de producción lleva las tres imágenes nuevas y el corte axial pide 640 px. No se miró todavía junto a la portada local con los ojos: solo por el HTML.
+
+*Lo que no se probó:* la lectura de los textos alternativos por el traumatólogo.
 - De D-478 y D-480 se probaron en la aplicación el caso 2837 y el clic sobre la placa, pero no la tijera de hilos, el extractor de corchetes ni el drenaje con el instrumento en la mano.
 - «Piel translúcida» y el resto del simulador no cambiaron en esta vuelta.
 
-*De ahora en adelante* queda la fase F1 (las piezas de marketing con el caso del peroné), que el dueño dejó para después, y lo que es suyo: commitear, subir, desplegar, Search Console y la revisión de Cloudflare.
+*De ahora en adelante* queda la fase F1 (las piezas de marketing con el caso del peroné), que el dueño dejó para después, y lo que es suyo: Search Console (el sitio ya está abierto y el mapa ya sale) y la revisión de Cloudflare.
 
 ---
 
