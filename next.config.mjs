@@ -205,8 +205,8 @@ const nextConfig = {
           { key: 'Cross-Origin-Opener-Policy', value: 'same-origin' },
           { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
           { key: 'Permissions-Policy', value: 'camera=(), microphone=(), geolocation=()' },
-          // La plataforma no debe aparecer en buscadores mientras el acceso sea cerrado (D-020).
-          { key: 'X-Robots-Tag', value: 'noindex, nofollow' },
+          // `X-Robots-Tag` ya no va aquí: lo ponen las dos entradas de abajo, según el
+          // nombre del servidor (D-474).
           // Un año de HTTPS obligatorio. Sin esta cabecera, quien teclea el
           // nombre del servidor sin «https://» hace la primera petición en
           // claro; con el túnel de Cloudflare el borde la atiende (la zona
@@ -229,6 +229,36 @@ const nextConfig = {
             ? [{ key: 'Strict-Transport-Security', value: 'max-age=31536000' }]
             : []),
         ],
+      },
+      // La plataforma no aparece en buscadores mientras el acceso sea cerrado
+      // (D-020), con una sola excepción: la portada y `/planes` cuando el
+      // servidor se llama `traumahub.cl` (D-474). `X-Robots-Tag` salía antes en
+      // la entrada de arriba, para todos; aquí son dos entradas que no se
+      // cruzan nunca, porque dos que fijan la misma cabecera se pisan y la
+      // última gana, y no hay cómo «quitar» una cabecera desde la configuración.
+      //
+      // Para el nombre `traumahub.cl` el comparador es el mismo `Host` que lee
+      // Next al evaluar `has` y `missing`: sin puerto, en minúsculas y como
+      // expresión que debe coincidir entera. `ANFITRION_ABIERTO`, en
+      // `src/lib/buscadores.ts`, dice lo mismo, y una prueba comprueba que las
+      // dos hablan del mismo nombre. No se importa de allí porque este archivo
+      // es `.mjs` y no puede cargar TypeScript.
+      {
+        // Todo, para cualquier nombre que no sea `traumahub.cl`: ved, las
+        // instituciones, `www`, la IP y `localhost`.
+        source: '/:path*',
+        missing: [{ type: 'host', value: 'traumahub\\.cl' }],
+        headers: [{ key: 'X-Robots-Tag', value: 'noindex, nofollow' }],
+      },
+      {
+        // En `traumahub.cl`, todo menos la raíz y `/planes`. La barra sola no
+        // casa porque el patrón pide al menos un carácter detrás, y `/planes`
+        // queda fuera por la anticipación negativa. Entran `/robots.txt` y
+        // `/sitemap.xml`: un `noindex` en el mapa no impide que se lea, y ninguno
+        // de los dos se indexa.
+        source: '/((?!planes$).+)',
+        has: [{ type: 'host', value: 'traumahub\\.cl' }],
+        headers: [{ key: 'X-Robots-Tag', value: 'noindex, nofollow' }],
       },
       // Los archivos subidos no ejecutan nada (O-056, O-094, P-018 C1). Va al
       // final a propósito: de dos entradas que fijan la misma cabecera, la que

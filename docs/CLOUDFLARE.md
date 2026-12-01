@@ -241,7 +241,9 @@ colección. Conviene tenerlo presente antes de escribir en Cloudflare cualquier
 regla de caché o de omisión sobre esas rutas.
 
 Lo que sigue siendo estático y sin sesión es el contenido de `public/`: el
-logotipo, los iconos, `robots.txt` y los paquetes del atlas anatómico. El atlas
+logotipo, los iconos y los paquetes del atlas anatómico (`robots.txt` dejó de ser
+un archivo de `public/` y es una ruta desde D-474: contesta según el nombre del
+servidor, y sin sesión como el resto). El atlas
 son 31 MB de geometría de terceros con licencia CC BY 4.0 —anatomía de
 referencia, no la de ningún paciente— y sus paquetes salen marcados como
 públicos e inmutables por un año en `next.config.mjs`, justamente para que un

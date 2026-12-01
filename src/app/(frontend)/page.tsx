@@ -1,3 +1,4 @@
+import type { Metadata } from 'next'
 import Link from 'next/link'
 import { getPayload } from 'payload'
 import config from '@payload-config'
@@ -9,6 +10,8 @@ import { COLUMNAS_PARA_SABERLO, dondeSeQuedo, type DondeSeQuedo } from '@/lib/do
 import { PortadaPublica } from '@/components/portada/PortadaPublica'
 import { leerElEquipoPublico, leerLaPaginaPublica } from '@/components/portada/datos'
 import { ruta } from '@/lib/rutas'
+import { metadatosDeLaPagina } from '@/lib/buscadores'
+import { elServidorEstaAbierto } from '@/lib/buscadoresServidor'
 import { recorridoGuardado, type RecorridoGuardado } from '@/lib/progresoDelSimulador'
 // `modulos.ts` no importa Payload a propósito (lo explica su cabecera), así que
 // la portada puede tomar el mapa de nombres sin arrastrar el servidor.
@@ -19,6 +22,14 @@ import { MODULOS_ANUNCIADOS, ROTULO_PROXIMAMENTE } from '@/lib/modulosAnunciados
 import { ArrowRight, BookOpen, Library, PenLine, ScanLine, UserPlus, Hourglass } from 'lucide-react'
 
 export const dynamic = 'force-dynamic'
+
+/**
+ * Título, descripción y, solo en `traumahub.cl`, la apertura a los buscadores
+ * (D-474). Fuera de ese nombre hereda el `noindex` de la plantilla.
+ */
+export async function generateMetadata(): Promise<Metadata> {
+  return metadatosDeLaPagina('/', await elServidorEstaAbierto())
+}
 
 const MODULOS = [
   {

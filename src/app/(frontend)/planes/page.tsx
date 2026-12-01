@@ -1,10 +1,18 @@
 import type { Metadata } from 'next'
 import { PaginaDePlanes } from '@/components/portada/PaginaDePlanes'
 import { leerLaPaginaPublica } from '@/components/portada/datos'
+import { metadatosDeLaPagina } from '@/lib/buscadores'
+import { elServidorEstaAbierto } from '@/lib/buscadoresServidor'
 
 export const dynamic = 'force-dynamic'
 
-export const metadata: Metadata = { title: 'Planes · TraumaHub' }
+/**
+ * Título, descripción y, solo en `traumahub.cl`, la apertura a los buscadores
+ * (D-474). Fuera de ese nombre hereda el `noindex` de la plantilla.
+ */
+export async function generateMetadata(): Promise<Metadata> {
+  return metadatosDeLaPagina('/planes', await elServidorEstaAbierto())
+}
 
 /**
  * Los planes (P-007 E3), sin sesión como la portada: es lo que lee quien
