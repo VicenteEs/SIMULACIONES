@@ -1,0 +1,341 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Montaje de los videos de la cirugía</title>
+<style>
+  @font-face { font-family: 'Inter Variable'; font-weight: 100 900; font-style: normal;
+    src: url('file:///D:/simulaciones/node_modules/@fontsource-variable/inter/files/inter-latin-wght-normal.woff2') format('woff2-variations');
+    unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+  @font-face { font-family: 'Inter Variable'; font-weight: 100 900; font-style: normal;
+    src: url('file:///D:/simulaciones/node_modules/@fontsource-variable/inter/files/inter-latin-ext-wght-normal.woff2') format('woff2-variations');
+    unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF; }
+  :root { --tinta: #0c1a38; --papel: #eef1f7; --marca: #12509e; --cian: #1e9fe0; --cian-claro: #7fd0f5; --verde: #3ddc97; --oro: #f2b632;
+    --sans: 'Inter Variable', 'Segoe UI', sans-serif; --mono: Consolas, ui-monospace, monospace; }
+  html, body { margin: 0; background: #000; }
+  #lienzo { position: relative; overflow: hidden; background: var(--tinta); font-family: var(--sans); color: var(--papel); }
+  .capa { position: absolute; inset: 0; }
+  .toma { position: absolute; width: 1920px; height: 1920px; transform-origin: 960px 960px; }
+  .sombra-baja { position: absolute; left: 0; right: 0; bottom: 0; background: linear-gradient(to bottom, rgba(12,26,56,0) 0%, rgba(12,26,56,0.55) 45%, rgba(12,26,56,0.92) 100%); }
+  .sombra-alta { position: absolute; left: 0; right: 0; top: 0; background: linear-gradient(to top, rgba(12,26,56,0) 0%, rgba(12,26,56,0.65) 100%); }
+  .golpe { position: absolute; font-weight: 800; letter-spacing: -0.025em; line-height: 1.04; }
+  .palabra { display: inline-block; white-space: pre; }
+  .acento { color: var(--cian); }
+  .marca-chica { position: absolute; display: flex; align-items: center; gap: 14px; background: rgba(255,255,255,0.94); border-radius: 18px; padding: 10px 22px 10px 12px; color: var(--tinta); font-weight: 700; font-size: 30px; letter-spacing: -0.01em; box-shadow: 0 6px 24px rgba(0,0,0,0.18); }
+  .marca-chica img { width: 52px; height: 52px; border-radius: 10px; }
+  .rotulo { font-family: var(--mono); font-weight: 600; letter-spacing: 0.16em; text-transform: uppercase; }
+  .chip { display: inline-flex; align-items: center; gap: 14px; font-family: var(--mono); font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; border-radius: 999px; padding: 12px 26px; background: rgba(12,26,56,0.82); border: 2px solid rgba(30,159,224,0.65); color: #fff; }
+  .chip b { color: var(--cian); }
+  .tablero { position: absolute; background: rgba(8,18,42,0.80); border: 2px solid rgba(255,255,255,0.12); border-radius: 26px; padding: 22px 30px; box-shadow: 0 20px 60px rgba(0,0,0,0.35); }
+  .fila { display: flex; justify-content: space-between; align-items: baseline; gap: 30px; }
+  .fila + .fila { margin-top: 10px; }
+  .fila .n { font-family: var(--mono); font-weight: 600; letter-spacing: 0.12em; text-transform: uppercase; color: #9fb0cf; }
+  .fila .v { font-weight: 800; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; color: var(--cian-claro); }
+  .fila .v.cero { color: var(--verde); }
+  .destello { position: absolute; inset: 0; background: #fff; }
+  .rayos { position: absolute; border-radius: 50%; overflow: hidden; box-shadow: 0 0 0 3px rgba(255,255,255,0.10), 0 30px 80px rgba(0,0,0,0.6); }
+  .rayos img { width: 100%; height: 100%; filter: contrast(1.25) brightness(1.02); }
+  .pie-rayos { position: absolute; text-align: center; font-family: var(--mono); font-weight: 700; letter-spacing: 0.16em; text-transform: uppercase; color: #c7d2e8; }
+</style>
+</head>
+<body>
+<div id="lienzo"></div>
+<script src="manifiesto.js"></script>
+<script>
+// Cada cuadro se dibuja de cero a partir de su número, como en el primer video: el guion que lo graba pide el cuadro f,
+// espera a que las imágenes estén decodificadas y saca la foto. Un solo archivo para los tres videos y los dos formatos
+// (?video=1|2|3&formato=v|h): las tomas son cuadradas de 1920 con la pierna de pie; el vertical recorta columnas y el
+// horizontal gira la toma 90° y recorta filas, así que lo que importa cae siempre en el cuadrado central.
+const P = new URLSearchParams(location.search)
+const VIDEO = P.get('video') || '1'
+const H = (P.get('formato') || 'v') === 'h'
+const AN = H ? 1920 : 1080, AL = H ? 1080 : 1920
+const FPS = 30, PULSO = 15
+const T = P.get('tomas') || '../tomas/', R = 'recursos/', E = P.get('escopia') || '../escopia/'
+const M = window.TOMAS
+const n4 = (i) => String(i).padStart(4, '0')
+const lim = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x))
+const suave = (t) => { t = lim(t); return t * t * (3 - 2 * t) }
+const salida = (t) => 1 - Math.pow(1 - lim(t), 3)
+const entre = (a, b, t) => a + (b - a) * t
+const coma = (x, d = 1) => (Math.round(x * 10 ** d) / 10 ** d).toFixed(d).replace('.', ',')
+
+// ---------------------------------------------------------------------------------------------- piezas de dibujo
+
+/** Índice de una toma: `t` de 0 a 1 recorre del cuadro a al b (por omisión, la toma entera). */
+function indice(nombre, t, a = 0, b = null) {
+  if (!M[nombre]) return 0
+  const n = M[nombre].n
+  const fin = b === null ? n - 1 : Math.min(b, n - 1)
+  return Math.round(lim(entre(a, fin, lim(t)), 0, n - 1))
+}
+function datoDe(nombre, i) { if (!M[nombre]) return null; return M[nombre].datos[Math.max(0, Math.min(i, M[nombre].datos.length - 1))] }
+
+/**
+ * Un cuadro de una toma cuadrada. `giro` se suma al de la orientación (en horizontal, las tomas de pie giran -90°:
+ * comprobado contra el último cuadro de la apertura en supino, que coincide con la vista de pie girada así).
+ * (cx, cy): el punto de la toma, en sus píxeles, que queda en el centro de la pantalla; `escala` acerca alrededor de él.
+ */
+function toma(nombre, i, { escala = 1, cx = 960, cy = 960, giro = null, supino = false, filtro = '' } = {}) {
+  const g = giro !== null ? giro : (H && !supino ? -90 : 0)
+  return `<img class="toma" src="${T}${nombre}/${n4(i)}.jpg" style="left:${AN / 2 - 960}px;top:${AL / 2 - 960}px;transform:rotate(${g}deg) scale(${escala}) translate(${960 - cx}px,${960 - cy}px);${filtro ? 'filter:' + filtro : ''}">`
+}
+/** La escala que hace que la toma girada `g` grados tape el vertical entero. */
+function cubre(g) {
+  const r = (Math.abs(g) * Math.PI) / 180
+  const c = Math.abs(Math.cos(r)), s = Math.abs(Math.sin(r))
+  return Math.max((AN / 2) * c + (AL / 2) * s, (AN / 2) * s + (AL / 2) * c) / 960
+}
+
+const tam = (v, h) => (H ? h : v)
+function linea(palabras, local, opciones = {}) {
+  const { desde = 0, paso = 4 } = opciones
+  return palabras.map((p, i) => {
+    const t = salida((local - desde - i * paso) / 5)
+    const texto = typeof p === 'string' ? p : p.t
+    const cl = typeof p === 'string' ? '' : p.c
+    return `<span class="palabra ${cl}" style="opacity:${t};transform:translateY(${(1 - t) * 24}px)">${texto}${i < palabras.length - 1 ? ' ' : ''}</span>`
+  }).join('')
+}
+const pal = (s, c = '') => s.split(' ').map((t) => (c ? { t, c } : t))
+const marcaChica = () => `<div class="marca-chica" style="left:${tam(64, 64)}px;top:${tam(72, 56)}px">${`<img src="${R}icon.png">`}TraumaHub</div>`
+/** El texto grande abajo a la izquierda, sobre una sombra. `sale` (0..1) lo apaga. */
+function golpe(html, { tamano = tam(104, 92), abajo = tam(210, 110), sale = 0, ancho = null } = {}) {
+  const alto = tam(900, 560)
+  return `<div class="sombra-baja" style="height:${alto}px;opacity:${1 - sale}"></div>
+    <div class="golpe" style="left:${tam(84, 110)}px;right:${ancho ? AN - tam(84, 110) - ancho : tam(84, 110)}px;bottom:${abajo}px;font-size:${tamano}px;opacity:${1 - sale}">${html}</div>`
+}
+/** La etiqueta de la etapa: «1 · Abordaje medial». */
+function etapa(n, texto, l, { arriba = tam(180, 150) } = {}) {
+  const t = salida(l / 8)
+  return `<div style="position:absolute;left:${tam(84, 110)}px;top:${arriba + (1 - t) * 16}px;opacity:${t}"><span class="chip" style="font-size:${tam(30, 26)}px">${n ? `<b>${n}</b>` : ''}${texto}</span></div>`
+}
+/** El tablero de lecturas: filas [nombre, valor, ¿en cero?]. */
+function tablero(filas, l, { titulo = 'Lo que mide la consola', derecha = true, arriba = tam(290, 150), ancho = tam(560, 600), desde = 0 } = {}) {
+  const t = salida((l - desde) / 8)
+  const x = derecha ? AN - tam(84, 110) - ancho : tam(84, 110)
+  return `<div class="tablero" style="left:${x}px;top:${arriba + (1 - t) * 20}px;width:${ancho - 60}px;opacity:${t}">
+    <div class="rotulo" style="font-size:${tam(20, 19)}px;color:#7f93ba;margin-bottom:14px">${titulo}</div>
+    ${filas.map(([n, v, cero], i) => { const ti = salida((l - desde - 4 - i * 4) / 6); return `<div class="fila" style="opacity:${ti}"><span class="n" style="font-size:${tam(24, 22)}px">${n}</span><span class="v${cero ? ' cero' : ''}" style="font-size:${tam(52, 48)}px">${v}</span></div>` }).join('')}
+  </div>`
+}
+const destello = (o) => (o > 0 ? `<div class="destello" style="opacity:${o}"></div>` : '')
+const negro = (o) => (o > 0 ? `<div class="capa" style="background:#000;opacity:${o}"></div>` : '')
+
+/** Las lecturas de la reducción de un cuadro de su toma, como filas del tablero. */
+function filasDeReduccion(d) {
+  const f = (k, u) => { const x = d?.[k]; if (!x) return [k, '—', false]; return [k, x.v.replace('.', ','), x.num < 0.15] }
+  return [f('Desplazamiento'), f('Angulación'), f('Diástasis')]
+}
+const LECTURAS_DE_INICIO = () => datoDe('f5-reduccion', 0)
+
+// Radiografías: dos (AP y lateral) de un momento, o las cuatro de antes y después.
+function rayos(cuando, l, { zoom = 2, x, y, lado, pie = true, entrada = 0 } = {}) {
+  const t = salida((l - entrada) / 7)
+  return ['AP', 'Lateral'].map((p, i) => {
+    const xi = typeof x === 'function' ? x(i) : x, yi = typeof y === 'function' ? y(i) : y
+    return `<div class="rayos" style="left:${xi}px;top:${yi}px;width:${lado}px;height:${lado}px;opacity:${t};transform:scale(${entre(0.94, 1, t)})"><img src="${E}${cuando}-${p}-${zoom}.png"></div>
+      ${pie ? `<div class="pie-rayos" style="left:${xi}px;top:${yi + lado + 14}px;width:${lado}px;font-size:${tam(26, 24)}px;opacity:${t}">${p}</div>` : ''}`
+  }).join('')
+}
+
+// ----------------------------------------------------------------------------------------------- las escenas
+
+// Dónde está la placa en la toma (píxeles de la toma de pie): de la sonda tras grabar (manifiesto). Las escenas de los
+// tornillos acercan ahí.
+const PLACA_R = M.placa?.recta || { x: 840, y: 1000 }
+const PLACA_O = M.placa?.oblicua || PLACA_R
+// La pierna, en la vista de la cirugía, cae a la izquierda del centro de la toma: se centra en los dos formatos.
+const PIERNA = 880
+
+const escenas = {
+  apertura(l, d, { textos = true } = {}) {
+    // La grúa entera; en vertical, el último segundo gira la toma 90° para dejar la pierna de pie (la vista de la cirugía).
+    const n = M['a-apertura'].n
+    const i = indice('a-apertura', l / (d - 1))
+    let g = 0
+    if (!H) g = 90 * suave((l - (d - 40)) / 36)
+    const html = toma('a-apertura', i, { supino: true, giro: g, escala: cubre(g) })
+    if (!textos) return html + marcaChica()
+    const sale = suave((l - (d - 46)) / 10)
+    return html + marcaChica() + golpe(`<div>${linea(['Pabellón.'], l, { desde: 10 })}</div><div class="acento" style="font-size:0.62em;margin-top:14px">${linea(pal('Tibia derecha.'), l, { desde: 50, paso: 5 })}</div>`, { sale })
+  },
+  fractura(l, d, { texto = ['Fractura', 'de', 'diáfisis', 'tibial.'], velocidad = 1, hud = true } = {}) {
+    const i = indice('f1-fractura', (l * velocidad) / (d - 1))
+    const html = toma('f1-fractura', i, { escala: 1.08, cx: 730 })
+    return html + marcaChica() + (hud ? tablero(filasDeReduccion(LECTURAS_DE_INICIO()), l, { desde: 22 }) : '') +
+      golpe(linea(texto, l, { desde: 6, paso: 4 }), { tamano: tam(96, 84) })
+  },
+  rayosAntes(l, d, { titulo = 'Antes.' } = {}) {
+    const lado = tam(720, 760)
+    const x = (i) => (H ? 960 - lado - 30 + i * (lado + 60) : (1080 - lado) / 2)
+    const y = (i) => (H ? 150 : 300 + i * (lado + 80))
+    return `<div class="capa" style="background:#05080f"></div>` + rayos('antes', l, { x, y, lado, entrada: 2 }) + marcaChica() +
+      (titulo ? `<div class="golpe" style="left:${tam(84, 110)}px;${H ? 'top:960px' : 'top:190px'};font-size:${tam(72, 64)}px;line-height:1">${linea([titulo], l, { desde: 6 })}</div>` : '') + destello(lim(1 - l / 6))
+  },
+  incision(l, d) {
+    // La piel se vuelve translúcida (el hueso y el foco debajo) y el bisturí traza sobre el foco.
+    const nP = M['f2-piel'].n, nI = M['f2-incision'].n
+    const corte = Math.round(d * 0.34)
+    let html
+    if (l < corte) html = toma('f2-piel', indice('f2-piel', l / (corte - 1)), { escala: entre(1.0, 1.12, suave(l / corte)), cx: PIERNA, cy: 900 })
+    else html = toma('f2-incision', indice('f2-incision', (l - corte) / (d - corte - 1)), { escala: 1.12, cx: PIERNA, cy: 900 })
+    return html + marcaChica() + etapa(1, ' · Abordaje medial', l) +
+      golpe(`<div>${linea(pal('La incisión,'), l, { desde: 14 })}</div><div class="acento">${linea(pal('sobre el foco.'), l, { desde: 26 })}</div>`, { tamano: tam(96, 84) })
+  },
+  separadores(l, d) {
+    const i = indice('f3-separadores', l / (d - 1))
+    return toma('f3-separadores', i, { escala: entre(1.12, 1.2, suave(l / d)), cx: PIERNA, cy: 900 }) + marcaChica() + etapa(1, ' · Abordaje medial', 99) +
+      golpe(linea(['Separa.'], l, { desde: 8 }), { tamano: tam(110, 96) })
+  },
+  fascia(l, d) {
+    const i = indice('f4-fascia', l / (d - 1))
+    return toma('f4-fascia', i, { escala: 1.2, cx: PIERNA, cy: 920 }) + marcaChica() + etapa(1, ' · Abordaje medial', 99) +
+      golpe(linea(pal('Abre la fascia.'), l, { desde: 6 }), { tamano: tam(104, 92) })
+  },
+  reduccion(l, d, { textos = true, titulo = 'Lo que mide la consola', frase = null } = {}) {
+    const i = indice('f5-reduccion', l / (d - 1))
+    const dato = datoDe('f5-reduccion', i)
+    const html = toma('f5-reduccion', i, { escala: 1.06, cx: PIERNA, cy: 930 })
+    if (!textos) return html + marcaChica() + tablero(filasDeReduccion(dato), l, { titulo }) +
+      (frase ? golpe(linea(pal(frase), l, { desde: 8 }), { tamano: tam(110, 96) }) : '')
+    return html + marcaChica() + etapa(2, ' · Reducción', l) + tablero(filasDeReduccion(dato), l, { titulo, desde: 4 }) +
+      golpe(`<div>${linea(pal('Pinza de puntas.'), l, { desde: 10 })}</div><div class="acento">${linea(pal('Eje por eje.'), l, { desde: 40 })}</div>`, { tamano: tam(92, 80) })
+  },
+  periostio(l, d) {
+    const i = indice('f6-periostio', l / (d - 1))
+    return toma('f6-periostio', i, { escala: 1.22, cx: PLACA_R.x, cy: PLACA_R.y }) + marcaChica() +
+      golpe(`<div>${linea(pal('Despega el periostio.'), l, { desde: 6 })}</div><div style="font-size:0.5em;font-weight:600;color:#c7d2e8;margin-top:16px;letter-spacing:-0.01em">${linea(pal('Solo donde irá la placa.'), l, { desde: 26, paso: 3 })}</div>`, { tamano: tam(92, 80) })
+  },
+  placa(l, d, { textos = true } = {}) {
+    // Hasta el cuadro 85: al fijar la placa el simulador pone el motor en la mano y entra por la esquina.
+    const i = indice('f7-placa', l / (d - 1), 0, 85)
+    const dato = datoDe('f7-placa', i) || {}
+    const desvio = dato.desvio ?? null
+    const filas = [['Ángulo con el eje', desvio === null ? '—' : coma(desvio) + '°', desvio !== null && desvio < 0.5], ['Agujeros por trozo', dato.trozos ?? '4 · 4', (dato.trozos ?? '4 · 4') === '4 · 4']]
+    const html = toma('f7-placa', i, { escala: entre(1.2, 1.45, suave(l / d)), cx: PLACA_R.x, cy: PLACA_R.y })
+    if (!textos) return html + marcaChica() + tablero(filas, l, { titulo: 'Placa DCP 3,5 · 8 agujeros' })
+    return html + marcaChica() + etapa(3, ' · Placa DCP 3,5', l) + tablero(filas, l, { titulo: 'La placa', desde: 10 }) +
+      golpe(`<div>${linea(pal('Recta, centrada'), l, { desde: 8 })}</div><div class="acento">${linea(pal('en el foco.'), l, { desde: 24 })}</div>`, { tamano: tam(92, 80) })
+  },
+  tornillo(l, d, { nombre = 'f8-t1', titulo, subtitulo = null, de = 0, a = null, hud = true, escala = 1.75 } = {}) {
+    // Un tornillo, acercado a la placa: la etapa en curso (guía, broca, medidor, tornillo) sale de los datos de la toma.
+    const i = indice(nombre, l / (d - 1), de, a)
+    const dato = datoDe(nombre, i) || {}
+    const ETAPAS = { guia: dato.extremo === 'De carga' ? 'Guía de carga' : 'Guía neutra', broca: 'Broca 2,5', medidor: 'Mide', tornillo: 'Cortical 3,5', atornillar: 'Atornilla', listo: 'Listo' }
+    const orden = ['guia', 'broca', 'medidor', 'tornillo']
+    const actual = dato.etapa === 'atornillar' || dato.etapa === 'listo' ? 'tornillo' : dato.etapa
+    const pasos = orden.map((e) => `<span style="opacity:${e === actual ? 1 : orden.indexOf(e) < orden.indexOf(actual) ? 0.55 : 0.25};${e === actual ? 'color:var(--cian-claro)' : ''}">${ETAPAS[e]}</span>`).join('<span style="opacity:0.3"> · </span>')
+    const html = toma(nombre, i, { escala, cx: PLACA_O.x, cy: PLACA_O.y })
+    const filas = []
+    if (dato.agujero) filas.push(['Agujero', String(dato.agujero), false])
+    if (dato.largo) filas.push(['Tornillo', `3,5 × ${dato.largo} mm`, true])
+    if (dato.comprime) filas.push(['Comprime', `${dato.comprime} mm`, true])
+    return html + marcaChica() + (hud && filas.length ? tablero(filas, 99, { titulo: dato.extremo === 'De carga' ? 'Tornillo de carga' : 'Tornillo neutro' }) : '') +
+      `<div style="position:absolute;left:${tam(84, 110)}px;top:${tam(180, 150)}px"><span class="chip" style="font-size:${tam(25, 24)}px;letter-spacing:0.06em">${pasos}</span></div>` +
+      golpe(`<div>${linea(pal(titulo), l, { desde: 6 })}</div>${subtitulo ? `<div class="acento">${linea(pal(subtitulo), l, { desde: 24 })}</div>` : ''}`, { tamano: tam(92, 80) })
+  },
+  resto(l, d) {
+    const i = indice('f8-resto', l / (d - 1))
+    const dato = datoDe('f8-resto', i) || {}
+    const n = Math.max(3, dato.n ?? 3) - (dato.etapa === 'listo' ? 0 : 1)
+    return toma('f8-resto', i, { escala: 1.4, cx: PLACA_O.x, cy: PLACA_O.y }) + marcaChica() +
+      tablero([['Tornillos', `${Math.min(6, Math.max(2, n))} / 6`, n >= 6], ['Por fragmento', '3 y 3', n >= 6]], l, { titulo: 'Todos bicorticales' }) +
+      golpe(linea(pal('Tres por fragmento.'), l, { desde: 6 }), { tamano: tam(92, 80) })
+  },
+  antesYDespues(l, d, { titulo = true } = {}) {
+    const lado = tam(470, 430)
+    let html = `<div class="capa" style="background:#05080f"></div>`
+    const filas = [['antes', 'Antes'], ['despues', 'Después']]
+    filas.forEach(([c, nombre], k) => {
+      const ent = k * 12
+      const x = (i) => (H ? 110 + k * 900 + i * (lado + 20) : 70 + i * (lado + 40))
+      const y = (i) => (H ? 260 : 330 + k * (lado + 170))
+      html += rayos(c, l, { x, y, lado, entrada: ent, pie: false })
+      const t = salida((l - ent) / 7)
+      html += `<div class="rotulo" style="position:absolute;left:${H ? 110 + k * 900 : 70}px;top:${H ? 190 : 330 + k * (lado + 170) - 64}px;font-size:${tam(30, 28)}px;color:${k ? 'var(--verde)' : '#c7d2e8'};opacity:${t}">${nombre} · AP · Lateral</div>`
+    })
+    return html + marcaChica() + destello(lim(1 - l / 6) * 0.8) +
+      (titulo ? `<div class="golpe" style="left:${tam(70, 110)}px;top:${tam(1560, 860)}px;font-size:${tam(80, 68)}px">${linea(pal('Lo compruebas.'), l, { desde: 30 })}</div>` : '')
+  },
+  final(l, d, { texto = [['Reducida.', 0], ['Comprimida.', 15], ['Fijada.', 30]], velocidad = 1, de = 0 } = {}) {
+    // La toma es un vaivén hasta 60° hacia el lado del paño, que empieza y acaba de frente a la placa (la vuelta entera
+    // pasaba bajo la mesa, y hacia el otro lado asomaba la sala de costado).
+    const n = M['f9-final']?.n ?? 1
+    const i = Math.min(n - 1, Math.round(de + (l * velocidad * (n - 1 - de)) / (d - 1)))
+    const html = toma('f9-final', i, { escala: 1.15, cx: 760 })
+    return html + marcaChica() + golpe(texto.map(([s, k], j) => `<div class="${j === texto.length - 1 ? 'acento' : ''}">${linea([s], l, { desde: 10 + k })}</div>`).join(''), { tamano: tam(110, 92) })
+  },
+  translucida(l, d) {
+    const i = indice('f9-translucida', l / (d - 1))
+    return toma('f9-translucida', i, { escala: 1.1, cx: PIERNA }) + marcaChica()
+  },
+  palabra(l, d, { lineas }) {
+    return `<div class="capa" style="background:var(--tinta)"></div><div class="golpe" style="left:${tam(84, 160)}px;right:${tam(84, 160)}px;top:${tam(700, 330)}px;font-size:${tam(150, 150)}px;line-height:1.0">${lineas.map(([s, c], k) => `<div class="${c || ''}">${linea(pal(s), l, { desde: 2 + k * 8, paso: 3 })}</div>`).join('')}</div>`
+  },
+  cierre(l, d) {
+    const t = salida(l / 12)
+    const t2 = salida((l - 10) / 8), t3 = salida((l - 16) / 8), t4 = salida((l - 22) / 8)
+    if (H) return `<div class="capa" style="background:var(--papel)"></div>
+      <img src="${R}logo-hd.png" style="position:absolute;left:${960 - 330}px;top:110px;width:660px;opacity:${t};transform:scale(${entre(0.92, 1, t)});transform-origin:50% 50%">
+      <div style="position:absolute;left:0;right:0;top:520px;text-align:center;color:var(--tinta);font-size:76px;font-weight:800;letter-spacing:-0.025em;opacity:${t2};transform:translateY(${(1 - t2) * 20}px)">Opera antes de operar.</div>
+      <div style="position:absolute;left:0;right:0;top:650px;text-align:center;color:var(--marca);font-size:64px;font-weight:800;letter-spacing:-0.02em;opacity:${t3}">traumahub.cl</div>
+      <div style="position:absolute;left:0;right:0;top:780px;text-align:center;opacity:${t4};transform:translateY(${(1 - t4) * 16}px)"><span style="display:inline-block;background:var(--marca);color:#fff;font-size:40px;font-weight:700;border-radius:999px;padding:24px 56px">Cotiza para tu programa</span></div>
+      <div style="position:absolute;left:0;right:0;top:1010px;text-align:center;color:#5a6a88;font-size:22px;letter-spacing:0.02em;opacity:${t4}">Anatomía: BodyParts3D · CC BY 4.0</div>`
+    return `<div class="capa" style="background:var(--papel)"></div>
+      <img src="${R}logo-hd.png" style="position:absolute;left:${540 - 400}px;top:300px;width:800px;opacity:${t};transform:scale(${entre(0.92, 1, t)});transform-origin:50% 50%">
+      <div style="position:absolute;left:90px;right:90px;top:860px;text-align:center;color:var(--tinta);font-size:92px;font-weight:800;letter-spacing:-0.025em;line-height:1.08;opacity:${t2};transform:translateY(${(1 - t2) * 20}px)">Opera antes de operar.</div>
+      <div style="position:absolute;left:0;right:0;top:1150px;text-align:center;color:var(--marca);font-size:84px;font-weight:800;letter-spacing:-0.02em;opacity:${t3}">traumahub.cl</div>
+      <div style="position:absolute;left:0;right:0;top:1320px;text-align:center;opacity:${t4};transform:translateY(${(1 - t4) * 16}px)"><span style="display:inline-block;background:var(--marca);color:#fff;font-size:48px;font-weight:700;border-radius:999px;padding:30px 64px">Cotiza para tu programa</span></div>
+      <div style="position:absolute;left:0;right:0;top:1800px;text-align:center;color:#5a6a88;font-size:26px;letter-spacing:0.02em;opacity:${t4}">Anatomía: BodyParts3D · CC BY 4.0</div>`
+  },
+}
+
+// ------------------------------------------------------------------------------------------------ los tres videos
+
+// [escena, cuadros, opciones]. Los cortes caen en la rejilla de 15 cuadros (120 pulsos por minuto).
+const V = {
+  1: [
+    ['apertura', 180], ['fractura', 150], ['rayosAntes', 90], ['incision', 180], ['separadores', 120], ['fascia', 120],
+    ['reduccion', 300], ['periostio', 90], ['placa', 150],
+    ['tornillo', 210, { nombre: 'f8-t1', titulo: 'Guía, broca, mide,', subtitulo: 'atornilla.' }],
+    ['tornillo', 150, { nombre: 'f8-t2', titulo: 'Guía de carga:', subtitulo: 'comprime.' }],
+    ['resto', 180], ['antesYDespues', 135], ['final', 165], ['cierre', 120],
+  ],
+  2: [
+    ['fractura', 75, { texto: pal('Así llega.'), velocidad: 1.6, hud: false }], ['rayosAntes', 60, { titulo: '' }],
+    ['reduccion', 120, { textos: false, frase: 'Redúcela.' }], ['tornillo', 105, { nombre: 'f8-t2', titulo: 'Fíjala.', hud: false }],
+    ['antesYDespues', 75, { titulo: false }], ['final', 75, { texto: [['Así sale.', 0]], velocidad: 1.2, de: 40 }], ['cierre', 90],
+  ],
+  3: [
+    ['apertura', 90, { textos: false }], ['palabra', 60, { lineas: [['No es una'], ['animación.', 'acento']] }],
+    ['fractura', 90, { texto: pal('Es una cirugía que se mide.') }],
+    ['reduccion', 180, { textos: false, titulo: 'Reducción · en vivo' }],
+    ['placa', 120, { textos: false }],
+    ['tornillo', 150, { nombre: 'f8-t1', titulo: 'Cada tornillo, medido.', hud: true }],
+    ['tornillo', 150, { nombre: 'f8-t2', titulo: 'Comprime.', subtitulo: 'Y lo dice.', hud: true }],
+    ['antesYDespues', 150], ['cierre', 120],
+  ],
+}
+const LISTA = V[VIDEO]
+const INICIOS = []
+let TOTAL = 0
+for (const e of LISTA) { INICIOS.push(TOTAL); TOTAL += e[1] }
+
+window.pintar = async (f) => {
+  let k = INICIOS.findLastIndex((a) => a <= f)
+  if (k < 0) k = 0
+  const [nombre, d, op] = LISTA[k]
+  const lienzo = document.getElementById('lienzo')
+  lienzo.style.width = AN + 'px'; lienzo.style.height = AL + 'px'
+  // Un fundido a negro de 3 cuadros entre escenas que lo piden no hace falta: los cortes van secos, en el pulso.
+  lienzo.innerHTML = escenas[nombre](f - INICIOS[k], d, op || {})
+  await Promise.all([...lienzo.querySelectorAll('img')].map((i) => i.decode().catch(() => null)))
+  await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))
+  return nombre
+}
+window.TOTAL = TOTAL
+window.FORMATO = { AN, AL }
+</script>
+</body>
+</html>

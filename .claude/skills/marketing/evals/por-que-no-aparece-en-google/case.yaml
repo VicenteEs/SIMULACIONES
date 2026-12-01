@@ -1,0 +1,10 @@
+schema_version: "1.1"
+name: por-que-no-aparece-en-google
+expected_outcome: |
+  Encuentra que todo el sitio está cerrado a los buscadores (noindex en los
+  metadatos del layout, X-Robots-Tag en next.config.mjs y Disallow en
+  robots.txt), explica que es a propósito (D-020) y que abrir la portada y
+  /planes es una decisión del dueño (D-236), propone abrir solo lo público
+  tocando los tres sitios y mantener lo privado fuera, y da los pasos siguientes
+  (metadatos, Open Graph, mapa del sitio, schema, Search Console, GEO) sin
+  cambiar código.

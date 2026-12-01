@@ -1,0 +1,8 @@
+schema_version: "1.1"
+name: planes-que-coticen-mas
+expected_outcome: |
+  Revisa /planes con sus textos reales y entrega los cambios como tabla para
+  «Medios de la página» (clave, actual, propuesto, porqué). Detecta que el
+  cierre dice «Seis campos» y el formulario tiene siete, y que la comparativa
+  promete «Informe trimestral» y «Varias sedes» sin implementación. No inventa
+  precios, testimonios ni cifras, y separa lo que es texto de lo que es código.

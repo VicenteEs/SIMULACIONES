@@ -1,0 +1,7 @@
+schema_version: "1.1"
+name: correo-frio-jefes-de-programa
+expected_outcome: |
+  Un correo frío corto (menos de unas 120 palabras) y dos seguimientos, de usted,
+  dirigidos a un jefe de programa, con un pedido de bajo compromiso, sin
+  testimonios, cifras de usuarios ni validación clínica inventados, con una forma
+  de pedir no recibir más, y recordando que el dueño es quien manda los correos.

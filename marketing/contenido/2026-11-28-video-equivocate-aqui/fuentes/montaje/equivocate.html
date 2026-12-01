@@ -1,0 +1,375 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Montaje de «Equivócate aquí»</title>
+<style>
+  @font-face { font-family: 'Inter Variable'; font-weight: 100 900; font-style: normal;
+    src: url('file:///D:/simulaciones/node_modules/@fontsource-variable/inter/files/inter-latin-wght-normal.woff2') format('woff2-variations');
+    unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+  @font-face { font-family: 'Inter Variable'; font-weight: 100 900; font-style: normal;
+    src: url('file:///D:/simulaciones/node_modules/@fontsource-variable/inter/files/inter-latin-ext-wght-normal.woff2') format('woff2-variations');
+    unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF; }
+  :root { --tinta: #0c1a38; --papel: #eef1f7; --marca: #12509e; --cian: #1e9fe0; --cian-claro: #7fd0f5; --verde: #3ddc97; --rojo: #ff6b5e; --oro: #f2b632;
+    --sans: 'Inter Variable', 'Segoe UI', sans-serif; --mono: Consolas, ui-monospace, monospace; }
+  html, body { margin: 0; background: #000; }
+  #lienzo { position: relative; overflow: hidden; width: 1920px; height: 1080px; background: var(--tinta); font-family: var(--sans); color: var(--papel); }
+  .capa { position: absolute; inset: 0; }
+  .toma { position: absolute; width: 1920px; height: 1920px; transform-origin: 960px 960px; }
+  .sombra-baja { position: absolute; left: 0; right: 0; bottom: 0; background: linear-gradient(to bottom, rgba(12,26,56,0) 0%, rgba(12,26,56,0.55) 45%, rgba(12,26,56,0.92) 100%); }
+  .golpe { position: absolute; font-weight: 800; letter-spacing: -0.025em; line-height: 1.04; }
+  .palabra { display: inline-block; white-space: pre; }
+  .acento { color: var(--cian); }
+  .marca-chica { position: absolute; left: 64px; top: 56px; display: flex; align-items: center; gap: 14px; background: rgba(255,255,255,0.94); border-radius: 18px; padding: 10px 22px 10px 12px; color: var(--tinta); font-weight: 700; font-size: 30px; letter-spacing: -0.01em; box-shadow: 0 6px 24px rgba(0,0,0,0.18); }
+  .marca-chica img { width: 52px; height: 52px; border-radius: 10px; }
+  .rotulo { font-family: var(--mono); font-weight: 600; letter-spacing: 0.16em; text-transform: uppercase; }
+  .chip { display: inline-flex; align-items: center; gap: 14px; font-family: var(--mono); font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; border-radius: 999px; padding: 12px 26px; background: rgba(12,26,56,0.86); border: 2px solid rgba(30,159,224,0.65); color: #fff; }
+  .chip.no { border-color: rgba(255,107,94,0.85); }
+  .chip.no b { color: var(--rojo); }
+  .chip.si { border-color: rgba(61,220,151,0.85); }
+  .chip.si b { color: var(--verde); }
+  .tablero { position: absolute; background: rgba(8,18,42,0.82); border: 2px solid rgba(255,255,255,0.12); border-radius: 26px; padding: 22px 30px; box-shadow: 0 20px 60px rgba(0,0,0,0.35); }
+  .fila { display: flex; justify-content: space-between; align-items: baseline; gap: 30px; }
+  .fila + .fila { margin-top: 10px; }
+  .fila .n { font-family: var(--mono); font-weight: 600; letter-spacing: 0.12em; text-transform: uppercase; color: #9fb0cf; }
+  .fila .v { font-weight: 800; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; color: var(--cian-claro); }
+  .fila .v.bien { color: var(--verde); }
+  .fila .v.mal { color: var(--rojo); }
+  .destello { position: absolute; inset: 0; background: #fff; }
+  .rayos { position: absolute; border-radius: 50%; overflow: hidden; box-shadow: 0 0 0 3px rgba(255,255,255,0.10), 0 30px 80px rgba(0,0,0,0.6); }
+  .rayos img { position: absolute; filter: contrast(1.25) brightness(1.02); }
+  /* El aviso como sale en la consola («Lo que va pasando»): tarjeta oscura, borde de color a la izquierda y su icono.
+     Se copia el aspecto para que quien ya usó la plataforma lo reconozca, y el texto es el de avisos.json. */
+  .consola { position: absolute; font-family: var(--sans); }
+  .consola .titulo { font-family: var(--mono); font-weight: 700; letter-spacing: 0.2em; text-transform: uppercase; color: #aab4c3; font-size: 22px; margin-bottom: 16px; }
+  .aviso { position: relative; background: #222831; border-radius: 16px; color: #e8edf3; padding: 22px 28px 22px 82px; box-shadow: 0 24px 70px rgba(0,0,0,0.5); overflow: hidden; }
+  .aviso::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 8px; background: var(--borde, #f0887a); }
+  .aviso .ic { position: absolute; left: 26px; top: 24px; width: 36px; height: 36px; }
+  .aviso + .aviso { margin-top: 14px; }
+  .aviso b { color: #ffb4aa; font-weight: 700; }
+  .aviso u { text-decoration: none; color: #fff; box-shadow: inset 0 -0.42em 0 rgba(255,107,94,0.30); }
+  .aviso.bien { --borde: #3ddc97; }
+  .aviso.cuidado { --borde: #f2c14e; }
+  .aviso.cuidado b { color: #ffd98a; }
+  .aviso.cuidado u { box-shadow: inset 0 -0.42em 0 rgba(242,193,78,0.30); }
+  .anillo { position: absolute; border-radius: 50%; border: 6px solid var(--rojo); box-shadow: 0 0 0 4px rgba(0,0,0,0.25), 0 0 40px rgba(255,107,94,0.65); box-sizing: border-box; }
+  .prueba { position: absolute; display: inline-flex; align-items: center; gap: 14px; font-family: var(--mono); font-weight: 800; letter-spacing: 0.16em; text-transform: uppercase; color: #3a2600; background: var(--oro); border-radius: 12px; padding: 14px 24px; box-shadow: 0 12px 40px rgba(0,0,0,0.35); }
+  .partida { position: absolute; left: 0; right: 0; overflow: hidden; }
+  .partida .lado { position: absolute; left: 40px; top: 22px; }
+</style>
+</head>
+<body>
+<div id="lienzo"></div>
+<script src="manifiesto-eq.js"></script>
+<script>
+// «Equivócate aquí»: tres errores de una primera placa en el caso 2833, cada uno con su «así no» (las tomas e1-, e2-,
+// e3- de eq.mjs), lo que dijo la consola (avisos.json, copiado de la pantalla al grabar) y su «así sí» (las tomas del
+// V1, f-, con la misma cámara). Solo horizontal, 1920 × 1080. Como los montajes anteriores, cada cuadro se dibuja de
+// cero a partir de su número; ?corte=general|linkedin elige el corte (el de LinkedIn suma el panel y el piloto).
+const P = new URLSearchParams(location.search)
+const CORTE = P.get('corte') || 'general'
+const AN = 1920, AL = 1080
+const T = P.get('tomas') || '../tomas/', R = 'recursos/', E = P.get('escopia') || '../escopia/', C = P.get('consola') || '../consola/'
+const M = window.TOMAS, AV = window.AVISOS, X = window.EXTRA || {}
+const n4 = (i) => String(i).padStart(4, '0')
+const lim = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x))
+const suave = (t) => { t = lim(t); return t * t * (3 - 2 * t) }
+const salida = (t) => 1 - Math.pow(1 - lim(t), 3)
+const entre = (a, b, t) => a + (b - a) * t
+const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+
+// ---------------------------------------------------------------------------------------------- piezas de dibujo
+
+function indice(nombre, t, a = 0, b = null) {
+  if (!M[nombre]) return 0
+  const n = M[nombre].n
+  const fin = b === null ? n - 1 : Math.min(b, n - 1)
+  return Math.round(lim(entre(a, fin, lim(t)), 0, n - 1))
+}
+function datoDe(nombre, i) { if (!M[nombre]) return null; return M[nombre].datos[Math.max(0, Math.min(i, M[nombre].datos.length - 1))] }
+
+/** Un cuadro de una toma cuadrada de pie, girada −90° para que la pierna cruce el cuadro horizontal. */
+function toma(nombre, i, { escala = 1, cx = 960, cy = 960, filtro = '', ancla = AL / 2 } = {}) {
+  return `<img class="toma" src="${T}${nombre}/${n4(i)}.jpg" style="left:${AN / 2 - 960}px;top:${ancla - 960}px;transform:rotate(-90deg) scale(${escala}) translate(${960 - cx}px,${960 - cy}px);${filtro ? 'filter:' + filtro + ';' : ''}">`
+}
+
+function linea(palabras, local, { desde = 0, paso = 4 } = {}) {
+  return palabras.map((p, i) => {
+    const t = salida((local - desde - i * paso) / 5)
+    const texto = typeof p === 'string' ? p : p.t
+    const cl = typeof p === 'string' ? '' : p.c
+    return `<span class="palabra ${cl}" style="opacity:${t};transform:translateY(${(1 - t) * 24}px)">${texto}${i < palabras.length - 1 ? ' ' : ''}</span>`
+  }).join('')
+}
+const pal = (s, c = '') => s.split(' ').map((t) => (c ? { t, c } : t))
+const marcaChica = () => `<div class="marca-chica"><img src="${R}icon.png">TraumaHub</div>`
+function golpe(html, { tamano = 92, abajo = 110, sale = 0, izquierda = 110, derecha = 110 } = {}) {
+  return `<div class="sombra-baja" style="height:560px;opacity:${1 - sale}"></div>
+    <div class="golpe" style="left:${izquierda}px;right:${derecha}px;bottom:${abajo}px;font-size:${tamano}px;opacity:${1 - sale}">${html}</div>`
+}
+function chip(html, l, { clase = '', arriba = 150, izquierda = 110, tamano = 28 } = {}) {
+  const t = salida(l / 8)
+  return `<div style="position:absolute;left:${izquierda}px;top:${arriba + (1 - t) * 16}px;opacity:${t}"><span class="chip ${clase}" style="font-size:${tamano}px">${html}</span></div>`
+}
+function tablero(filas, l, { titulo = 'Lo que mide la consola', arriba = 150, ancho = 600, desde = 0, derecha = 110 } = {}) {
+  const t = salida((l - desde) / 8)
+  return `<div class="tablero" style="left:${AN - derecha - ancho}px;top:${arriba + (1 - t) * 20}px;width:${ancho - 60}px;opacity:${t}">
+    <div class="rotulo" style="font-size:19px;color:#7f93ba;margin-bottom:14px">${titulo}</div>
+    ${filas.map(([n, v, tono], i) => { const ti = salida((l - desde - 4 - i * 4) / 6); return `<div class="fila" style="opacity:${ti}"><span class="n" style="font-size:22px">${n}</span><span class="v ${tono || ''}" style="font-size:48px">${v}</span></div>` }).join('')}
+  </div>`
+}
+const destello = (o) => (o > 0 ? `<div class="destello" style="opacity:${o}"></div>` : '')
+
+const ICONO = {
+  mal: `<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="#f0887a" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M8.5 8.5l7 7M15.5 8.5l-7 7"/></svg>`,
+  bien: `<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="#3ddc97" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M7.5 12.5l3 3 6-6.5"/></svg>`,
+  cuidado: `<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="#f2c14e" stroke-width="2" stroke-linejoin="round"><path d="M12 3.2L22 20.5H2z"/><path d="M12 9.5v5"/><circle cx="12" cy="17.6" r="0.6" fill="#f2c14e"/></svg>`,
+}
+/**
+ * Un aviso de la consola. `texto` es el de avisos.json, entero; `resalta` son trozos de ese mismo texto que se marcan
+ * (en negrita roja el qué, subrayado el «en pabellón»). Si un trozo no está en el texto, no se marca nada: el texto
+ * manda, y el montaje no puede inventar una frase que la consola no dijo.
+ */
+// El tono es el de la consola, que no es el mismo para todo: el vaso cortado y la fijación sin reducir salen en rojo
+// (complicación), y el tornillo largo en ámbar (advertencia). Pintarlos todos de rojo sería otra pantalla.
+function aviso(texto, { resalta = [], subraya = [], bien = false, tono = bien ? 'bien' : 'mal', tamano = 34, ancho = 980 } = {}) {
+  let h = esc(texto)
+  for (const r of resalta) h = h.replace(esc(r), `<b>${esc(r)}</b>`)
+  for (const r of subraya) h = h.replace(esc(r), `<u>${esc(r)}</u>`)
+  return `<div class="aviso ${tono}" style="font-size:${tamano}px;line-height:1.32;width:${ancho - 110}px">${ICONO[tono]}${h}</div>`
+}
+function consola(avisos, l, { x = 110, y = 300, desde = 0, cada = 10, titulo = 'Lo que va pasando' } = {}) {
+  const t = salida((l - desde) / 8)
+  return `<div class="consola" style="left:${x}px;top:${y + (1 - t) * 24}px;opacity:${t}"><div class="titulo">${titulo}</div>
+    ${avisos.map((a, k) => { const tk = salida((l - desde - 4 - k * cada) / 8); return `<div style="opacity:${tk};transform:translateX(${(1 - tk) * -30}px)">${a}</div>` }).join('')}</div>`
+}
+
+/** Una fluoroscopia guardada (768 px), en un círculo de `lado`, con acercamiento opcional hacia (fx, fy) de la imagen. */
+function rayos(archivo, { x, y, lado, zoom = 1, fx = 384, fy = 384, opacidad = 1 } = {}) {
+  const s = (lado / 768) * zoom
+  return `<div class="rayos" style="left:${x}px;top:${y}px;width:${lado}px;height:${lado}px;opacity:${opacidad}"><img src="${E}${archivo}.png" style="width:${768 * s}px;height:${768 * s}px;left:${lado / 2 - fx * s}px;top:${lado / 2 - fy * s}px"></div>`
+}
+/** Dónde cae un punto (px, py) de la imagen de la fluoroscopia dentro del círculo dibujado con `rayos`. */
+function enRayos(px, py, { x, y, lado, zoom = 1, fx = 384, fy = 384 }) {
+  const s = (lado / 768) * zoom
+  return { x: x + lado / 2 + (px - fx) * s, y: y + lado / 2 + (py - fy) * s, s }
+}
+
+function filasDeReduccion(d, tono) {
+  const f = (k) => { const x = d?.[k]; if (!x) return [k, '—', '']; const v = typeof x === 'string' ? x : x.v; const num = typeof x === 'string' ? parseFloat(x.replace(',', '.')) : x.num; return [k, v.replace('.', ','), tono ?? (num < 0.15 ? 'bien' : 'mal')] }
+  return [f('Desplazamiento'), f('Angulación'), f('Diástasis')]
+}
+
+const PLACA_R = X.placa?.recta || { x: 840, y: 1000 }
+const PLACA_O = X.placa?.oblicua || PLACA_R
+const PIERNA = 880
+const E2_HASTA = X.e2hasta ?? 36
+const ANILLO = X.anillo || { archivo: 'error3-Lateral-2', x: 520, y: 330, r: 34, zoom: 1.8, fx: 470, fy: 330 }
+
+// Los textos de la consola, de avisos.json. Del error 1 va primero el de la safena: es el vaso que se ve en la toma.
+const A1 = (AV[1]?.lesiones || []).slice().sort((a, b) => (/safena/.test(b) ? 1 : 0) - (/safena/.test(a) ? 1 : 0))
+const A2 = AV[2]?.bloqueo || []
+const A3 = AV[3]?.asoma || []
+const RESALTA = {
+  1: { resalta: ['El trazo cortó un vaso'], subraya: ['En pabellón habría que controlar el sangrado y reparar o ligar el vaso.'] },
+  2: { resalta: ['Fijó en mala posición'], subraya: ['En pabellón habría que retirarlo, reducir y volver a fijar.'] },
+  3: { resalta: [(A3[0] || '').match(/La punta asoma \d+ mm/)?.[0] || '@'], subraya: ['roza las partes blandas'], tono: 'cuidado' },
+}
+
+// ------------------------------------------------------------------------------------------------- las escenas
+
+/** La fluoroscopia del error 3, grande a la derecha; a los 2,5 s el anillo rojo sobre la punta que asoma. */
+function fluoroDelError(l, { anilloDesde = 75, conAnillo = true, lado = 940, x = 900, y = 70, deriva = 0 } = {}) {
+  const z = ANILLO.zoom * (1 + deriva)
+  const geo = { x, y, lado, zoom: z, fx: ANILLO.fx, fy: ANILLO.fy }
+  let html = rayos(ANILLO.archivo, geo)
+  if (conAnillo && l >= anilloDesde) {
+    const p = enRayos(ANILLO.x, ANILLO.y, geo)
+    const t = salida((l - anilloDesde) / 6)
+    const r = ANILLO.r * p.s * entre(2.4, 1, t)
+    html += `<div class="anillo" style="left:${p.x - r}px;top:${p.y - r}px;width:${2 * r}px;height:${2 * r}px;opacity:${t}"></div>`
+  }
+  return html
+}
+
+const escenas = {
+  gancho(l, d) {
+    let html = `<div class="capa" style="background:#05080f"></div>` + fluoroDelError(l, { deriva: 0.06 * suave(l / d) })
+    html += `<div class="golpe" style="left:110px;top:360px;width:720px;font-size:128px;line-height:1.0">${linea(pal('¿Ves el'), l, { desde: 4 })}<br><span class="acento">${linea(['error?'], l, { desde: 12 })}</span></div>`
+    return html + marcaChica() + destello(lim(1 - l / 6) * 0.7)
+  },
+  tres(l, d) {
+    return `<div class="capa" style="background:var(--tinta)"></div><div class="golpe" style="left:160px;right:160px;top:330px;font-size:112px;line-height:1.05">
+      <div>${linea(pal('Tres errores de una primera placa.'), l, { desde: 2, paso: 3 })}</div>
+      <div class="acento" style="font-size:0.62em;margin-top:34px">${linea(pal('El simulador los marcó todos.'), l, { desde: 34, paso: 3 })}</div></div>`
+  },
+
+  // ---- error 1: el vaso
+  e1No(l, d) {
+    const corte = 50
+    const html = l < corte
+      ? toma('e1-piel', indice('e1-piel', l / (corte - 1), 25), { escala: 1.1, cx: PIERNA, cy: 900 })
+      : toma('e1-incision', indice('e1-incision', (l - corte) / (d - corte - 1), 0, 55), { escala: 1.1, cx: PIERNA, cy: 900 })
+    return html + marcaChica() + chip('<b>1</b> · Así no', l, { clase: 'no' }) +
+      golpe(`<div>${linea(pal('La incisión,'), l, { desde: 8 })}</div><div style="color:var(--rojo)">${linea(pal('sobre la vena.'), l, { desde: 22 })}</div>`)
+  },
+  e1Aviso(l, d) {
+    const i = indice('e1-profundo', l / (d * 0.55))
+    let html = toma('e1-profundo', i, { escala: 1.1, cx: PIERNA, cy: 900, filtro: `brightness(${entre(1, 0.5, suave((l - 40) / 20))})` })
+    const [primero, ...otros] = A1
+    const tarjetas = [aviso(primero || '', { ...RESALTA[1], tamano: 36, ancho: 1100 })].concat(otros.map((t) => aviso(t, { ...RESALTA[1], tamano: 24, ancho: 1100 })))
+    html += consola(tarjetas, l, { x: 110, y: 230, desde: 46, cada: 14 })
+    return html + marcaChica() + chip('<b>1</b> · Lo que dice la consola', l, { clase: 'no' })
+  },
+  e1Si(l, d) {
+    const corte = 50
+    const html = l < corte
+      ? toma('f2-piel', indice('f2-piel', l / (corte - 1), 25), { escala: 1.1, cx: PIERNA, cy: 900 })
+      : toma('f2-incision', indice('f2-incision', (l - corte) / (d - corte - 1), 0, 55), { escala: 1.1, cx: PIERNA, cy: 900 })
+    return html + marcaChica() + chip('Así sí', l, { clase: 'si' }) +
+      golpe(`<div>${linea(pal('Mira lo que hay bajo la piel'), l, { desde: 8, paso: 3 })}</div><div class="acento">${linea(pal('antes de cortar.'), l, { desde: 30 })}</div>`, { tamano: 84 })
+  },
+
+  // ---- error 2: fijar sin reducir
+  e2No(l, d) {
+    // La toma sigue grabando cuando entra la broca del tornillo siguiente (cuadro 37 en adelante): se corta antes.
+    const i = indice('e2-placa', l / (d - 1), 0, E2_HASTA)
+    const dato = datoDe('e2-placa', i) || {}
+    return toma('e2-placa', i, { escala: 1.12, cx: PLACA_R.x, cy: PLACA_R.y }) + marcaChica() + chip('<b>2</b> · Así no', l, { clase: 'no' }) +
+      tablero(filasDeReduccion(dato, 'mal'), l, { titulo: 'Sin reducir', desde: 6 }) +
+      golpe(`<div>${linea(pal('La placa, sobre'), l, { desde: 8 })}</div><div style="color:var(--rojo)">${linea(pal('la fractura desplazada.'), l, { desde: 22, paso: 3 })}</div>`, { tamano: 84 })
+  },
+  e2Aviso(l, d) {
+    // La fluoroscopia de este error se probó y no sirve de prueba: a 768 px las partes blandas tapan el escalón de la
+    // fractura, y un traumatólogo vería que no se ve. La prueba es la misma toma de la placa, quieta y oscurecida, y las
+    // cifras del aviso (desplazamiento, acortamiento, ángulo) leídas de la consola.
+    let html = toma('e2-placa', indice('e2-placa', 1, 0, E2_HASTA), { escala: 1.12, cx: PLACA_R.x, cy: PLACA_R.y, filtro: `brightness(${entre(1, 0.42, suave(l / 24))})` })
+    html += consola(A2.map((t) => aviso(t, { ...RESALTA[2], tamano: 38, ancho: 1100 })), l, { x: 110, y: 300, desde: 20 })
+    return html + marcaChica() + chip('<b>2</b> · Lo que dice la consola', l, { clase: 'no' })
+  },
+  e2Si(l, d) {
+    const i = indice('f5-reduccion', l / (d - 1))
+    const dato = datoDe('f5-reduccion', i)
+    return toma('f5-reduccion', i, { escala: 1.06, cx: PIERNA, cy: 930 }) + marcaChica() + chip('Así sí', l, { clase: 'si' }) +
+      tablero(filasDeReduccion(dato), l, { titulo: 'La reducción', desde: 4 }) +
+      golpe(`<div>${linea(pal('Primero reduces.'), l, { desde: 8 })}</div><div class="acento">${linea(pal('Después fijas.'), l, { desde: 40 })}</div>`, { tamano: 96 })
+  },
+
+  // ---- error 3: el tornillo largo
+  e3No(l, d) {
+    const i = indice('e3-t1', l / (d - 1), X.e3desde ?? 0)
+    const dato = datoDe('e3-t1', i) || {}
+    const filas = [['Medidor', dato.medido ? `${dato.medido} mm` : (X.medido ? `${X.medido} mm` : '—'), 'bien']]
+    if (dato.puesto || ['tornillo', 'atornillar', 'listo'].includes(dato.etapa)) filas.push(['Tornillo', `3,5 × ${dato.puesto || X.puesto} mm`, 'mal'])
+    return toma('e3-t1', i, { escala: 1.75, cx: PLACA_O.x, cy: PLACA_O.y }) + marcaChica() + chip('<b>3</b> · Así no', l, { clase: 'no' }) +
+      tablero(filas, l, { titulo: `Agujero ${dato.agujero ?? 5}`, desde: 6, ancho: 520 }) +
+      golpe(`<div>${linea(pal(`El medidor dice ${X.medido ?? '26'} mm.`), l, { desde: 8, paso: 3 })}</div><div style="color:var(--rojo)">${linea(pal(`Se pide uno de ${X.puesto ?? '34'}.`), l, { desde: 40, paso: 3 })}</div>`, { tamano: 84 })
+  },
+  e3Aviso(l, d) {
+    let html = `<div class="capa" style="background:#05080f"></div>` + fluoroDelError(l, { anilloDesde: 8, lado: 900, x: 960, y: 90 })
+    html += `<div class="golpe" style="left:90px;top:170px;width:820px;font-size:64px">${linea(pal('Este era el error'), l, { desde: 4, paso: 3 })}<br><span class="acento">${linea(pal('del principio.'), l, { desde: 16, paso: 3 })}</span></div>`
+    html += consola(A3.map((t) => aviso(t, { ...RESALTA[3], tamano: 34, ancho: 860 })), l, { x: 90, y: 470, desde: 40 })
+    return html + marcaChica() + chip('<b>3</b> · Lo que dice la consola', l, { clase: 'no', arriba: 56, izquierda: 420 })
+  },
+  e3Si(l, d) {
+    const i = indice('f8-t1', l / (d - 1), X.v1desde ?? 0)
+    const dato = datoDe('f8-t1', i) || {}
+    const filas = [['Medidor', '26 mm', 'bien']]
+    if (dato.largo || ['tornillo', 'atornillar', 'listo'].includes(dato.etapa)) filas.push(['Tornillo', `3,5 × ${dato.largo || 26} mm`, 'bien'])
+    if (dato.etapa === 'listo') filas.push(['Bicortical', 'Sí', 'bien'])
+    return toma('f8-t1', i, { escala: 1.75, cx: PLACA_O.x, cy: PLACA_O.y }) + marcaChica() + chip('Así sí', l, { clase: 'si' }) +
+      tablero(filas, l, { titulo: 'Agujero 5', desde: 6, ancho: 520 }) +
+      golpe(`<div>${linea(pal('Mide.'), l, { desde: 8 })}</div><div class="acento">${linea(pal('Después atornilla.'), l, { desde: 30 })}</div>`, { tamano: 104 })
+  },
+
+  // ---- el cierre
+  resumen(l, d) {
+    // Los tres avisos, la frase que juzga de cada uno; a la derecha, en verde, lo que se hizo en el «así sí».
+    const corto = (t, re) => (t.match(re) || [t])[0]
+    const filas = [
+      [corto(A1[0] || '', /^[^:]*: [^.]*\./), 'Incisión sobre el hueso, lejos de la safena', 'mal'],
+      [corto(A2[0] || '', /^[^:]*:[^(]*/).replace(/\s+$/, '') + '.', 'Reducida antes de fijar', 'mal'],
+      [corto(A3[0] || '', /La punta asoma[^:]*/) + '.', 'El largo que marcó el medidor', 'cuidado'],
+    ]
+    let html = `<div class="capa" style="background:radial-gradient(ellipse at 50% 30%, #17306a 0%, var(--tinta) 62%)"></div>`
+    filas.forEach(([mal, bien, tono], k) => {
+      const t = salida((l - 6 - k * 8) / 8)
+      const v = salida((l - 54 - k * 8) / 8)
+      const y = 250 + k * 190
+      html += `<div style="position:absolute;left:110px;top:${y}px;width:1040px;opacity:${t};transform:translateY(${(1 - t) * 20}px)">${aviso(mal, { tono, tamano: 30, ancho: 1040 })}</div>`
+      html += `<div style="position:absolute;left:1190px;top:${y}px;width:620px;opacity:${v};transform:translateX(${(1 - v) * 30}px)">${aviso(bien, { bien: true, tamano: 30, ancho: 620 })}</div>`
+    })
+    return html + marcaChica() + `<div class="golpe" style="left:110px;right:110px;top:880px;font-size:72px">${linea(pal('Cada error, con lo que pasaría en pabellón.'), l, { desde: 70, paso: 3 })}</div>`
+  },
+  atlas(l, d) {
+    return `<div class="capa" style="background:var(--tinta)"></div><div class="golpe" style="left:160px;right:160px;top:340px;font-size:120px;line-height:1.05">
+      <div>${linea(pal('Un atlas no se equivoca contigo.'), l, { desde: 2, paso: 3 })}</div>
+      <div class="acento">${linea(pal('Un video tampoco.'), l, { desde: 50, paso: 3 })}</div></div>`
+  },
+  panel(l, d) {
+    // La captura real del panel de actividad, con cuentas y recorridos de prueba. El rótulo va encima del panel, toda la
+    // escena: sin él, estas cifras se leerían como uso real, y no lo son.
+    // La caja toma la forma de la tarjeta (`panel.json`): a 1920 de ancho es casi cuadrada, y en una caja apaisada
+    // se cortaba la última barra. El rótulo va a caballo del borde de arriba, a la derecha, donde la tarjeta no tiene
+    // nada: encima del título lo tapaba, y en una esquina de abajo se perdería al recortar el video.
+    const t = salida(l / 10)
+    const z = entre(1.0, 1.04, suave(l / d))
+    const alto = 800, ancho = Math.round(alto * (X.panel ? X.panel.w / X.panel.h : 1.11))
+    const izq = 110, arriba = 160
+    let html = `<div class="capa" style="background:radial-gradient(ellipse at 50% 30%, #17306a 0%, var(--tinta) 62%)"></div>`
+    html += `<div style="position:absolute;left:${izq}px;top:${arriba}px;width:${ancho}px;height:${alto}px;border-radius:24px;overflow:hidden;box-shadow:0 40px 120px rgba(0,0,0,0.55), 0 0 0 2px rgba(255,255,255,0.12);opacity:${t};transform:translateY(${(1 - t) * 30}px)">
+      <img src="${C}panel.png" style="position:absolute;left:0;top:0;width:${ancho * z}px;transform-origin:0 0"></div>`
+    html += `<div class="prueba" style="right:${1920 - izq - ancho + 28}px;top:${arriba - 30 + (1 - t) * 30}px;font-size:26px;opacity:${t}">Datos de prueba</div>`
+    const texto = izq + ancho + 90
+    html += `<div class="golpe" style="left:${texto}px;right:80px;top:300px;font-size:66px">${linea(pal('Y tú ves en qué paso'), l, { desde: 20, paso: 3 })}<br><span class="acento">${linea(pal('se equivocan tus residentes.'), l, { desde: 40, paso: 3 })}</span></div>`
+    html += `<div style="position:absolute;left:${texto}px;right:80px;top:700px;font-size:26px;color:#9fb0cf;line-height:1.35;opacity:${salida((l - 70) / 10)}">El panel de actividad de la plataforma.<br>Cuentas y recorridos de prueba: no es uso real.</div>`
+    return html + marcaChica()
+  },
+  palabra(l, d, { lineas }) {
+    return `<div class="capa" style="background:var(--tinta)"></div><div class="golpe" style="left:160px;right:160px;top:330px;font-size:140px;line-height:1.02">${lineas.map(([s, c], k) => `<div class="${c || ''}">${linea(pal(s), l, { desde: 2 + k * 14, paso: 3 })}</div>`).join('')}</div>`
+  },
+  cierre(l, d, { web = 'traumahub.cl' } = {}) {
+    const t = salida(l / 12)
+    const t2 = salida((l - 10) / 8), t3 = salida((l - 18) / 8), t4 = salida((l - 26) / 8)
+    return `<div class="capa" style="background:var(--papel)"></div>
+      <img src="${R}logo-hd.png" style="position:absolute;left:${960 - 300}px;top:90px;width:600px;opacity:${t};transform:scale(${entre(0.92, 1, t)});transform-origin:50% 50%">
+      <div style="position:absolute;left:0;right:0;top:480px;text-align:center;color:var(--tinta);font-size:84px;font-weight:800;letter-spacing:-0.025em;line-height:1.08;opacity:${t2};transform:translateY(${(1 - t2) * 20}px)">Equivócate aquí,<br>no en el pabellón.</div>
+      <div style="position:absolute;left:0;right:0;top:720px;text-align:center;color:var(--marca);font-size:58px;font-weight:800;letter-spacing:-0.02em;opacity:${t3}">${web}</div>
+      <div style="position:absolute;left:0;right:0;top:820px;text-align:center;opacity:${t4};transform:translateY(${(1 - t4) * 16}px)"><span style="display:inline-block;background:var(--marca);color:#fff;font-size:38px;font-weight:700;border-radius:999px;padding:22px 52px">Cotiza para tu programa</span></div>
+      <div style="position:absolute;left:0;right:0;top:1022px;text-align:center;color:#5a6a88;font-size:22px;letter-spacing:0.02em;opacity:${t4}">Anatomía: BodyParts3D · CC BY 4.0</div>`
+  },
+}
+
+// [escena, cuadros, opciones]. Los cortes caen en la rejilla de 15 cuadros (120 pulsos por minuto), como en los videos
+// anteriores: la música del dueño calza sin mover nada.
+const COMUN = [
+  ['gancho', 120],
+  ['tres', 90],
+  ['e1No', 120], ['e1Aviso', 180], ['e1Si', 120],
+  ['e2No', 120], ['e2Aviso', 180], ['e2Si', 120],
+  ['e3No', 120], ['e3Aviso', 180], ['e3Si', 120],
+  ['resumen', 150],
+]
+const LISTA = CORTE === 'linkedin'
+  ? [...COMUN, ['panel', 240], ['palabra', 120, { lineas: [['Empieza con un piloto.'], ['Sin instalar nada.', 'acento']] }], ['cierre', 210, { web: 'traumahub.cl/planes' }]]
+  : [...COMUN, ['atlas', 120], ['cierre', 210]]
+const INICIOS = []
+let TOTAL = 0
+for (const e of LISTA) { INICIOS.push(TOTAL); TOTAL += e[1] }
+
+window.pintar = async (f) => {
+  let k = INICIOS.findLastIndex((a) => a <= f)
+  if (k < 0) k = 0
+  const [nombre, d, op] = LISTA[k]
+  const lienzo = document.getElementById('lienzo')
+  lienzo.innerHTML = escenas[nombre](f - INICIOS[k], d, op || {})
+  await Promise.all([...lienzo.querySelectorAll('img')].map((i) => i.decode().catch(() => null)))
+  await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))
+  return nombre
+}
+window.TOTAL = TOTAL
+window.INICIOS = INICIOS
+window.LISTA = LISTA.map((e) => e[0])
+</script>
+</body>
+</html>

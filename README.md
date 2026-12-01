@@ -133,6 +133,7 @@ El detalle, incluido qué hacer cuando Docker no arranca en Windows, está en
 | `tests/` | `unit/` sin base de datos, `integration/` con PostgreSQL, `e2e/` con Playwright, y `guiones/`, el banco en bash de los guiones de respaldo, que corre una prueba de `unit/` (D-295) |
 | `scripts/` | Operación: arranque local, instalación del servidor, despliegue, actualización, respaldo, restauración y salud |
 | `docs/` | La documentación |
+| `marketing/` | El marketing: el contexto del producto y el tablero, que lee y mantiene la skill de `.claude/skills/marketing/`, y las piezas hechas (guiones, videos, publicaciones), cada una en su carpeta con fecha (D-470) |
 | `public/` | Estáticos que se sirven sin comprobar sesión, incluido `public/atlas/` con la geometría del atlas anatómico |
 | `medios/` | Los archivos subidos, los modelos 3D en `medios/modelos/` y las fotos de la portada en `medios/pagina/`. Fuera de `public/` a propósito; su contenido no se versiona |
 | `backups/` | Respaldos `base-AAAAMMDD-HHMMSS.sql.gz` y `medios-AAAAMMDD-HHMMSS.tar.gz`, con `.age` al final cuando van cifrados (D-295). Ignorada por git |
@@ -394,7 +395,6 @@ Guía completa: [docs/SERVIDOR.md](docs/SERVIDOR.md).
 | [docs/ESQUEMA-DE-LA-BASE-DE-DATOS.md](docs/ESQUEMA-DE-LA-BASE-DE-DATOS.md) | Foto del esquema de PostgreSQL al 21 de octubre: cómo parte Payload cada colección en tablas, el mapa de relaciones y las tablas por grupo. Para leer la base a mano; la verdad sigue siendo `src/collections` |
 | [docs/DOCUMENTO-BASE-PARA-POSTULACIONES.docx](docs/DOCUMENTO-BASE-PARA-POSTULACIONES.docx) | Texto base para postular a fondos (también en [PDF](docs/DOCUMENTO-BASE-PARA-POSTULACIONES.pdf)): resumen, problema, alternativas y estado del proyecto al 18 de octubre, con lo que falta marcado «por completar» |
 | [docs/marca/](docs/marca/) | Los dos logotipos originales en alta resolución, con fondo transparente |
-| [docs/marketing/](docs/marketing/) | El marketing: el contexto del producto (qué se puede afirmar y con qué fuente, la oferta, las reglas y los huecos) y el tablero (decisiones pendientes, iniciativas, métricas). Los lee y los mantiene la skill de `.claude/skills/marketing/` (D-467) |
 | [despliegue/paginas/LEEME.md](despliegue/paginas/LEEME.md) | Cómo encaja esta plataforma junto a las otras páginas del servidor compartido |
 | [archivo/LEEME.md](archivo/LEEME.md) | Qué es el prototipo que se conserva y por qué su contenido no se cargó |
 

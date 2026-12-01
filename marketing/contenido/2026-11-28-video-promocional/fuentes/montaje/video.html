@@ -1,0 +1,204 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Montaje del video promocional</title>
+<style>
+  @font-face { font-family: 'Inter Variable'; font-weight: 100 900; font-style: normal;
+    src: url('file:///D:/simulaciones/node_modules/@fontsource-variable/inter/files/inter-latin-wght-normal.woff2') format('woff2-variations');
+    unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+  @font-face { font-family: 'Inter Variable'; font-weight: 100 900; font-style: normal;
+    src: url('file:///D:/simulaciones/node_modules/@fontsource-variable/inter/files/inter-latin-ext-wght-normal.woff2') format('woff2-variations');
+    unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF; }
+  :root { --tinta: #0c1a38; --papel: #eef1f7; --marca: #12509e; --cian: #1e9fe0; --cian-claro: #7fd0f5;
+    --mod-1: #12509e; --mod-2: #0d7468; --mod-3: #5b45b0; --mod-4: #b04a1f; --mod-5: #0f6f9c;
+    --sans: 'Inter Variable', 'Segoe UI', sans-serif; --mono: Consolas, ui-monospace, monospace; }
+  html, body { margin: 0; background: #000; }
+  #lienzo { position: relative; width: 1080px; height: 1920px; overflow: hidden; background: var(--tinta); font-family: var(--sans); color: var(--papel); }
+  .capa { position: absolute; inset: 0; }
+  .foto { position: absolute; left: 0; top: 0; width: 1080px; height: 1920px; object-fit: cover; transform-origin: 50% 50%; }
+  .sombra-baja { position: absolute; left: 0; right: 0; bottom: 0; height: 900px; background: linear-gradient(to bottom, rgba(12,26,56,0) 0%, rgba(12,26,56,0.55) 45%, rgba(12,26,56,0.92) 100%); }
+  .sombra-alta { position: absolute; left: 0; right: 0; top: 0; height: 380px; background: linear-gradient(to top, rgba(12,26,56,0) 0%, rgba(12,26,56,0.6) 100%); }
+  .golpe { position: absolute; left: 84px; right: 84px; font-weight: 800; letter-spacing: -0.025em; line-height: 1.02; }
+  .palabra { display: inline-block; white-space: pre; }
+  .acento { color: var(--cian); }
+  .marca-chica { position: absolute; left: 64px; top: 72px; display: flex; align-items: center; gap: 14px; background: rgba(255,255,255,0.94); border-radius: 18px; padding: 10px 22px 10px 12px; color: var(--tinta); font-weight: 700; font-size: 30px; letter-spacing: -0.01em; box-shadow: 0 6px 24px rgba(0,0,0,0.18); }
+  .marca-chica img { width: 52px; height: 52px; border-radius: 10px; }
+  .rotulo { font-family: var(--mono); font-weight: 600; letter-spacing: 0.16em; text-transform: uppercase; }
+  .tarjeta { position: absolute; overflow: hidden; border-radius: 44px; background: #0a1430; box-shadow: 0 30px 80px rgba(0,0,0,0.45), 0 0 0 2px rgba(255,255,255,0.10); }
+  .tarjeta img { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
+  .destello { position: absolute; inset: 0; background: #fff; }
+  .chip { display: inline-block; font-family: var(--mono); font-weight: 600; letter-spacing: 0.14em; text-transform: uppercase; border-radius: 999px; padding: 10px 22px; }
+</style>
+</head>
+<body>
+<div id="lienzo"></div>
+<script>
+// Cada cuadro se dibuja de cero a partir de su número: así el montaje es reproducible y el guion que lo graba
+// solo tiene que pedir el cuadro f, esperar a que las imágenes estén decodificadas y sacar la foto.
+const FPS = 30
+const T = '../tomas/'
+const R = 'recursos/'
+const n4 = (i) => String(i).padStart(4, '0')
+const lim = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x))
+const suave = (t) => { t = lim(t); return t * t * (3 - 2 * t) }
+const salida = (t) => 1 - Math.pow(1 - lim(t), 3)
+const entre = (a, b, t) => a + (b - a) * t
+
+// Escenas en cuadros (a 30 por segundo), sobre la rejilla de 120 BPM del guion: un pulso son 15 cuadros.
+const ESCENAS = [
+  ['incision', 0, 60], ['separa', 60, 120], ['capas', 120, 180], ['fluoro', 180, 240], ['fija', 240, 300],
+  ['error', 300, 360], ['opera', 360, 390], ['mod1', 390, 450], ['mod2', 450, 510], ['mod3', 510, 570],
+  ['mod4', 570, 630], ['mod5', 630, 660], ['mosaico', 660, 750], ['ventajas', 750, 810], ['cierre', 810, 930],
+]
+const TOTAL = 930
+
+// Una línea de texto que entra palabra a palabra: cada palabra sube 24 px y aparece en 5 cuadros desde su cuadro.
+function linea(palabras, local, opciones = {}) {
+  const { desde = 0, paso = 4, clase = '' } = opciones
+  return palabras.map((p, i) => {
+    const t = salida((local - desde - i * paso) / 5)
+    const texto = typeof p === 'string' ? p : p.t
+    const cl = typeof p === 'string' ? '' : p.c
+    return `<span class="palabra ${cl}" style="opacity:${t};transform:translateY(${(1 - t) * 24}px)">${texto}${i < palabras.length - 1 ? ' ' : ''}</span>`
+  }).join('')
+}
+const marcaChica = () => `<div class="marca-chica"><img src="${R}icon.png">TraumaHub</div>`
+const foto = (src, escala = 1, dx = 0, dy = 0, extra = '') => `<img class="foto" src="${src}" style="transform:translate(${dx}px,${dy}px) scale(${escala});${extra}">`
+const golpeAbajo = (html, tam = 104, abajo = 210) => `<div class="sombra-baja"></div><div class="golpe" style="bottom:${abajo}px;font-size:${tam}px">${html}</div>`
+
+const pintores = {
+  incision(l) {
+    const src = T + 't1/' + n4(Math.min(84, 4 + Math.round(l * 80 / 59)))
+    return foto(src + '.jpg', entre(1.0, 1.07, suave(l / 59))) + marcaChica() +
+      golpeAbajo(`<div>${linea(['Antes', 'del', 'pabellón,'], l, { desde: 4 })}</div><div>${linea([{ t: 'ensáyala.', c: 'acento' }], l, { desde: 28 })}</div>`)
+  },
+  separa(l) {
+    const src = T + 't2/' + n4(Math.min(79, 8 + Math.round(l * 71 / 59)))
+    return foto(src + '.jpg', entre(1.0, 1.04, suave(l / 59))) + marcaChica() + golpeAbajo(linea(['Plano', 'por', 'plano.'], l, { desde: 3 }))
+  },
+  capas(l) {
+    const src = T + 't3/' + n4(Math.min(74, 25 + l))
+    return foto(src + '.jpg', entre(1.06, 1.0, suave(l / 59))) + marcaChica() +
+      golpeAbajo(`<div>${linea(['Mira', 'lo', 'que', 'hay'], l, { desde: 3 })}</div><div>${linea([{ t: 'debajo.', c: 'acento' }], l, { desde: 19 })}</div>`)
+  },
+  fluoro(l) {
+    const lateral = l >= 30
+    const src = R + (lateral ? 'placa-Lateral-2.png' : 'placa-AP-2.png')
+    const ll = lateral ? l - 30 : l
+    const esc = entre(1.0, 1.05, suave(ll / 29))
+    const destello = lateral ? lim(1 - (l - 30) / 7) : lim(1 - l / 5) * 0.0
+    return `<div class="capa" style="background:#05080f"></div>
+      <div class="rotulo" style="position:absolute;left:0;right:0;top:250px;text-align:center;font-size:30px;color:#9fb0cf">Fluoroscopia · <span style="color:#fff">${lateral ? 'Lateral' : 'AP'}</span></div>
+      <img src="${src}" style="position:absolute;left:${540 - 470}px;top:${330}px;width:940px;height:940px;transform:scale(${esc});transform-origin:50% 50%">
+      ${marcaChica()}
+      <div class="golpe" style="bottom:250px;font-size:98px"><div>${linea(['Comprueba', 'con'], l, { desde: 4 })}</div><div>${linea([{ t: 'fluoroscopia.', c: 'acento' }], l, { desde: 12 })}</div></div>
+      <div class="destello" style="opacity:${destello}"></div>`
+  },
+  fija(l) {
+    const src = T + 't5/' + n4(Math.min(59, l))
+    const t = (l - 14) / 7
+    const vis = l >= 14 ? 1 : 0
+    const esc = l >= 14 ? entre(1.45, 1, salida(t)) : 1
+    return foto(src + '.jpg') + marcaChica() + `<div class="sombra-baja"></div>
+      <div class="golpe" style="bottom:200px;font-size:240px;opacity:${vis};transform:scale(${esc});transform-origin:0% 100%">Fija.</div>`
+  },
+  error(l) {
+    const sube = salida(l / 10)
+    const subrayado = suave((l - 16) / 8)
+    return `${foto(R + 'consola-piel-2x.png', 1.0, 0, 0, 'object-fit:cover;object-position:46% 50%;filter:blur(14px) brightness(0.45)')}
+      <img src="${R}aviso.png" style="position:absolute;left:${540 - 450}px;top:${330 + (1 - sube) * 120}px;width:900px;height:900px;border-radius:28px;opacity:${sube};box-shadow:0 30px 90px rgba(0,0,0,0.6)">
+      ${marcaChica()}
+      <div class="golpe" style="bottom:300px;font-size:120px"><div>${linea(['Equivócate'], l, { desde: 8 })}</div><span style="position:relative;display:inline-block">${linea(['aquí.'], l, { desde: 12 })}<span style="position:absolute;left:0;bottom:-6px;height:12px;border-radius:6px;background:var(--cian);width:${subrayado * 250}px"></span></span></div>
+      <div class="golpe" style="bottom:200px;font-size:56px;font-weight:600;color:#c7d2e8;letter-spacing:-0.01em">${linea(['Ningún', 'paciente', 'corre', 'riesgo.'], l, { desde: 30, paso: 3 })}</div>`
+  },
+  opera(l) {
+    return `<div class="golpe" style="top:640px;font-size:176px;line-height:1.0"><div>Opera</div><div>antes de</div><div class="acento">operar.</div></div>`
+  },
+  mod1(l) { return modulo(l, 1, 'Estudia', 'Fichas por segmento, del diagnóstico al manejo', tarjetaVertical(T + 'm1/' + n4(Math.min(59, l)) + '.jpg', l)) },
+  mod2(l) { return modulo(l, 2, 'Examina', 'Qué buscar y qué significa', tarjetaCuadrada(T + 'lachman/' + n4(31 + l) + '.jpg', l, 'Maniobra de Lachman')) },
+  mod3(l) { return modulo(l, 3, 'Técnica AO', 'Cada gesto, con su porqué', tarjetaVertical(T + 'm3/' + n4(Math.min(59, l)) + '.jpg', l)) },
+  mod4(l) { return modulo(l, 4, 'Opera', 'Incide, separa, fija y comprueba', tarjetaConsola(l)) },
+  mod5(l) {
+    const t = salida(l / 6)
+    return `<div style="position:absolute;left:84px;top:${780 + (1 - t) * 20}px;opacity:${t * 0.9}">
+      <div style="display:flex;align-items:center;gap:22px"><span style="width:12px;height:96px;border-radius:6px;background:#3c4a66"></span>
+      <span class="rotulo" style="font-size:30px;color:#6f7f9f">Módulo 05</span></div>
+      <div style="font-size:104px;font-weight:800;letter-spacing:-0.025em;color:#5d6d8e;margin-top:22px">Interpreta</div>
+      <div class="chip" style="margin-top:34px;font-size:28px;color:#9fb0cf;background:rgba(255,255,255,0.06);border:2px solid rgba(255,255,255,0.14)">Próximamente</div></div>`
+  },
+  mosaico(l) {
+    const tiles = [
+      [T + 'm1/0030.jpg', 'Estudia', 1], [T + 'lachman/0060.jpg', 'Examina', 2],
+      [T + 'm3/0040.jpg', 'Técnica AO', 3], [T + 't5/0059.jpg', 'Opera', 4],
+    ]
+    const W = 440, H = 600, X0 = 90, Y0 = 470, G = 20
+    let html = `<div class="golpe" style="top:220px;font-size:86px">${linea(['Del', 'estudio', 'al', 'pabellón.'], l, { desde: 2 })}</div>`
+    tiles.forEach(([src, nombre, m], i) => {
+      const t = salida((l - 4 - i * 9) / 7)
+      const x = X0 + (i % 2) * (W + G), y = Y0 + Math.floor(i / 2) * (H + G)
+      const cuadrada = src.includes('lachman')
+      html += `<div class="tarjeta" style="left:${x}px;top:${y}px;width:${W}px;height:${H}px;border-radius:30px;opacity:${t};transform:translateY(${(1 - t) * 40}px) scale(${entre(0.94, 1, t)})">
+        <img src="${src}" style="width:${cuadrada ? H : W}px;height:${cuadrada ? H : Math.round(W * 1920 / 1080)}px;left:${cuadrada ? (W - H) / 2 : 0}px">
+        <div style="position:absolute;left:0;right:0;bottom:0;height:120px;background:linear-gradient(to bottom,rgba(10,20,48,0),rgba(10,20,48,0.9))"></div>
+        <div style="position:absolute;left:24px;bottom:22px;display:flex;align-items:center;gap:12px"><span style="width:8px;height:40px;border-radius:4px;background:var(--mod-${m})"></span><span style="font-size:34px;font-weight:800">${nombre}</span></div></div>`
+    })
+    html += `<div class="golpe" style="top:1760px;font-size:76px">${linea([{ t: 'Todo', c: 'acento' }, { t: 'en', c: 'acento' }, { t: 'un', c: 'acento' }, { t: 'solo', c: 'acento' }, { t: 'lugar.', c: 'acento' }], l, { desde: 46, paso: 3 })}</div>`
+    return html
+  },
+  ventajas(l) {
+    const frases = [['En', 'español.'], ['En', 'el', 'navegador.'], ['Sin', 'instalar', 'nada.']]
+    return `<div class="golpe" style="top:700px;font-size:104px;line-height:1.14">${frases.map((f, i) => `<div>${linea(f, l, { desde: i * 15, paso: 3 })}</div>`).join('')}</div>`
+  },
+  cierre(l) {
+    const t = salida(l / 12)
+    const t2 = salida((l - 10) / 8), t3 = salida((l - 16) / 8), t4 = salida((l - 22) / 8)
+    return `<div class="capa" style="background:var(--papel)"></div>
+      <img src="${R}logo-hd.png" style="position:absolute;left:${540 - 400}px;top:300px;width:800px;opacity:${t};transform:scale(${entre(0.92, 1, t)});transform-origin:50% 50%">
+      <div style="position:absolute;left:90px;right:90px;top:860px;text-align:center;color:var(--tinta);font-size:66px;font-weight:750;letter-spacing:-0.02em;line-height:1.12;opacity:${t2};transform:translateY(${(1 - t2) * 20}px)">Ensaya la cirugía antes de entrar al pabellón.</div>
+      <div style="position:absolute;left:0;right:0;top:1120px;text-align:center;color:var(--marca);font-size:84px;font-weight:800;letter-spacing:-0.02em;opacity:${t3}">traumahub.cl</div>
+      <div style="position:absolute;left:0;right:0;top:1290px;text-align:center;opacity:${t4};transform:translateY(${(1 - t4) * 16}px)"><span style="display:inline-block;background:var(--marca);color:#fff;font-size:48px;font-weight:700;border-radius:999px;padding:30px 64px;letter-spacing:-0.01em">Cotiza para tu programa</span></div>
+      <div style="position:absolute;left:0;right:0;top:1800px;text-align:center;color:#5a6a88;font-size:26px;letter-spacing:0.02em;opacity:${t4}">Anatomía: BodyParts3D · CC BY 4.0</div>`
+  },
+}
+
+function modulo(l, m, titulo, bajada, tarjeta) {
+  const t = salida(l / 7)
+  return `${marcaChica()}
+    <div style="position:absolute;left:84px;top:${200 + (1 - t) * 20}px;opacity:${t}">
+      <div style="display:flex;align-items:center;gap:22px"><span style="width:12px;height:${entre(0, 210, salida(l / 6))}px;border-radius:6px;background:var(--mod-${m})"></span>
+      <div><div class="rotulo" style="font-size:30px;color:#9fb0cf">Módulo 0${m}</div>
+      <div style="font-size:112px;font-weight:800;letter-spacing:-0.025em;line-height:1.05;margin-top:8px">${titulo}</div></div></div>
+      <div style="font-size:42px;color:#c7d2e8;margin-top:22px;font-weight:500">${bajada}</div></div>${tarjeta}`
+}
+function tarjetaVertical(src, l) {
+  const t = salida((l - 2) / 9)
+  return `<div class="tarjeta" style="left:110px;top:${600 + (1 - t) * 80}px;width:860px;height:1230px;opacity:${t}"><img src="${src}" style="width:860px;height:1529px"></div>`
+}
+function tarjetaCuadrada(src, l, pie) {
+  const t = salida((l - 2) / 9)
+  return `<div class="tarjeta" style="left:110px;top:${640 + (1 - t) * 80}px;width:860px;height:860px;opacity:${t}"><img src="${src}" style="width:860px;height:860px"></div>
+    <div class="rotulo" style="position:absolute;left:110px;top:${1540 + (1 - t) * 80}px;font-size:28px;color:#9fb0cf;opacity:${t}">${pie}</div>`
+}
+function tarjetaConsola(l) {
+  const t = salida((l - 2) / 9)
+  const p = suave(l / 59)
+  const esc = entre(0.70, 0.74, p)
+  const tx = entre(-650, -1310, p)
+  return `<div class="tarjeta" style="left:110px;top:${600 + (1 - t) * 80}px;width:860px;height:1230px;opacity:${t}">
+    <img src="${R}consola-piel-2x.png" style="width:3200px;height:1800px;transform:translate(${tx}px,-20px) scale(${esc})"></div>`
+}
+
+window.pintar = async (f) => {
+  const e = ESCENAS.find(([, a, b]) => f >= a && f < b) ?? ESCENAS.at(-1)
+  const [nombre, a] = e
+  const lienzo = document.getElementById('lienzo')
+  lienzo.innerHTML = pintores[nombre](f - a)
+  await Promise.all([...lienzo.querySelectorAll('img')].map((i) => i.decode().catch(() => null)))
+  await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))
+  return nombre
+}
+window.TOTAL = TOTAL
+</script>
+</body>
+</html>

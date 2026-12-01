@@ -1,0 +1,180 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Publicaciones de Instagram, segunda tanda</title>
+<style>
+  @font-face { font-family: 'Inter Variable'; font-weight: 100 900; font-style: normal;
+    src: url('file:///D:/simulaciones/node_modules/@fontsource-variable/inter/files/inter-latin-wght-normal.woff2') format('woff2-variations');
+    unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+  @font-face { font-family: 'Inter Variable'; font-weight: 100 900; font-style: normal;
+    src: url('file:///D:/simulaciones/node_modules/@fontsource-variable/inter/files/inter-latin-ext-wght-normal.woff2') format('woff2-variations');
+    unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF; }
+  :root { --tinta: #0c1a38; --papel: #eef1f7; --marca: #12509e; --cian: #1e9fe0; --cian-claro: #7fd0f5; --verde: #3ddc97;
+    --mod-1: #12509e; --mod-2: #0d7468; --mod-3: #5b45b0; --mod-4: #b04a1f;
+    --sans: 'Inter Variable', 'Segoe UI', sans-serif; --mono: Consolas, ui-monospace, monospace; }
+  html, body { margin: 0; background: #000; }
+  #lienzo { position: relative; width: 1080px; height: 1350px; overflow: hidden; background: var(--tinta); font-family: var(--sans); color: var(--papel); }
+  .capa { position: absolute; inset: 0; }
+  .toma { position: absolute; width: 1920px; height: 1920px; transform-origin: 960px 960px; }
+  .sombra-baja { position: absolute; left: 0; right: 0; bottom: 0; background: linear-gradient(to bottom, rgba(12,26,56,0) 0%, rgba(12,26,56,0.6) 42%, rgba(12,26,56,0.94) 100%); }
+  .sombra-alta { position: absolute; left: 0; right: 0; top: 0; background: linear-gradient(to top, rgba(12,26,56,0) 0%, rgba(12,26,56,0.7) 100%); }
+  .golpe { position: absolute; left: 72px; right: 72px; font-weight: 800; letter-spacing: -0.025em; line-height: 1.04; }
+  .bajada { font-size: 0.36em; font-weight: 500; letter-spacing: -0.005em; line-height: 1.35; color: #c7d2e8; margin-top: 22px; }
+  .acento { color: var(--cian); }
+  .marca-chica { position: absolute; left: 56px; top: 52px; display: flex; align-items: center; gap: 12px; background: rgba(255,255,255,0.94); border-radius: 16px; padding: 8px 20px 8px 10px; color: var(--tinta); font-weight: 700; font-size: 27px; box-shadow: 0 6px 24px rgba(0,0,0,0.18); }
+  .marca-chica img { width: 46px; height: 46px; border-radius: 9px; }
+  .chip { display: inline-flex; align-items: center; gap: 12px; font-family: var(--mono); font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; border-radius: 999px; padding: 10px 22px; background: rgba(12,26,56,0.82); border: 2px solid rgba(30,159,224,0.65); color: #fff; font-size: 24px; }
+  .chip b { color: var(--cian); }
+  .tablero { position: absolute; right: 56px; background: rgba(8,18,42,0.82); border: 2px solid rgba(255,255,255,0.12); border-radius: 24px; padding: 20px 28px; box-shadow: 0 20px 60px rgba(0,0,0,0.35); width: 420px; }
+  .tablero .t { font-family: var(--mono); font-weight: 600; letter-spacing: 0.16em; text-transform: uppercase; font-size: 18px; color: #7f93ba; margin-bottom: 12px; }
+  .fila { display: flex; justify-content: space-between; align-items: baseline; gap: 24px; }
+  .fila + .fila { margin-top: 8px; }
+  .fila .n { font-family: var(--mono); font-weight: 600; letter-spacing: 0.12em; text-transform: uppercase; color: #9fb0cf; font-size: 20px; }
+  .fila .v { font-weight: 800; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; color: var(--cian-claro); font-size: 44px; }
+  .fila .v.cero { color: var(--verde); }
+  .rayos { position: absolute; border-radius: 50%; overflow: hidden; box-shadow: 0 0 0 3px rgba(255,255,255,0.10), 0 30px 80px rgba(0,0,0,0.6); }
+  .rayos img { width: 100%; height: 100%; filter: contrast(1.25) brightness(1.02); }
+  .rotulo { font-family: var(--mono); font-weight: 700; letter-spacing: 0.16em; text-transform: uppercase; }
+  .boton { display: inline-block; background: var(--cian); color: #fff; font-weight: 700; border-radius: 999px; padding: 24px 52px; font-size: 38px; }
+  .lamina { position: absolute; right: 56px; top: 56px; font-family: var(--mono); font-weight: 700; font-size: 22px; letter-spacing: 0.1em; color: rgba(255,255,255,0.85); background: rgba(12,26,56,0.7); border-radius: 999px; padding: 8px 18px; }
+</style>
+</head>
+<body>
+<div id="lienzo"></div>
+<script src="manifiesto2.js"></script>
+<script>
+// Las publicaciones de Instagram de la segunda tanda, a 1080 × 1350, sobre las tomas de la cirugía del V1, las capas y el
+// recorrido del video nuevo. `window.pintar(k)` dibuja la pieza k de `window.PIEZAS`.
+const T = '../tomas/', R = 'recursos/', E = '../escopia/'
+const P = new URLSearchParams(location.search)
+const M = window.TOMAS
+const n4 = (i) => String(i).padStart(4, '0')
+const AN = 1080, AL = 1350
+const PLACA_R = M.placa?.recta || { x: 840, y: 1000 }
+const PLACA_O = M.placa?.oblicua || PLACA_R
+const PIERNA = 880
+const ultimo = (n) => M[n].n - 1
+
+function toma(nombre, i, { escala = 1, cx = 960, cy = 960, giro = 0, extra = '' } = {}) {
+  return `<img class="toma" src="${T}${nombre}/${n4(i)}.jpg" style="left:${AN / 2 - 960}px;top:${AL / 2 - 960}px;transform:rotate(${giro}deg) scale(${escala}) translate(${960 - cx}px,${960 - cy}px);${extra}">`
+}
+const marca = () => `<div class="marca-chica"><img src="${R}icon.png">TraumaHub</div>`
+const golpe = (html, { tamano = 96, abajo = 96, sombra = 760 } = {}) =>
+  `<div class="sombra-baja" style="height:${sombra}px"></div><div class="golpe" style="bottom:${abajo}px;font-size:${tamano}px">${html}</div>`
+const chip = (html, top = 140) => `<div style="position:absolute;left:56px;top:${top}px"><span class="chip">${html}</span></div>`
+const tablero = (titulo, filas, top = 140) => `<div class="tablero" style="top:${top}px"><div class="t">${titulo}</div>${filas.map(([n, v, c]) => `<div class="fila"><span class="n">${n}</span><span class="v${c ? ' cero' : ''}">${v}</span></div>`).join('')}</div>`
+const lamina = (k, n) => `<div class="lamina">${k}/${n}</div>`
+const lec = (d, k) => (d?.[k]?.v ?? '—').replace('.', ',')
+const INICIO = M['f5-reduccion'].datos[0], FIN = M['f5-reduccion'].datos[ultimo('f5-reduccion')]
+const CARGA = M['f8-t2'].datos[ultimo('f8-t2')] || {}
+const N = 8
+
+const PIEZAS = {
+  '01-opera-antes-de-operar': () =>
+    toma('f8-resto', ultimo('f8-resto'), { escala: 1.5, cx: PLACA_O.x + 30, cy: PLACA_O.y + 40 }) + marca() +
+    chip('<b>04</b> · Simulador quirúrgico') +
+    golpe(`<div>Opera antes</div><div class="acento">de operar.</div><div class="bajada">Placa DCP 3,5 de 8 agujeros y seis tornillos bicorticales, tres por fragmento. Una toma real del simulador, no un render aparte.</div>`, { tamano: 112 }),
+
+  // El carrusel: la cirugía entera, una lámina por gesto.
+  '02-carrusel-plano-por-plano-1': () =>
+    toma('c-antes-3', ultimo('c-antes-3'), { escala: 1.0, cx: 830, cy: 900 }) + marca() +
+    tablero('Así llega', [['Desplazamiento', lec(INICIO, 'Desplazamiento')], ['Angulación', lec(INICIO, 'Angulación')], ['Diástasis', lec(INICIO, 'Diástasis')]], 150) +
+    golpe(`<div>Una cirugía,</div><div class="acento">plano por plano.</div><div class="bajada">Fractura de diáfisis tibial, de la piel a la fluoroscopia final. Desliza →</div>`, { tamano: 104 }),
+  '02-carrusel-plano-por-plano-2': () =>
+    toma('f2-incision', 70, { escala: 1.15, cx: PIERNA, cy: 900 }) + marca() + lamina(2, N) + chip('<b>1</b> · Abordaje medial') +
+    golpe(`<div>Incide</div><div class="acento">sobre el foco.</div>`),
+  '02-carrusel-plano-por-plano-3': () =>
+    toma('f4-fascia', ultimo('f4-fascia'), { escala: 1.3, cx: PIERNA - 20, cy: 940 }) + marca() + lamina(3, N) + chip('<b>1</b> · Abordaje medial') +
+    golpe(`<div>Separa y abre</div><div class="acento">la fascia.</div><div class="bajada">Al fondo, la fractura todavía desplazada.</div>`),
+  '02-carrusel-plano-por-plano-4': () =>
+    toma('f5-reduccion', ultimo('f5-reduccion'), { escala: 1.12, cx: PIERNA, cy: 930 }) + marca() + lamina(4, N) + chip('<b>2</b> · Reducción', 140) +
+    tablero('Lo que mide la consola', [['Desplazamiento', lec(FIN, 'Desplazamiento'), true], ['Angulación', lec(FIN, 'Angulación'), true], ['Diástasis', lec(FIN, 'Diástasis'), true]], 220) +
+    golpe(`<div>Reduce,</div><div class="acento">eje por eje.</div><div class="bajada">Con la pinza de puntas. La consola mide cada eje mientras mueves el fragmento.</div>`),
+  '02-carrusel-plano-por-plano-5': () =>
+    toma('f7-placa', 72, { escala: 1.55, cx: PLACA_R.x, cy: PLACA_R.y }) + marca() + lamina(5, N) + chip('<b>3</b> · Placa DCP 3,5') +
+    tablero('La placa', [['Ángulo con el eje', '0,1°', true], ['Agujeros por trozo', '4 · 4', true]], 220) +
+    golpe(`<div>Recta, centrada</div><div class="acento">en el foco.</div>`),
+  '02-carrusel-plano-por-plano-6': () =>
+    toma('f8-t2', ultimo('f8-t2'), { escala: 1.7, cx: PLACA_O.x, cy: PLACA_O.y }) + marca() + lamina(6, N) + chip('<b>4</b> · Tornillo de carga') +
+    tablero('Agujero ' + (CARGA.agujero ?? 4), [['Tornillo', `3,5 × ${CARGA.largo ?? 26} mm`, true], ['Comprime', `${CARGA.comprime ?? '1,0'} mm`, true]], 220) +
+    golpe(`<div>Por la guía de carga:</div><div class="acento">comprime.</div>`, { tamano: 88 }),
+  '02-carrusel-plano-por-plano-7': () => {
+    const lado = 390, x0 = (AN - 2 * lado - 40) / 2
+    let h = `<div class="capa" style="background:#05080f"></div>` + marca() + lamina(7, N)
+    ;[['antes', 'Antes'], ['despues', 'Después']].forEach(([c, nombre], k) => {
+      const y = 200 + k * (lado + 86)
+      h += `<div class="rotulo" style="position:absolute;left:${x0}px;top:${y - 50}px;font-size:24px;color:${k ? 'var(--verde)' : '#c7d2e8'}">${nombre} · AP · Lateral</div>`
+      ;['AP', 'Lateral'].forEach((p, i) => { h += `<div class="rayos" style="left:${x0 + i * (lado + 40)}px;top:${y}px;width:${lado}px;height:${lado}px"><img src="${E}${c}-${p}-2.png"></div>` })
+    })
+    return h + `<div class="golpe" style="bottom:64px;font-size:78px">Compruébalo<div class="acento">con fluoroscopia.</div></div>`
+  },
+  '02-carrusel-plano-por-plano-8': () =>
+    `<div class="capa" style="background:radial-gradient(ellipse at 50% 25%, #17306a 0%, var(--tinta) 65%)"></div>` + marca() + lamina(8, N) +
+    `<div class="golpe" style="top:360px;font-size:112px">Equivócate aquí,<div class="acento">no en el pabellón.</div></div>
+     <div style="position:absolute;left:72px;top:760px;font-size:34px;line-height:1.4;color:#c7d2e8;width:900px">Simulador, atlas por capas, examen físico y técnica AO, en español y en el navegador.</div>
+     <div style="position:absolute;left:72px;top:960px;font-size:54px;font-weight:800;color:#fff">traumahub.cl</div>
+     <div style="position:absolute;left:72px;top:1060px"><span class="boton">Cotiza para tu programa</span></div>`,
+
+  '03-equivocate-aqui': () =>
+    toma('f2-piel', 30, { escala: 1.0, cx: PIERNA, cy: 900, extra: 'filter:blur(6px) brightness(0.55)' }) + marca() +
+    `<img src="${R}aviso.png" style="position:absolute;left:150px;top:170px;width:780px;height:780px;border-radius:28px;box-shadow:0 40px 100px rgba(0,0,0,0.6)">` +
+    golpe(`<div>Equivócate <span class="acento" style="text-decoration:underline;text-decoration-thickness:8px;text-underline-offset:12px">aquí.</span></div><div class="bajada">Ningún paciente corre riesgo. Cada gesto tiene respuesta: si algo sale mal, la consola te dice qué pasó y cómo se hace en pabellón.</div>`, { tamano: 108, sombra: 520, abajo: 80 }),
+
+  '04-todo-en-un-solo-lugar': () => {
+    const tiles = [
+      ['01 · Estudia', 'var(--mod-1)', `${T}r-v-capas/${n4(ultimo('r-v-capas'))}.jpg`],
+      ['02 · Examina', 'var(--mod-2)', `${T}r-v-examina/${n4(60)}.jpg`],
+      ['03 · Técnica AO', 'var(--mod-3)', `${T}r-v-tecnica/${n4(ultimo('r-v-tecnica'))}.jpg`],
+      ['04 · Opera', 'var(--mod-4)', null],
+    ]
+    const [tw, th] = [440, 480]
+    let h = `<div class="capa" style="background:radial-gradient(ellipse at 50% 25%, #17306a 0%, var(--tinta) 65%)"></div>` + marca()
+    tiles.forEach(([num, color, src], k) => {
+      const x = 76 + (k % 2) * (tw + 48), y = 330 + Math.floor(k / 2) * (th + 30)
+      const img = src ? `<img src="${src}" style="width:100%;height:100%;object-fit:cover;object-position:top">`
+        : `<div style="position:absolute;inset:0;overflow:hidden"><img src="${T}f8-resto/${n4(ultimo('f8-resto'))}.jpg" style="position:absolute;width:${tw * 2.4}px;height:${tw * 2.4}px;left:${tw / 2 - (PLACA_O.x / 1920) * tw * 2.4}px;top:${th / 2 - (PLACA_O.y / 1920) * tw * 2.4}px"></div>`
+      h += `<div style="position:absolute;left:${x}px;top:${y}px;width:${tw}px;height:${th}px;border-radius:24px;overflow:hidden;box-shadow:0 24px 60px rgba(0,0,0,0.45);border:2px solid rgba(255,255,255,0.12)">${img}
+        <span style="position:absolute;left:14px;bottom:14px;font-family:var(--mono);font-weight:700;letter-spacing:0.12em;text-transform:uppercase;font-size:21px;color:#fff;background:${color};border-radius:999px;padding:8px 16px">${num}</span></div>`
+    })
+    return h + `<div class="golpe" style="top:118px;font-size:66px">Del estudio al pabellón.<div class="acento">Todo en un solo lugar.</div></div>`
+  },
+
+  '05-capa-por-capa': () => {
+    // La misma pierna cuatro veces, en franjas: el mismo cuadro de las cuatro pasadas, así que coincide al píxel.
+    // La pierna va acostada (−90°) para que cada franja la corte de través: de pie, la pierna ocupaba solo dos
+    // franjas y la del hueso mostraba el paño. La fractura cae en la última, la del hueso.
+    const i = Number(P.get('i') ?? 160), w = AN / 4
+    let h = ''
+    ;['Piel', 'Fascia', 'Músculo', 'Hueso'].forEach((nombre, k) => {
+      h += `<div style="position:absolute;left:${k * w}px;top:0;width:${w}px;height:${AL}px;overflow:hidden">
+        <div style="position:absolute;left:${-k * w}px;top:0;width:${AN}px;height:${AL}px">${toma(`c-antes-${k}`, i, { escala: Number(P.get('e') ?? 0.8), cx: Number(P.get('cx') ?? 850), cy: Number(P.get('cy') ?? 685), giro: -90 })}</div></div>`
+      if (k) h += `<div style="position:absolute;left:${k * w - 1}px;top:0;width:3px;height:${AL}px;background:rgba(255,255,255,0.65)"></div>`
+      h += `<div style="position:absolute;left:${k * w}px;width:${w}px;top:150px;text-align:center"><span class="chip" style="font-size:20px;padding:8px 16px">${nombre}</span></div>`
+    })
+    // Bajo el título asoma el borde del paño de la mesa como una raya: el velo lo funde con el fondo.
+    h += `<div class="capa" style="background:linear-gradient(to bottom, rgba(12,26,56,0) 68%, rgba(12,26,56,0.96) 82%)"></div>`
+    return h + marca() + golpe(`<div>Capa <span class="acento">por capa.</span></div><div class="bajada">La misma pierna, cuatro veces: con piel, con la fascia, con el músculo y solo el hueso. Anatomía: BodyParts3D, CC BY 4.0.</div>`, { tamano: 104, sombra: 560, abajo: 72 })
+  },
+
+  '06-jefes-de-programa': () =>
+    toma('a-apertura', 0, { escala: 1.0, cx: 960, cy: 960, extra: 'filter:brightness(0.42) saturate(0.9)' }) +
+    `<div class="capa" style="background:linear-gradient(to bottom, rgba(12,26,56,0.35), rgba(12,26,56,0.9))"></div>` + marca() +
+    `<div class="golpe" style="top:250px;font-size:88px">¿Diriges una residencia de <span class="acento">traumatología?</span></div>
+     <div style="position:absolute;left:72px;right:72px;top:620px;font-size:40px;line-height:1.35;font-weight:600;color:#e2e8f4">Tus residentes pueden ensayar la cirugía antes de entrar al pabellón: el abordaje, la reducción y la fijación, con la fluoroscopia para comprobar.</div>
+     <div style="position:absolute;left:72px;top:900px;font-size:36px;line-height:1.5;color:#c7d2e8">En español. En el navegador. Sin instalar nada.</div>
+     <div style="position:absolute;left:72px;top:1090px"><span class="boton">Cotiza para tu programa</span></div>
+     <div style="position:absolute;left:72px;top:1220px;font-size:34px;font-weight:800;color:#fff">traumahub.cl</div>`,
+}
+
+window.PIEZAS = Object.keys(PIEZAS)
+window.pintar = async (k) => {
+  const lienzo = document.getElementById('lienzo')
+  lienzo.innerHTML = PIEZAS[window.PIEZAS[k]]()
+  await Promise.all([...lienzo.querySelectorAll('img')].map((i) => i.decode().catch(() => null)))
+  await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))
+  return window.PIEZAS[k]
+}
+</script>
+</body>
+</html>

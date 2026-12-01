@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Publicaciones de Instagram</title>
+<style>
+  @font-face { font-family: 'Inter Variable'; font-weight: 100 900; font-style: normal;
+    src: url('file:///D:/simulaciones/node_modules/@fontsource-variable/inter/files/inter-latin-wght-normal.woff2') format('woff2-variations');
+    unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+  @font-face { font-family: 'Inter Variable'; font-weight: 100 900; font-style: normal;
+    src: url('file:///D:/simulaciones/node_modules/@fontsource-variable/inter/files/inter-latin-ext-wght-normal.woff2') format('woff2-variations');
+    unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF; }
+  :root { --tinta: #0c1a38; --papel: #eef1f7; --marca: #12509e; --cian: #1e9fe0;
+    --mod-1: #12509e; --mod-2: #0d7468; --mod-3: #5b45b0; --mod-4: #b04a1f; --mod-5: #0f6f9c;
+    --sans: 'Inter Variable', 'Segoe UI', sans-serif; --mono: Consolas, ui-monospace, monospace; }
+  html, body { margin: 0; background: #000; }
+  #lienzo { position: relative; width: 1080px; height: 1350px; overflow: hidden; background: var(--tinta); font-family: var(--sans); color: var(--papel); }
+  .foto { position: absolute; left: 0; top: 0; width: 1080px; height: 1350px; object-fit: cover; }
+  .sombra-baja { position: absolute; left: 0; right: 0; bottom: 0; height: 720px; background: linear-gradient(to bottom, rgba(12,26,56,0) 0%, rgba(12,26,56,0.6) 45%, rgba(12,26,56,0.94) 100%); }
+  .golpe { position: absolute; left: 72px; right: 72px; font-weight: 800; letter-spacing: -0.025em; line-height: 1.03; }
+  .acento { color: var(--cian); }
+  .marca-chica { position: absolute; left: 56px; top: 56px; display: flex; align-items: center; gap: 12px; background: rgba(255,255,255,0.94); border-radius: 16px; padding: 8px 20px 8px 10px; color: var(--tinta); font-weight: 700; font-size: 27px; box-shadow: 0 6px 24px rgba(0,0,0,0.18); }
+  .marca-chica img { width: 46px; height: 46px; border-radius: 9px; }
+  .rotulo { font-family: var(--mono); font-weight: 600; letter-spacing: 0.16em; text-transform: uppercase; }
+  .bajada { position: absolute; left: 72px; right: 72px; font-size: 38px; font-weight: 500; color: #c7d2e8; line-height: 1.3; }
+  .pie { position: absolute; left: 72px; right: 72px; bottom: 54px; display: flex; justify-content: space-between; align-items: center; font-size: 26px; color: #9fb0cf; }
+  .pie b { color: var(--papel); font-weight: 800; letter-spacing: -0.01em; font-size: 30px; }
+  .tarjeta { position: absolute; overflow: hidden; border-radius: 30px; background: #0a1430; box-shadow: 0 24px 60px rgba(0,0,0,0.45), 0 0 0 2px rgba(255,255,255,0.10); }
+  .tarjeta img { position: absolute; left: 0; top: 0; }
+  .numero { position: absolute; right: 56px; top: 62px; font-family: var(--mono); font-weight: 600; font-size: 26px; letter-spacing: 0.12em; color: #fff; background: rgba(12,26,56,0.7); border-radius: 999px; padding: 10px 20px; }
+  .boton { display: inline-block; background: var(--marca); color: #fff; font-weight: 700; border-radius: 999px; padding: 26px 54px; font-size: 40px; }
+  .linea { display: flex; align-items: center; gap: 20px; font-size: 48px; font-weight: 700; margin-bottom: 22px; }
+  .linea i { width: 14px; height: 14px; border-radius: 50%; background: var(--cian); display: inline-block; }
+</style>
+</head>
+<body>
+<div id="lienzo"></div>
+<script>
+// Las publicaciones salen de las mismas tomas del video (ver video.html): material real de la plataforma,
+// grabado en la copia local de la base de pruebas.
+const T = '../tomas/', R = 'recursos/'
+const marca = () => `<div class="marca-chica"><img src="${R}icon.png">TraumaHub</div>`
+const pie = (texto = 'Anatomía: BodyParts3D · CC BY 4.0') => `<div class="pie"><span>${texto}</span><b>traumahub.cl</b></div>`
+const lamina = (src, n, titulo, bajada, posicion = '50% 50%') => `<img class="foto" src="${src}" style="object-position:${posicion}">${marca()}<div class="numero">${n} / 6</div>
+  <div class="sombra-baja"></div><div class="golpe" style="bottom:250px;font-size:92px">${titulo}</div>
+  <div class="bajada" style="bottom:140px">${bajada}</div>${pie()}`
+
+const POSTS = {
+  // 1 · La portada de la serie: la herida abierta, con la placa fijada adentro.
+  'p1': () => `<img class="foto" src="${R}herida-b.jpg" style="object-position:50% 85%">${marca()}<div class="sombra-baja"></div>
+    <div class="golpe" style="bottom:300px;font-size:124px">Opera antes<br><span class="acento">de operar.</span></div>
+    <div class="bajada" style="bottom:160px">Un simulador quirúrgico de traumatología, en el navegador.</div>${pie()}`,
+  // 2 · Carrusel: una cirugía, plano por plano.
+  'p2-1': () => lamina(`${T}t1/0060.jpg`, 1, 'Una cirugía,<br><span class="acento">plano por plano.</span>', 'Desliza → Todo es una toma real del simulador.', '50% 40%'),
+  'p2-2': () => lamina(`${T}t2/0079.jpg`, 2, 'Separa.', 'Dos Farabeuf, uno por labio, y la herida se abre.', '50% 45%'),
+  'p2-3': () => lamina(`${T}t3/0074.jpg`, 3, 'Mira debajo.', 'Piel, fascia, músculo y hueso: cada capa se apaga por separado.', '50% 40%'),
+  'p2-4': () => lamina(`${T}t5/0030.jpg`, 4, 'Fija.', 'Placa fijada. Cada tornillo, perforado y medido antes.', '50% 40%'),
+  'p2-5': () => `<div class="foto" style="background:#05080f"></div>${marca()}<div class="numero">5 / 6</div>
+    <img src="${R}placa-AP-2.png" style="position:absolute;left:44px;top:190px;width:480px;height:480px">
+    <img src="${R}placa-Lateral-2.png" style="position:absolute;left:556px;top:190px;width:480px;height:480px">
+    <div class="rotulo" style="position:absolute;left:44px;width:480px;top:690px;text-align:center;font-size:24px;color:#9fb0cf">AP</div>
+    <div class="rotulo" style="position:absolute;left:556px;width:480px;top:690px;text-align:center;font-size:24px;color:#9fb0cf">Lateral</div>
+    <div class="golpe" style="bottom:250px;font-size:92px">Comprueba.</div>
+    <div class="bajada" style="bottom:140px">Fluoroscopia en dos proyecciones, con lo más denso en negro.</div>${pie()}`,
+  'p2-6': () => `${marca()}<div class="numero">6 / 6</div>
+    <div class="golpe" style="top:330px;font-size:104px">Equivócate aquí,<br><span class="acento">no en pabellón.</span></div>
+    <div class="bajada" style="top:610px">El simulador te dice qué salió mal y por qué, en cada paso.</div>
+    <div style="position:absolute;left:72px;top:860px"><span class="boton">Cotiza para tu programa</span></div>${pie('Biblioteca · Examen físico · Técnica AO · Simulador')}`,
+  // 3 · El error que se corrige: el aviso real de la consola.
+  'p3': () => `<img class="foto" src="${R}consola-piel-2x.png" style="object-fit:cover;object-position:46% 50%;filter:blur(14px) brightness(0.42)">${marca()}
+    <img src="${R}aviso.png" style="position:absolute;left:150px;top:170px;width:780px;height:780px;border-radius:26px;box-shadow:0 30px 90px rgba(0,0,0,0.6)">
+    <div class="golpe" style="bottom:220px;font-size:96px">Equivócate <span class="acento">aquí.</span></div>
+    <div class="bajada" style="bottom:140px">Ningún paciente corre riesgo.</div>${pie('Aviso real de la consola del simulador')}`,
+  // 4 · Los cuatro módulos en un solo lugar.
+  'p4': () => {
+    const tiles = [[`${T}m1/0030.jpg`, 'Estudia', 1, false], [`${T}lachman/0060.jpg`, 'Examina', 2, true], [`${T}m3/0040.jpg`, 'Técnica AO', 3, false], [`${T}t5/0059.jpg`, 'Opera', 4, false]]
+    const W = 458, H = 430
+    return `${marca()}<div class="golpe" style="top:150px;font-size:78px">Del estudio al pabellón.<br><span class="acento">Todo en un solo lugar.</span></div>` +
+      tiles.map(([src, nombre, m, cuadrada], i) => {
+        const x = 72 + (i % 2) * (W + 20), y = 380 + Math.floor(i / 2) * (H + 20)
+        return `<div class="tarjeta" style="left:${x}px;top:${y}px;width:${W}px;height:${H}px"><img src="${src}" style="width:${W}px;height:${cuadrada ? W : Math.round(W * 1920 / 1080)}px;top:${cuadrada ? (H - W) / 2 : 0}px">
+          <div style="position:absolute;left:0;right:0;bottom:0;height:110px;background:linear-gradient(to bottom,rgba(10,20,48,0),rgba(10,20,48,0.92))"></div>
+          <div style="position:absolute;left:22px;bottom:20px;display:flex;align-items:center;gap:12px"><span style="width:8px;height:38px;border-radius:4px;background:var(--mod-${m})"></span><span style="font-size:32px;font-weight:800"><span class="rotulo" style="font-size:20px;color:#9fb0cf;margin-right:8px">0${m}</span>${nombre}</span></div></div>`
+      }).join('') + pie('05 · Interpreta, próximamente')
+  },
+  // 5 · Capa por capa: el mismo encuadre con cada capa apagada.
+  'p5': () => {
+    const capas = [['t3/0025.jpg', 'Piel'], ['t3/0035.jpg', 'Fascia'], ['t3/0050.jpg', 'Músculo'], ['t3/0070.jpg', 'Hueso']]
+    const W = 228
+    return `${marca()}<div class="golpe" style="top:150px;font-size:88px">Capa por <span class="acento">capa.</span></div>` +
+      capas.map(([src, nombre], i) => `<div class="tarjeta" style="left:${72 + i * (W + 16)}px;top:330px;width:${W}px;height:720px;border-radius:22px">
+        <img src="${T}${src}" style="width:405px;height:720px;left:-${(405 - W) / 2 + 20}px"></div>
+        <div class="rotulo" style="position:absolute;left:${72 + i * (W + 16)}px;width:${W}px;top:1074px;text-align:center;font-size:24px;color:#c7d2e8">${nombre}</div>`).join('') +
+      `<div class="bajada" style="top:1140px">El mismo encuadre: cada capa se apaga sola y se ve lo que hay debajo.</div>${pie()}`
+  },
+  // 6 · Para quien dirige un programa.
+  'p6': () => `${marca()}
+    <div class="rotulo" style="position:absolute;left:72px;top:230px;font-size:28px;color:var(--cian)">Para jefes de programa</div>
+    <div class="golpe" style="top:290px;font-size:84px">¿Diriges una residencia de traumatología?</div>
+    <div class="bajada" style="top:560px;font-size:42px;color:var(--papel)">Tus residentes pueden ensayar el abordaje antes de entrar al pabellón.</div>
+    <div style="position:absolute;left:72px;top:780px">
+      <div class="linea"><i></i>En español.</div><div class="linea"><i></i>En el navegador.</div><div class="linea"><i></i>Sin instalar nada.</div></div>
+    <div style="position:absolute;left:72px;top:1080px"><span class="boton">Cotiza para tu programa</span></div>${pie('Biblioteca · Examen físico · Técnica AO · Simulador')}`,
+}
+
+window.LISTA = Object.keys(POSTS)
+window.pintar = async (id) => {
+  const lienzo = document.getElementById('lienzo')
+  lienzo.innerHTML = POSTS[id]()
+  await Promise.all([...lienzo.querySelectorAll('img')].map((i) => i.decode().catch(() => null)))
+  await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,6 @@
+{
+  "capas": { "cx": 1050, "cy": 930, "escala": 1.35 },
+  "gancho": { "incision": [18, 64], "placa": [40, 85] },
+  "zoomTraccion": { "escala": 1.8, "cx": 1120, "cy": 790 },
+  "zoomCierre": { "escala": 1.7, "cx": 985, "cy": 881 }
+}
