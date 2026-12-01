@@ -21,6 +21,10 @@ archivo
 # `public/` a proposito, para que Next no los sirva sin comprobar la sesion.
 medios
 
+# El marketing (guiones, laminas, la skill de Claude): no es parte de la
+# plataforma y su cambio no debe invalidar la cache de construccion.
+marketing
+
 # Documentacion, pruebas y utilidades de despliegue: no hacen falta en el
 # contenedor y su cambio no debe invalidar la cache de construccion.
 docs
