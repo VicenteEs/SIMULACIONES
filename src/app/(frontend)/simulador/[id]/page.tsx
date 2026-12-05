@@ -1,3 +1,4 @@
+import { preload } from 'react-dom'
 import { notFound } from 'next/navigation'
 import { getPayload } from 'payload'
 import config from '@payload-config'
@@ -74,6 +75,11 @@ export default async function CirugiaSimulada({ params }: { params: Promise<{ id
   // ya viene en ella; si no, se pide aquí, que es una consulta y solo cuando hace falta.
   const equivalentes = await traerInstrumentosPorSlug(payload, usuarioEfectivo, equivalentesQueFaltan(conLaMesa, mesa))
   const caso = casoParaLaConsola(conLosModelosDeLaBase(conLaMesa, [...mesa, ...companeros, ...equivalentes]))
+
+  // El modelo se pide con la página (D-486). Lo pedía el lienzo, que no existe hasta que baja y arranca el programa: con la
+  // conexión de un hospital eran más de un segundo de línea vacía antes de empezar con lo que más pesa. `crossOrigin`
+  // anónimo es como lo pide después `fetch`; con otro valor el navegador no reconoce el que ya trajo y lo baja dos veces.
+  if (caso.modeloUrl) preload(caso.modeloUrl, { as: 'fetch', crossOrigin: 'anonymous' })
 
   // La casilla de «leída» tiene que nacer sabiendo si ya lo está, y
   // `RastreadorActividad` es de cliente: no puede consultarlo él. Sin esto la

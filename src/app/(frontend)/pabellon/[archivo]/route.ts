@@ -2,6 +2,7 @@ import { createReadStream } from 'node:fs'
 import { Readable } from 'node:stream'
 import { obtenerSesion } from '@/lib/sesion'
 import { archivoDelPabellon, yaLaTiene } from '@/lib/archivosDelPabellon'
+import { comprimirElModelo } from '@/lib/compresionDeModelos'
 import { cabecerasDelPabellon } from '@/collections/hooks/cacheDeArchivos'
 
 export const dynamic = 'force-dynamic'
@@ -46,5 +47,6 @@ export async function GET(peticion: Request, { params }: { params: Promise<{ arc
   }
   cabeceras.set('Content-Type', encontrado.tipo)
   cabeceras.set('Content-Length', String(encontrado.bytes))
-  return new Response(Readable.toWeb(createReadStream(encontrado.camino)) as ReadableStream, { status: 200, headers: cabeceras })
+  const archivoEntero = Readable.toWeb(createReadStream(encontrado.camino)) as ReadableStream
+  return comprimirElModelo(peticion, new Response(archivoEntero, { status: 200, headers: cabeceras }))
 }

@@ -92,7 +92,7 @@ describe('quién recibe los modelos del pabellón', () => {
     // navegador sí la guarda, pero pregunta antes de usarla, y esa pregunta
     // vuelve a pasar por la sesión.
     expect(respuesta.headers.get('Cache-Control')).toBe('private, no-cache')
-    expect(respuesta.headers.get('Vary')).toBe('Cookie')
+    expect(respuesta.headers.get('Vary')).toBe('Cookie, Accept-Encoding')
     expect(respuesta.headers.get('X-Content-Type-Options')).toBe('nosniff')
     expect(respuesta.headers.get('Cross-Origin-Resource-Policy')).toBe('same-origin')
     expect(respuesta.headers.get('ETag')).toMatch(/^"[A-Za-z0-9_-]{27}"$/)

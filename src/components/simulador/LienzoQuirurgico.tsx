@@ -6,6 +6,7 @@ import { GLTFLoader, type GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
 import { DRACOLoader } from 'three/examples/jsm/loaders/DRACOLoader.js'
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js'
+import { DETALLES, crearRitmoDelDibujo } from '@/lib/ritmoDelDibujo'
 import { ruta } from '@/lib/rutas'
 import {
   anchoDeLasSecciones,
@@ -26,6 +27,9 @@ import {
 import { crearGizmo, escalaDelGizmo, type AsaDelGizmo } from '@/atlas/gizmo'
 import { desplazamientoDelArrastre, giroDelArrastre } from '@/atlas/transformar'
 import { ajustarAlSalto, barridoEnPantalla, centroLocalDe, colocarEnElMundo, moverPiezaPorEje } from './asasDelHueso'
+import { encargarElIndice, instalarElIndiceDeRayos } from './indiceDeRayos'
+import { rehacerLasMedidas } from './medidasDeLaMalla'
+import { crearTejidoEnLaEscena, grosorHastaElHueso } from './tejidoEnLaEscena'
 import {
   esEstructuraNoble,
   piezasConLasDelModelo,
@@ -1420,6 +1424,12 @@ export interface PiezaDelCaso {
  */
 const DURACION_DE_LA_VUELTA_MS = 1100
 
+/** Lo más que se espera a la tarjeta antes de dibujar lo recién llegado (ver `compilarAntesDeDibujar`). */
+const TOPE_DE_LA_COMPILACION_MS = 3000
+
+/** Lo que se espera para traer los paños del otro decúbito, desde que el paciente está acostado (ver `acostarAlPaciente`). */
+const ESPERA_DEL_OTRO_DECUBITO_MS = 15_000
+
 /**
  * La guía doble puesta en un óvalo (P-017 E6, D-442): en qué agujero, con qué extremo, para qué broca y su modelo en la escena. Hay
  * una sola, como en pabellón, donde la sostiene una mano: se va con la broca que pasó por ella, al ponerla en otro agujero y al
@@ -1567,6 +1577,7 @@ export function LienzoQuirurgico({
   piezas,
   modo,
   fluoroscopia,
+  tejidoQueCede = false,
   giroLibre = false,
   alGirarLaVista,
   lugarDeLaMesa = 'derecha',
@@ -1654,6 +1665,8 @@ export function LienzoQuirurgico({
    * la consola pide con `dibujarFluoroscopia`.
    */
   fluoroscopia: boolean
+  /** La piel se hunde bajo el instrumento (D-489): en prueba, y solo en el caso que la consola dice. */
+  tejidoQueCede?: boolean
   /**
    * El giro libre: arrastrar da la vuelta al paciente sin «arriba» fijo, así que se puede acostar a mano. Sin él
    * se orbita como siempre. Solo vale en los modos en que el arrastre gira la vista.
@@ -2229,6 +2242,7 @@ export function LienzoQuirurgico({
     modo,
     piezas,
     fluoroscopia,
+    tejidoQueCede,
     giroLibre,
     alGirarLaVista,
     lugarDeLaMesa,
@@ -2310,6 +2324,7 @@ export function LienzoQuirurgico({
       modo,
       piezas,
       fluoroscopia,
+      tejidoQueCede,
       giroLibre,
       alGirarLaVista,
       lugarDeLaMesa,
@@ -3590,6 +3605,7 @@ export function LienzoQuirurgico({
     const aspectoDelMontaje = aspecto.current
 
     let vivo = true
+    instalarElIndiceDeRayos()
     // Cuánto detalle pedir: el de siempre, y menos si el navegador ya le quitó el contexto a esta página (`calidadDelDibujo`). Con
     // `high-performance` se prefiere la tarjeta dedicada, que tiene más memoria que la integrada.
     const calidad = calidadDelDibujo(perdidasDeContexto)
@@ -3627,16 +3643,27 @@ export function LienzoQuirurgico({
     const pabellon = montarElPabellon(escena, calidad)
 
     let sucio = true
+    /** La tarjeta está haciendo los efectos de lo recién llegado: dibujar ahora sería esperarla (ver `compilarAntesDeDibujar`). */
+    let compilando = false
+    /** El hoyo que deja el instrumento en la piel (D-489). Con la prueba apagada nadie lo apoya, y no hace nada. */
+    const tejido = crearTejidoEnLaEscena()
     const pedirDibujo = () => {
       sucio = true
     }
-    controles.addEventListener('change', pedirDibujo)
+    /** La vista cambió y la escena no: se dibuja otra vez, pero la sombra de la lámpara, que cuelga del techo, es la misma. */
+    let camaraMovida = false
+    const alMoverLaCamara = () => {
+      camaraMovida = true
+    }
+    controles.addEventListener('change', alMoverLaCamara)
     // El motor lleva la empuñadura hacia abajo en la pantalla (P-017 E8): al girar la cámara con la broca puesta, sin esto quedaba
     // apuntando a quien mira y del motor solo se veía la cabeza.
     // Lo mismo el mango del martillo sobre el impactador (P-017 E9).
     const reorientarElMotor = () => {
       taller.current.reposarElMotor?.()
       taller.current.reposarElArco?.()
+      // Estos sí se mueven con la cámara, y su sombra con ellos.
+      if (taller.current.motorDeLaBroca?.raiz.visible || taller.current.arcoEnElClavo?.raiz.visible) pedirDibujo()
     }
     controles.addEventListener('change', reorientarElMotor)
 
@@ -3906,11 +3933,14 @@ export function LienzoQuirurgico({
     let escenaLista = false
     let punteroAbajo = false
     let ultimaEscena: string | null = null
-    const alBajarElPuntero = () => {
+    const alBajarElPuntero = (evento: PointerEvent) => {
       punteroAbajo = true
+      // Con el botón derecho se gira la vista: ahí no hay nadie apretando la piel.
+      if (evento.button === 0) tejido.apretar(true)
     }
     const alSoltarElPuntero = () => {
       punteroAbajo = false
+      tejido.apretar(false)
     }
     superficie.addEventListener('pointerdown', alBajarElPuntero, true)
     window.addEventListener('pointerup', alSoltarElPuntero, true)
@@ -4161,10 +4191,12 @@ export function LienzoQuirurgico({
         colocarLaArsenaleraDeAhora(0)
         avisarDelCampo()
         pedirDibujo()
-        // El otro decúbito se trae con calma, para que la primera vuelta no tenga que esperarlo.
+        // El otro decúbito se trae con calma, para que la primera vuelta no tenga que esperarlo. Con calma son quince
+        // segundos (D-486): a los dos y medio competía por la conexión y por el procesador justo cuando se empieza a mirar
+        // al paciente, y casi nadie le da la vuelta en el primer minuto.
         window.setTimeout(() => {
           if (vivo && campo.decubito()) void campo.preparar(campo.decubito() === 'supino' ? 'prono' : 'supino')
-        }, 2500)
+        }, ESPERA_DEL_OTRO_DECUBITO_MS)
       })
     }
     taller.current.acostarAlPaciente = acostarAlPaciente
@@ -4272,6 +4304,22 @@ export function LienzoQuirurgico({
       return true
     }
 
+    /**
+     * Compila los efectos de lo recién llegado sin parar la página (D-486). Al dibujar algo por primera vez three le pide a la
+     * tarjeta el efecto ya hecho, y se queda esperándolo: con la piel, el músculo y el hueso eran décimas de segundo, o
+     * segundos en un equipo lento, con todo congelado. Aquí se encargan todos a la vez, la tarjeta los hace en paralelo y
+     * mientras tanto no se dibuja. El tope es por si alguno no contesta: más vale una pausa que un lienzo vacío.
+     */
+    const compilarAntesDeDibujar = (que: THREE.Object3D) => {
+      compilando = true
+      const seguir = () => {
+        compilando = false
+        pedirDibujo()
+      }
+      const tope = new Promise((listo) => setTimeout(listo, TOPE_DE_LA_COMPILACION_MS))
+      Promise.race([render.compileAsync(que, camara, escena), tope]).then(seguir, seguir)
+    }
+
     cargarElArchivo(
       cargador,
       url,
@@ -4347,6 +4395,8 @@ export function LienzoQuirurgico({
         // y con colchón eso es mirar al paciente a través de él.
         encuadrarVisible(taller.current, poseDeEncuadre(taller.current, ultimas.current.ejeLargo))
         sucio = true
+        compilarAntesDeDibujar(raiz)
+        encargarElIndice(raiz)
       },
       (error) => {
         // Un fallo de carga tiene que verse. El comentario que había aquí decía
@@ -6770,6 +6820,7 @@ export function LienzoQuirurgico({
 
     const posarHerramienta = (golpe: THREE.Intersection | null, avance?: THREE.Vector3) => {
       const herramienta = taller.current.herramienta
+      tejido.apoyar(null)
       if (!herramienta) return
       if (ultimas.current.modo === 'perforar' && ultimas.current.instrumento?.perfora) {
         posarBroca(golpe)
@@ -6845,6 +6896,17 @@ export function LienzoQuirurgico({
         .addScaledVector(normal, unidadesPorMm * (cortando ? -1.5 : 0.4))
       herramienta.raiz.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), direccion)
       herramienta.raiz.visible = true
+      const sobreQue = ultimas.current.tejidoQueCede ? aspecto.current.vestidos.get(golpe.object as THREE.Mesh)?.aspecto : undefined
+      if (sobreQue && sobreQue !== 'hueso' && sobreQue !== 'ojo') {
+        tejido.apoyar({
+          punto: golpe.point,
+          normal,
+          grosorMm: grosorHastaElHueso(golpe.point, normal, mallasDeHueso(), unidadesPorMm),
+          corta: !!ultimas.current.instrumento?.corta,
+          instrumento: herramienta.raiz,
+          unidadesPorMm,
+        })
+      }
       destornilladorTrasElTornilloDeLaMano()
       pedirDibujo()
     }
@@ -6883,6 +6945,7 @@ export function LienzoQuirurgico({
     }
     taller.current.esconderLaHerramienta = () => esconderHerramienta()
     const esconderHerramienta = () => {
+      tejido.apoyar(null)
       // Las vistas previas se van con el cursor (P-009): fuera del lienzo no hay dónde caería nada.
       if (!perforando) taller.current.esconderLasVistasPrevias?.()
       // El de un tornillo que está entrando se queda en su cabeza (D-440): es el que lo mete, como la broca en su hoyo.
@@ -11729,8 +11792,21 @@ export function LienzoQuirurgico({
     }
     superficie.addEventListener('dblclick', alDobleClic)
 
+    const ritmo = crearRitmoDelDibujo()
+    /** La resolución con todo el detalle, y por cuánto va multiplicada ahora (ver `ritmoDelDibujo.ts`). */
+    let razonPlena = render.getPixelRatio()
+    let factorDeLaRazon = 1
+    const ponerElFactor = (factor: number) => {
+      if (factor === factorDeLaRazon) return
+      factorDeLaRazon = factor
+      // Solo el lienzo: la oclusión se calcula aparte, a su tamaño, y rehacer sus texturas costaría más que lo que se gana.
+      render.setPixelRatio(razonPlena * factor)
+    }
+
     const observador = new ResizeObserver(() => {
       if (!contenedor.clientWidth) return
+      ponerElFactor(1)
+      ritmo.reiniciar()
       camara.aspect = contenedor.clientWidth / Math.max(1, contenedor.clientHeight)
       camara.updateProjectionMatrix()
       render.setSize(contenedor.clientWidth, contenedor.clientHeight)
@@ -11748,7 +11824,9 @@ export function LienzoQuirurgico({
       const razon = anchoDeseado
         ? razonParaGrabar(devicePixelRatio, ancho, alto, razonMaxima, anchoDeseado)
         : razonDePixeles(devicePixelRatio, ancho, alto, razonMaxima)
+      ponerElFactor(1)
       if (Math.abs(render.getPixelRatio() - razon) < 0.01) return
+      razonPlena = razon
       render.setPixelRatio(razon)
       render.setSize(ancho, alto)
       oclusion?.tamano(render.domElement.width, render.domElement.height)
@@ -11801,6 +11879,7 @@ export function LienzoQuirurgico({
     }
     const bucle = () => {
       const ahora = performance.now()
+      ritmo.cuadro(ahora)
       if (perforando && perforando.avanzando && perforando.encendida) {
         // Con la config de la broca al engancharla, no la del instrumento que se lleve ahora (P-004 E8).
         const config = perforando.config
@@ -11816,6 +11895,7 @@ export function LienzoQuirurgico({
       ultimoCuadro = ahora
       // Sin contexto no hay nada que dibujar, y llamar a `render` con él perdido solo llena la consola de avisos.
       if (render.getContext().isContextLost()) return
+      if (compilando) return
       // Que las asas aparezcan o desaparezcan al cambiar de modo o de submodo también pide un dibujo.
       const habiaAsas = manipulador.grupo.visible
       const habiaLinea = lineaDelEje.visible
@@ -11828,8 +11908,19 @@ export function LienzoQuirurgico({
       sinCaerse('controles', () => {
         movio = controles.update()
       })
-      if (!sucio && !movio) return
+      // La piel que se hunde o vuelve se dibuja sin rehacer la sombra de la lámpara, que no se entera de un hoyo de milímetros.
+      sinCaerse('tejido', () => {
+        if (tejido.avanzar(ahora)) camaraMovida = true
+      })
+      if (!sucio && !movio && !camaraMovida && !ritmo.faltaNitidez(ahora)) return
+      const enReposo = !sucio && !movio && !camaraMovida
+      const soloCamara = !sucio
       sucio = false
+      camaraMovida = false
+      // Quien graba copia el lienzo tal como está: esos cuadros van siempre enteros.
+      const detalle = enReposo || taller.current.oyentesDelCuadro?.size ? DETALLES[0] : ritmo.detalle(ahora, soloCamara)
+      if (enReposo) ritmo.quieto()
+      ponerElFactor(detalle.factor)
       // La cámara pudo moverse en la línea de arriba: las asas se recolocan y se reescalan para medir lo mismo.
       sinCaerse('asas', gizmoAlDia)
       // Los ejes de la guía se recolocan en cada dibujo: el fragmento se mueve
@@ -11859,17 +11950,18 @@ export function LienzoQuirurgico({
       })
       sinCaerse('vello', () => velloAlDia(aspecto.current, taller.current.heridas.values()))
       // La oclusión, en su propio `try`: si falla, la imagen se dibuja igual, sin ella.
-      sinCaerse('oclusión', () => oclusion?.calcular(render))
+      if (detalle.oclusion) sinCaerse('oclusión', () => oclusion?.calcular(render))
       sinCaerse('imagen', () => {
         pabellon.seguirLaCamara(camara)
         // Lo que cuelga del techo (cialíticas, brazos con monitores) se aparta si se interpone entre el ojo y lo que se mira.
         taller.current.arsenalera?.despejarLaVista(camara.position, controles.target)
-        // La sombra de la lámpara se rehace aquí y solo aquí (ver `prepararElRenderizador`).
-        render.shadowMap.needsUpdate = true
+        // La sombra de la lámpara se rehace aquí y solo aquí (ver `prepararElRenderizador`), y no cuando lo único que cambió es
+        // desde dónde se mira: era una pasada entera de la escena en cada cuadro de un giro, para dejarla igual (D-488).
+        if (!soloCamara) render.shadowMap.needsUpdate = true
         render.render(escena, camara)
         taller.current.cuadro = (taller.current.cuadro ?? 0) + 1
       })
-      sinCaerse('oclusión', () => oclusion?.aplicar(render))
+      if (detalle.oclusion) sinCaerse('oclusión', () => oclusion?.aplicar(render))
       // La grabación del editor copia el cuadro aquí: con la oclusión ya puesta y antes de que el navegador lo enseñe y
       // lo borre (ver `escucharLosCuadros`).
       const oyentes = taller.current.oyentesDelCuadro
@@ -11906,7 +11998,9 @@ export function LienzoQuirurgico({
         // El decorado es lo primero que sobra: con la calidad más baja se quita el recinto y vuelve el suelo difuminado.
         taller.current.recintoPermitido = calidadNueva.recinto
         if (!calidadNueva.recinto) taller.current.arsenalera?.ponerElPabellon(false)
-        nuevo.setPixelRatio(razonDePixeles(devicePixelRatio, contenedor.clientWidth, contenedor.clientHeight, calidadNueva.razonMaxima))
+        razonPlena = razonDePixeles(devicePixelRatio, contenedor.clientWidth, contenedor.clientHeight, calidadNueva.razonMaxima)
+        factorDeLaRazon = 1
+        nuevo.setPixelRatio(razonPlena)
         nuevo.setSize(contenedor.clientWidth, contenedor.clientHeight)
       } catch (error) {
         console.error('[simulador] no se pudo crear otro renderizador:', error)
@@ -11945,8 +12039,9 @@ export function LienzoQuirurgico({
       vivo = false
       window.clearTimeout(relojDelReemplazo)
       render.setAnimationLoop(null)
+      tejido.soltarlo()
       observador.disconnect()
-      controles.removeEventListener('change', pedirDibujo)
+      controles.removeEventListener('change', alMoverLaCamara)
       controles.removeEventListener('change', reorientarElMotor)
       window.clearInterval(reloj)
       guardarSesion()
@@ -12704,9 +12799,7 @@ export function aplicarUnaRetraccion(r: RetraccionDeMusculo, unidadesPorMm: numb
   )
   atributo.needsUpdate = true
   // Sin esto el músculo se ilumina como si no se hubiera movido y la cámara lo recorta por la caja de antes.
-  r.malla.geometry.computeVertexNormals()
-  r.malla.geometry.computeBoundingSphere()
-  r.malla.geometry.computeBoundingBox()
+  rehacerLasMedidas(r.malla.geometry)
   return true
 }
 
@@ -12857,9 +12950,7 @@ function soltarUnaRetraccion(t: Taller, u: LoUltimo, id: number) {
   if (atributo && atributo.array.length === r.original.length) {
     ;(atributo.array as Float32Array).set(r.original)
     atributo.needsUpdate = true
-    r.malla.geometry.computeVertexNormals()
-    r.malla.geometry.computeBoundingSphere()
-    r.malla.geometry.computeBoundingBox()
+    rehacerLasMedidas(r.malla.geometry)
   }
   t.retracciones = (t.retracciones ?? []).filter((q) => q !== r)
   // Soltar desde la lista lo que apartaba una hoja (D-466) la devuelve a sostener su ventana, la fascia o la piel.
@@ -12878,9 +12969,7 @@ function soltarLasRetracciones(t: Taller, u?: LoUltimo) {
     if (!atributo || atributo.array.length !== r.original.length) continue
     ;(atributo.array as Float32Array).set(r.original)
     atributo.needsUpdate = true
-    r.malla.geometry.computeVertexNormals()
-    r.malla.geometry.computeBoundingSphere()
-    r.malla.geometry.computeBoundingBox()
+    rehacerLasMedidas(r.malla.geometry)
   }
   const habia = (t.retracciones ?? []).length > 0
   t.retracciones = []
@@ -14198,9 +14287,7 @@ function apartarLoDeDebajo(t: Taller, u: LoUltimo, s: SeparadorEnEscena, hayHeri
     t.siguienteRetraccion = antes.siguiente
     if (!previa || !aplicarUnaRetraccion(previa, 1 / (u.milimetrosPorUnidad || 1000))) {
       atributo.needsUpdate = true
-      malla.geometry.computeVertexNormals()
-      malla.geometry.computeBoundingSphere()
-      malla.geometry.computeBoundingBox()
+      rehacerLasMedidas(malla.geometry)
     }
     u.alRetraer?.(estadoDeLasRetracciones(t))
     t.pedirDibujo?.()
@@ -15678,6 +15765,13 @@ function quitarAgujeros(taller: Taller) {
   if (taller.agujeros) taller.agujeros.length = 0
 }
 
+/**
+ * El color del trazo, uno solo y que no se tira nunca (D-485). La línea se rehace con cada movimiento del ratón, y con ella
+ * se rehacía también el material: al tirar el último que usa un efecto, three borra el efecto, y el movimiento siguiente lo
+ * volvía a compilar. Una incisión de la pierna compilaba cuarenta veces el mismo, mientras se cortaba.
+ */
+const MATERIAL_DEL_TRAZO = new THREE.LineBasicMaterial({ color: 0xc0392b, depthTest: false })
+
 /** Redibuja la línea del trazo sobre la superficie. */
 function dibujarTrazo(taller: Taller) {
   const escena = taller.escena
@@ -15686,7 +15780,6 @@ function dibujarTrazo(taller: Taller) {
   if (taller.trazo) {
     escena.remove(taller.trazo)
     taller.trazo.geometry.dispose()
-    ;(taller.trazo.material as THREE.Material).dispose()
     taller.trazo = undefined
   }
   if (taller.puntosDelTrazo.length < 2) return
@@ -15694,8 +15787,7 @@ function dibujarTrazo(taller: Taller) {
   const geometria = new THREE.BufferGeometry().setFromPoints(
     taller.puntosDelTrazo.map((p) => new THREE.Vector3(p.x, p.y, p.z)),
   )
-  const material = new THREE.LineBasicMaterial({ color: 0xc0392b, depthTest: false })
-  const linea = new THREE.Line(geometria, material)
+  const linea = new THREE.Line(geometria, MATERIAL_DEL_TRAZO)
   // Se dibuja al final y sin comprobar profundidad: una incisión trazada sobre
   // la piel no debe desaparecer bajo el relieve del propio modelo.
   linea.renderOrder = 999

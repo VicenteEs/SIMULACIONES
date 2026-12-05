@@ -16634,6 +16634,85 @@ El abultamiento (`abultamientoEnLaEscena.ts`) es la última capa de lo que mueve
 - (−) **Las capas, el examen (Lachman) y los cortes coronal y sagital no se tocaron.** Se miraron y se juzgaron bien; el dueño dijo «imágenes más llamativas» y esas no se rehicieron.
 - (−) Ver la portada en producción junto a la local queda para después de desplegar: aquí solo se pudo mirar la local.
 
+### D-482 · 2026-12-05 · vigente · pedido del dueño · hecho en P-020
+**Los rayos del cursor llevan un índice (`three-mesh-bvh`): pasear el bisturí deja de pegar la página.**
+
+*Qué pasaba.* Saber qué hay bajo el cursor es lanzar un rayo, y three lo resuelve preguntándole a todos los triángulos. La pierna tiene 238.000: 5 ms por rayo, varios por movimiento del ratón. Con el procesador cuatro veces más lento, pasear el bisturí por la piel dejaba la página sin responder 3,1 s.
+
+*Lo que cambia* (`indiceDeRayos.ts`). El índice no decide si el rayo toca: dice qué triángulos vale la pena preguntar, y la pregunta la sigue haciendo three. El golpe es el mismo objeto, con los mismos campos y en el mismo orden. `indirect` es obligatorio: sin él la biblioteca reordena los triángulos, y los cortes, las tapas y las sesiones guardadas los nombran por su número.
+
+*Consecuencias.*
+- (+) Un rayo pasa de 5 a 0,05 ms. El paseo del bisturí, de 3,1 s bloqueados a 0,06 en el equipo lento.
+- (−) El prototipo de `THREE.Mesh` queda cambiado en toda la página. Una malla que se deforma en la tarjeta (esqueleto, morfos) va por el camino de siempre.
+- (−) `three-mesh-bvh` pasa de dependencia de otra a dependencia propia: hay que subirla a la par de three.
+
+### D-483 · 2026-12-05 · vigente · pedido del dueño · hecho en P-020
+**Cortar y separar hacen las mismas cuentas con arreglos planos: menos de la mitad del tiempo, y ni un vértice distinto.**
+
+*Qué pasaba.* Los perfiles del corte se iban en tres cosas que no son geometría: tablas con claves de texto («12,-4,88»), lecturas de vértices por las funciones de three, y miles de vectores de usar y tirar.
+
+*Lo que cambia.* `TablaDeTernas` reemplaza los `Map` de textos (soldar vértices, repartir puntos por celdas); `rehacerLasMedidas` hace de una pasada las normales, la esfera y la caja; y la piel que se abulta (`abultamientoEnLaEscena.ts`) y el corte (`corteDeMalla.ts`) leen los arreglos directamente.
+
+*Cómo se comprobó que no cambia nada.* Un banco en Node corre el código de antes y el de ahora sobre el modelo de verdad y compara vértice por vértice: la diferencia es 0. Las alternativas que movían algo (cuantizar, simplificar, reordenar triángulos) se descartaron por eso.
+
+*Lo que no se hizo: el corte en segundo plano.* Estaba en el plan. `aplicarElCorte` es síncrono y de él cuelgan el registro de la sesión, los separadores, el hilo y el panel: pasarlo a un *Worker* es rehacer ese encadenado, no mover una función. Se prefirió que la cuenta durase menos.
+
+*Consecuencias.*
+- (+) Cortar la piel en el equipo lento: de 5,2 a 1,9 s bloqueados. Los separadores, de 4,8 a 1,3. La fascia, de 3,6 a 0,5.
+- (−) **Al cortar la piel sigue habiendo una pausa**: unos 0,35 s en un equipo normal y 1,2 s en uno cuatro veces más lento. Quitarla del todo pide el *Worker*.
+- (−) El código del bulto es más largo y menos legible que con vectores. Los comentarios dicen qué es cada arreglo.
+
+### D-484 · 2026-12-05 · vigente · hecho en P-020
+**El modelo se viste una sola vez al cargar.** Poner el aspecto (tapas del hueso, canal medular, vello, músculo bajo la fascia) costaba 687 ms en el banco y se hacía más de una vez. Ahora 270, y una. `loDeDebajo` descarta por su caja los triángulos que no pueden estar debajo, y las tapas y el soldado usan `TablaDeTernas`. El resultado es el mismo, comparado valor por valor.
+
+### D-485 · 2026-12-05 · vigente · hecho en P-020
+**Los puntos del trazo comparten un solo material.** Cada punto de la incisión estrenaba el suyo y lo tiraba, y con el último la tarjeta olvidaba el programa: el siguiente trazo lo volvía a compilar. Eran unas 40 compilaciones por corte, de las que nadie veía nada.
+
+### D-486 · 2026-12-05 · vigente · pedido del dueño · hecho en P-020
+**El caso abre en la mitad del tiempo: los modelos viajan comprimidos, la pierna se pide con la página y lo que no se ve espera.**
+
+*Lo que cambia.*
+- **Los `.glb` se comprimen al enviarlos** (`compresionDeModelos.ts`): brotli, o gzip si el navegador no lo entiende, después del control de sesión. La página baja de 20,1 a 11,1 MB.
+- **Por qué no Draco ni meshopt.** Comprimen más, pero reordenan triángulos o mueven vértices. La reducción automática empareja vértices a 0,01 mm, y los cortes nombran los triángulos por su número.
+- **La pierna se pide con la página** (`preload`), y no cuando el programa ha bajado y arrancado.
+- **Las texturas del paño se descomprimen fuera del hilo principal** (`texturaSinEsperar.ts`) y se piden con el colchón.
+- **Los efectos de la tarjeta se compilan sin parar la página**, con un tope de 3 s.
+- **El paño del otro decúbito espera 15 s**: competía por la línea con lo que sí se iba a ver.
+
+*Consecuencias.*
+- (+) La pierna aparece en 0,66 s en vez de 1,5; con 10 Mbps, en 3,9 en vez de 7,9.
+- (−) El servidor comprime al enviar: 95 ms de un núcleo por pierna, una vez por persona (después la tiene su navegador). Con muchos residentes abriendo a la vez es trabajo nuevo; si se nota, el paso siguiente es guardar el archivo ya comprimido.
+- (−) Quien pase de supino a prono en los primeros 15 s espera a que baje el otro paño.
+
+### D-487 · 2026-12-05 · vigente · hecho en P-020
+**El paño mira la piel a su propio paso.** Se ceñía al cuerpo en cada cuadro en que una herida se movía. Ahora lo hace como mucho cada 120 ms y una vez al final: la tela llega un instante después que la piel, y arrastrar un separador deja de trabarse.
+
+### D-488 · 2026-12-05 · vigente · pedido del dueño · hecho en P-020
+**El detalle se adapta al equipo, y solo mientras hay movimiento.**
+
+*Lo que cambia.* `ritmoDelDibujo.ts` mide lo que tarda el cuadro siguiente a cada dibujo. Si pasa de 25 ms de media, baja la resolución (a 0,8 y a 0,65) y, si no basta, quita la oclusión y baja a 0,5. Al soltar, vuelve la imagen entera. Además, la sombra de la lámpara no se rehace si lo único que se movió fue la cámara: era dibujar la escena otra vez para dejarla igual.
+
+*Consecuencias.*
+- (+) A pantalla completa, girar pasa de 34 a 17 ms por cuadro con la tarjeta integrada. En una ventana corriente se queda con todo el detalle.
+- (+) No depende de reconocer el equipo: mide. Uno bueno no lo nota.
+- (−) Al empezar a girar en un equipo justo, la imagen pierde nitidez un instante.
+- (−) Con alguien grabando se dibuja siempre entero, y ahí un equipo justo va como antes.
+- **El decorado no se simplificó.** La arsenalera la modela el dueño a mano y no se toca; pesa unos 3 ms por cuadro, y lo que se ahorró con la sombra es más.
+
+### D-489 · 2026-12-05 · en prueba · pedido del dueño · hecho en P-020
+**La piel cede bajo el instrumento, en un solo caso y con un interruptor.**
+
+*Qué hace.* En «Fractura oblicua de diáfisis tibial», la piel se hunde donde se apoya la punta, más si se aprieta: hasta unos 6 mm sobre el músculo y casi nada sobre la cara medial de la tibia, donde el hueso está pegado. Vuelve sola, más despacio de lo que se hundió. Se apaga en «Capas», en «Tejido que cede (prueba)».
+
+*Cómo* (`tejidoQueCede.ts`, `tejidoEnLaEscena.ts`). Se resuelve solo el punto de apoyo —dos amortiguadores: lo elástico y lo lento—, y la forma del hoyo la pone la tarjeta al dibujar. La malla de resortes resuelta entera se había descartado en D-422 y D-423 por lo que sigue siendo cierto: lo que se ve del labio dejaría de ser lo que calculan los separadores. Aquí la geometría no se toca, y los cortes, las medidas y las sesiones no se enteran.
+
+*Consecuencias.*
+- (+) 60 cuadros por segundo con la tarjeta integrada. Apagado, o en otro caso, no hace nada.
+- (−) **Es discreto.** Se nota sobre el músculo y con luz de lado; de frente, apenas.
+- (−) No es física del tejido completa: los labios de la herida no rebotan ni tiran unos de otros.
+- (−) El caso se reconoce por su nombre. Si en producción se llama de otra forma, el interruptor no sale. Si la prueba gusta, pasa a ser un campo del caso, con su migración.
+- Los valores (7 mm de tope, los tiempos de ida y vuelta) son puestos a ojo: los tiene que mirar un traumatólogo.
+
 ### O-014 · 2026-09-06 · alta · resuelta
 **Anotar el último acceso dejaba el inicio de sesión colgado varios minutos.**
 El gancho `afterLogin` escribía la fecha con `payload.update` sin pasarle el
@@ -18272,7 +18351,7 @@ El público de la plataforma está en Chile.
 - Se vuelve a mirar si llegan usuarios desde España.
 *Cómo reconocerlo.* Si `traumahub.cl` «se cae» con un error de certificado y el certificado es `core1.netops.test`, probar desde Contabo antes de tocar nada (`ssh contabo`, y allí `curl -sI https://www.traumahub.cl/`).
 
-### O-108 · 2026-12-01 · baja · abierta
+### O-108 · 2026-12-01 · baja · diagnosticada el 2026-12-05 en P-020; falta que la base de pruebas lo haga sola
 **`tests/integration/privacidad.test.ts` («eliminarla borra lo que el aviso dice que se borra…») falla en la corrida completa de `npm run test:coverage` y pasa sola. No se ha diagnosticado.**
 
 *Qué se ve.* En la corrida de P-019 E8, esa prueba falló en las dos corridas completas de `npm run test:coverage` (la segunda, sobre una base recién rehecha con `npm run db:pruebas -- --rehacer`) y en una de integración sobre una base ya usada, y pasó en `npm run test:integration` (25 archivos, 409 pruebas) sobre una base recién rehecha. La falla es siempre la misma: la consulta de la baja (`acción = elimino`, `colección = usuarios`, `documentoId = la cuenta`) devuelve una fila con el detalle «una cuenta de rol admin» y no «una cuenta de rol editor». Es decir, el registro de otra baja con el mismo `documentoId`.
@@ -18280,6 +18359,8 @@ El público de la plataforma está en Chile.
 *Lo que se sabe.* No la causa ningún cambio de esta vuelta: no se tocó la baja de cuentas, el registro de acciones ni esa prueba, ni sus archivos. Lo que no se sabe es de dónde sale la otra baja: una cuenta de rol admin con el mismo `documentoId` que la cuenta que la prueba acaba de crear. Dos cuentas con el mismo id no deberían existir (los ids salen de una secuencia), así que el origen es otro, y no se buscó.
 
 *Qué falta.* Encontrar qué archivo de `tests/`, corriendo junto con las unitarias, da de baja esa cuenta admin contra la base de verdad, y acotar la consulta de la prueba con algo que sea solo suyo (el correo, por ejemplo). Mientras tanto, la puerta que vale para el control de acceso es `npm run test:integration`, que pasa.
+
+*La causa (2026-12-05).* La primera cuenta de una base vacía nace administradora (`primerUsuario.ts`). Con las pruebas corriendo a la vez sobre una base recién rehecha, esa primera cuenta es la de la prueba que llegue antes, que pidió un editor y recibe un administrador: de ahí «una cuenta de rol admin», y también los dos fallos de `entradas`. Con una cuenta creada antes de empezar, la integración pasa entera (409 de 409). Lo que falta es que `npm run db:pruebas` deje esa cuenta puesta.
 
 ---
 
@@ -23697,6 +23778,54 @@ En todas: lo clínico pasa por el traumatólogo antes de salir.
 - «Piel translúcida» y el resto del simulador no cambiaron en esta vuelta.
 
 *De ahora en adelante* queda la fase F1 (las piezas de marketing con el caso del peroné), que el dueño dejó para después, y lo que es suyo: Search Console (el sitio ya está abierto y el mapa ya sale) y la revisión de Cloudflare.
+
+---
+
+### P-020 · 2026-12-05 · hecha (D-482 a D-489); sin desplegar
+
+#### De dónde sale
+
+Un doctor que validaba la página hizo una cirugía y «se demoraba en cargar el modelo y en los cortes, y se quedaba pegado todo». El dueño pidió fluidez y carga: comprimir los modelos, aligerar el decorado, pasar los cortes a segundo plano, adaptar la calidad al equipo y probar la física del tejido en un solo caso, contando el antes y el después.
+
+#### Las tareas
+
+- [x] **E1 · Medir.** Una copia del código de antes y otra del de ahora, construidas como producción, sobre la misma base desechable, con el mismo guion: cargar, girar, pasear el bisturí, cortar la piel, poner dos separadores, cortar la fascia.
+- [x] **E2 · El cursor.** Índice para los rayos (D-482).
+- [x] **E3 · Los cortes.** Las mismas cuentas, más baratas (D-483, D-485, D-487). **No van en segundo plano**: ver «Lo que queda».
+- [x] **E4 · La carga.** Modelos comprimidos y pedidos antes (D-484, D-486).
+- [x] **E5 · El decorado y la calidad.** Detalle según el equipo (D-488).
+- [x] **E6 · El tejido.** En prueba en el caso de la tibia (D-489).
+
+#### Antes y después
+
+Con la tarjeta integrada de un portátil (Intel UHD), el caso «Fractura oblicua de diáfisis tibial» y un lienzo de 786 × 626. «Pegado» es el tiempo en que la página no responde. El equipo lento es el mismo con el procesador frenado cuatro veces.
+
+| Momento | Equipo normal | Equipo lento |
+|---|---|---|
+| Aparece la pierna | 1,5 s → **0,66 s** | 4,6 s → **2,0 s** |
+| Aparece la pierna, con internet de 10 Mbps | 7,9 s → **3,9 s** | |
+| Lo que se descarga | 20,1 MB → **11,1 MB** | |
+| Pasear el bisturí, pegado | 0 → 0,06 s | 3,1 s → **0,06 s** |
+| Cortar la piel, pegado | 0,95 s → **0,5 s** | 5,2 s → **1,9 s** |
+| Cortar la piel, la pausa más larga | 0,5 s → **0,34 s** | 2,2 s → **1,2 s** |
+| Poner los separadores, pegado | 0,77 s → **0** | 4,8 s → **1,3 s** |
+| Cortar la fascia, pegado | 0,26 s → **0,05 s** | 3,6 s → **0,5 s** |
+| Girar a pantalla completa, por cuadro | 34 ms → **17 ms** | |
+
+Los cortes salen iguales: la comparación vértice por vértice entre los dos códigos da diferencia 0.
+
+#### Las puertas de «Antes de subir»
+
+- `npm run typecheck`, limpio. `npm run lint`, 0 errores y los 15 avisos de `<img>` de siempre. `next build`, bien, en la copia de medir.
+- `npm run test:integration`: 409 de 409, con una cuenta ya creada en la base (O-108).
+- `npm run test:coverage`: 8.371 pasan y 7 fallan, con el 88,7 % de líneas. Ninguna es de esta vuelta: `directorioDeRespaldos` ×2, `respaldoEnWindows` y `anfitrion` dependen de este equipo (permisos, zona horaria y el `.env`), y `autoria` y `crearComentarioDelTaller` ×2 vencen a los 5 s con la máquina cargada y pasan solas.
+
+#### Lo que queda
+
+- [ ] **Desplegar**, que es del dueño. Hasta entonces el doctor ve lo de antes. Esta vuelta no trae migraciones.
+- [ ] **Que el doctor lo repita en su equipo.** Todo lo de arriba se midió en uno solo, frenado a propósito. Lo que no se midió es la distancia al servidor ni su disco (O-105).
+- [ ] **El corte en segundo plano**, si la pausa que queda al cortar la piel sigue molestando (D-483).
+- [ ] **El tejido**, que lo mire un traumatólogo: si se queda, si cede lo que debe, o si se quita (D-489).
 
 ---
 

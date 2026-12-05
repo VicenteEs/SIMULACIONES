@@ -10,9 +10,11 @@ import {
   type Vec3,
 } from '@/lib/aspectoAnatomico'
 import type { RolDePieza } from '@/lib/piezasDelCaso'
+import { TablaDeTernas } from '@/lib/tablaDeTernas'
 import { ATRIBUTO_DEL_CANAL, SIN_CANAL_POR_OMISION, flotantesDe, marcarElCanal } from '@/atlas/canalDeLaGeometria'
 import { ATRIBUTO_DE_LA_PARED, type HeridaEnCapa } from './heridas'
 import { marcarLaCaraDeDentro } from './abultamientoEnLaEscena'
+import { CEDE_DECLARACIONES, CEDE_EN_EL_VERTICE, UNIFORMES_DEL_TEJIDO } from './tejidoEnLaEscena'
 
 /**
  * Cómo se ve el paciente en el simulador (D-225): la piel, el hueso, el músculo y lo demás, cada uno con su
@@ -308,6 +310,14 @@ export function aplicarAlSombreador(
   const conTapas = aspecto === 'hueso'
   const conPared = aspecto === 'piel'
   const conMusculo = aspecto === 'fascia'
+  // Lo blando cede bajo el instrumento (D-489). El hueso no, y el ojo no se opera.
+  const cede = aspecto !== 'hueso' && aspecto !== 'ojo'
+  if (cede) {
+    Object.assign(sombreador.uniforms, UNIFORMES_DEL_TEJIDO)
+    sombreador.vertexShader = sombreador.vertexShader
+      .replace('#include <common>', '#include <common>\n' + CEDE_DECLARACIONES)
+      .replace('#include <project_vertex>', '#include <project_vertex>\n' + CEDE_EN_EL_VERTICE)
+  }
   sombreador.vertexShader = sombreador.vertexShader
     .replace(
       '#include <common>',
@@ -609,8 +619,10 @@ function crearVello(malla: THREE.Mesh, mmPorUnidad: number): { vello: THREE.Inst
   const altoDelLienzo = { value: 1000 }
   material.onBeforeCompile = (s) => {
     s.uniforms.uAltoDelLienzo = altoDelLienzo
+    Object.assign(s.uniforms, UNIFORMES_DEL_TEJIDO)
     s.vertexShader = s.vertexShader
-      .replace('#include <common>', '#include <common>\n' + VELLO_EN_EL_VERTICE_DECLARACIONES)
+      .replace('#include <project_vertex>', '#include <project_vertex>\n' + CEDE_EN_EL_VERTICE)
+      .replace('#include <common>', '#include <common>\n' + CEDE_DECLARACIONES + VELLO_EN_EL_VERTICE_DECLARACIONES)
       .replace('#include <begin_vertex>', '#include <begin_vertex>\n' + VELLO_EN_EL_VERTICE)
     s.fragmentShader = s.fragmentShader
       .replace('#include <common>', '#include <common>\nvarying float vAlfaDelVello;')
@@ -802,54 +814,102 @@ function distancia2AlTriangulo(t: Float32Array, k: number, px: number, py: numbe
  * las celdas que toca su caja, y cada punto mira la suya y las vecinas.
  */
 export function musculoDebajo(fascia: Float32Array, musculo: Float32Array, hueso: Float32Array): Float32Array {
+  return loDeDebajo(musculo, hueso)(fascia)
+}
+
+/**
+ * `musculoDebajo` para varias fascias de la misma pierna: los triángulos se reparten por celdas una sola vez. Se repartían
+ * por cada fascia, y con las once del caso 4 eran más de la mitad de los 700 ms que la página se quedaba quieta al
+ * aparecer el modelo (D-484).
+ */
+function loDeDebajo(musculo: Float32Array, hueso: Float32Array): (fascia: Float32Array) => Float32Array {
   const celda = ALCANCE_DE_LO_DE_DEBAJO_MM
-  const clave = (i: number, j: number, k: number) => i * 73856093 + j * 19349663 + k * 83492791
-  const rejilla = (t: Float32Array) => {
-    const r = new Map<number, number[]>()
-    for (let k = 0; k < t.length; k += 9) {
-      const desde = [0, 1, 2].map((e) => Math.floor(Math.min(t[k + e], t[k + 3 + e], t[k + 6 + e]) / celda))
-      const hasta = [0, 1, 2].map((e) => Math.floor(Math.max(t[k + e], t[k + 3 + e], t[k + 6 + e]) / celda))
-      for (let i = desde[0]; i <= hasta[0]; i++)
-        for (let j = desde[1]; j <= hasta[1]; j++)
-          for (let l = desde[2]; l <= hasta[2]; l++) {
-            const c = clave(i, j, l)
-            const lista = r.get(c)
-            if (lista) lista.push(k)
-            else r.set(c, [k])
+  /** Lo más cerca que queda de un punto algún triángulo de `t`, o infinito si no hay ninguno a su alcance. */
+  const buscador = (t: Float32Array) => {
+    const triangulos = t.length / 9
+    // Un triángulo grande está en varias celdas. Se recorre dos veces: para contar y para repartir.
+    const limites = new Int32Array(triangulos * 6)
+    const cajas = new Float32Array(triangulos * 6)
+    let entradas = 0
+    for (let k = 0; k < triangulos; k++) {
+      let suyas = 1
+      for (let e = 0; e < 3; e++) {
+        const a = t[9 * k + e], b = t[9 * k + 3 + e], c = t[9 * k + 6 + e]
+        const menor = Math.min(a, b, c), mayor = Math.max(a, b, c)
+        const desde = Math.floor(menor / celda), hasta = Math.floor(mayor / celda)
+        cajas[6 * k + e] = menor
+        cajas[6 * k + 3 + e] = mayor
+        limites[6 * k + e] = desde
+        limites[6 * k + 3 + e] = hasta
+        suyas *= hasta - desde + 1
+      }
+      entradas += suyas
+    }
+    const tabla = new TablaDeTernas(entradas)
+    const celdaDe = new Int32Array(entradas)
+    const inicio = new Int32Array(entradas + 2)
+    let n = 0
+    for (let k = 0; k < triangulos; k++) {
+      for (let i = limites[6 * k]; i <= limites[6 * k + 3]; i++)
+        for (let j = limites[6 * k + 1]; j <= limites[6 * k + 4]; j++)
+          for (let l = limites[6 * k + 2]; l <= limites[6 * k + 5]; l++) {
+            const c = tabla.numerar(i, j, l)
+            celdaDe[n++] = c
+            inicio[c + 2]++
           }
     }
-    return r
+    for (let c = 2; c < inicio.length; c++) inicio[c] += inicio[c - 1]
+    const lista = new Int32Array(entradas)
+    n = 0
+    for (let k = 0; k < triangulos; k++) {
+      const suyas = (limites[6 * k + 3] - limites[6 * k] + 1) * (limites[6 * k + 4] - limites[6 * k + 1] + 1) * (limites[6 * k + 5] - limites[6 * k + 2] + 1)
+      // Al repartir, el inicio de cada celda avanza hasta el de la siguiente: por eso se contó corrido un sitio.
+      for (let e = 0; e < suyas; e++) lista[inicio[celdaDe[n++] + 1]++] = k
+    }
+    /** Lo menos que puede haber hasta el triángulo: lo que hay hasta su caja. */
+    const hastaLaCaja2 = (k: number, x: number, y: number, z: number) => {
+      const i = 6 * k
+      const dx = x < cajas[i] ? cajas[i] - x : x > cajas[i + 3] ? x - cajas[i + 3] : 0
+      const dy = y < cajas[i + 1] ? cajas[i + 1] - y : y > cajas[i + 4] ? y - cajas[i + 4] : 0
+      const dz = z < cajas[i + 2] ? cajas[i + 2] - z : z > cajas[i + 5] ? z - cajas[i + 5] : 0
+      return dx * dx + dy * dy + dz * dz
+    }
+    return (x: number, y: number, z: number): number => {
+      const ci = Math.floor(x / celda), cj = Math.floor(y / celda), ck = Math.floor(z / celda)
+      let mejor = celda * celda
+      for (let di = -1; di <= 1; di++)
+        for (let dj = -1; dj <= 1; dj++)
+          for (let dk = -1; dk <= 1; dk++) {
+            const c = tabla.buscar(ci + di, cj + dj, ck + dk)
+            if (c < 0) continue
+            for (let e = inicio[c]; e < inicio[c + 1]; e++) {
+              // Nueve de cada diez quedan más lejos que el mejor que ya se tiene, y se sabe por la caja. El pelo de margen es por
+              // el redondeo: un triángulo a la misma distancia tiene que poder ganar como ganaba.
+              if (hastaLaCaja2(lista[e], x, y, z) > mejor * 1.0001) continue
+              mejor = Math.min(mejor, distancia2AlTriangulo(t, 9 * lista[e], x, y, z))
+            }
+          }
+      return mejor < celda * celda ? Math.sqrt(mejor) : Infinity
+    }
   }
-  // Dos celdas distintas pueden dar la misma clave, y un triángulo grande está en varias: sobran candidatos, pero la
-  // distancia es la de verdad.
-  const masCerca = (r: Map<number, number[]>, t: Float32Array, x: number, y: number, z: number) => {
-    const ci = Math.floor(x / celda), cj = Math.floor(y / celda), ck = Math.floor(z / celda)
-    let mejor = celda * celda
-    for (let di = -1; di <= 1; di++)
-      for (let dj = -1; dj <= 1; dj++)
-        for (let dk = -1; dk <= 1; dk++) {
-          const lista = r.get(clave(ci + di, cj + dj, ck + dk))
-          if (!lista) continue
-          for (const k of lista) mejor = Math.min(mejor, distancia2AlTriangulo(t, k, x, y, z))
-        }
-    return mejor < celda * celda ? Math.sqrt(mejor) : Infinity
-  }
-  const deMusculo = rejilla(musculo)
-  const deHueso = rejilla(hueso)
+  const hastaElMusculo = buscador(musculo)
+  const hastaElHueso = buscador(hueso)
   const suave = (a: number, b: number, x: number) => {
     const t = Math.min(1, Math.max(0, (x - a) / (b - a)))
     return t * t * (3 - 2 * t)
   }
-  const valor = new Float32Array(fascia.length / 3)
-  for (let v = 0; v < valor.length; v++) {
-    const x = fascia[3 * v], y = fascia[3 * v + 1], z = fascia[3 * v + 2]
-    const alMusculo = masCerca(deMusculo, musculo, x, y, z)
-    if (!Number.isFinite(alMusculo)) continue
-    const alHueso = masCerca(deHueso, hueso, x, y, z)
-    const delante = Number.isFinite(alHueso) ? suave(-2, 2, alHueso - alMusculo) : 1
-    valor[v] = (1 - suave(2, celda, alMusculo)) * delante
+  return (fascia) => {
+    const valor = new Float32Array(fascia.length / 3)
+    for (let v = 0; v < valor.length; v++) {
+      const x = fascia[3 * v], y = fascia[3 * v + 1], z = fascia[3 * v + 2]
+      const alMusculo = hastaElMusculo(x, y, z)
+      if (!Number.isFinite(alMusculo)) continue
+      const alHueso = hastaElHueso(x, y, z)
+      const delante = Number.isFinite(alHueso) ? suave(-2, 2, alHueso - alMusculo) : 1
+      valor[v] = (1 - suave(2, celda, alMusculo)) * delante
+    }
+    return valor
   }
-  return valor
 }
 
 /** Los vértices de esas mallas en el mundo, en milímetros, tres números por vértice. */
@@ -979,10 +1039,9 @@ export function vestirElModelo(
   const fascias = mallas.filter((m) => a.vestidos.get(m)?.aspecto === 'fascia' && rolDe(m.name) === 'fascia' && !m.geometry.getAttribute(ATRIBUTO_DEL_MUSCULO))
   if (fascias.length > 0) {
     const delAspecto = (cual: Aspecto) => mallas.filter((m) => a.vestidos.get(m)?.aspecto === cual)
-    const musculo = triangulosEnElMundoMm(delAspecto('musculo'), mmPorUnidad)
-    const hueso = triangulosEnElMundoMm(delAspecto('hueso'), mmPorUnidad)
+    const debajo = loDeDebajo(triangulosEnElMundoMm(delAspecto('musculo'), mmPorUnidad), triangulosEnElMundoMm(delAspecto('hueso'), mmPorUnidad))
     for (const f of fascias) {
-      const valor = musculoDebajo(verticesEnElMundoMm(f, mmPorUnidad), musculo, hueso)
+      const valor = debajo(verticesEnElMundoMm(f, mmPorUnidad))
       f.geometry.setAttribute(ATRIBUTO_DEL_MUSCULO, new THREE.BufferAttribute(valor, 1))
     }
   }

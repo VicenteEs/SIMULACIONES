@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import type { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { ruta } from '@/lib/rutas'
+import { texturaSinEsperar } from './texturaSinEsperar'
 import type { Vec3 } from '@/lib/posicionDelPaciente'
 import {
   COLORES_DEL_PANO,
@@ -188,8 +189,8 @@ function telaDe(malla: THREE.Mesh): Tela {
  * para descartar los vértices con seis comparaciones, sin pasarlos por su matriz; solo los triángulos que
  * quedan se llevan al cuerpo.
  */
-function triangulosEnLaCaja(mallas: readonly THREE.Mesh[], caja: THREE.Box3, delCuerpoALaEscena: THREE.Vector3): number[] {
-  const salida: number[] = []
+function triangulosEnLaCaja(mallas: readonly THREE.Mesh[], caja: THREE.Box3, delCuerpoALaEscena: THREE.Vector3): Float64Array {
+  const trozos: Float64Array[] = []
   const local = new THREE.Box3()
   const inversa = new THREE.Matrix4()
   const punto = new THREE.Vector3()
@@ -211,20 +212,39 @@ function triangulosEnLaCaja(mallas: readonly THREE.Mesh[], caja: THREE.Box3, del
       alguno = true
     }
     if (!alguno) continue
-    const indice = malla.geometry.getIndex()
-    const cuantos = indice ? indice.count : posicion.count
+    const indice = malla.geometry.getIndex()?.array ?? null
+    const cuantos = indice ? indice.length : posicion.count
+    // Esto corre mientras la piel se mueve: cada vértice lo comparten seis triángulos, y se lleva al cuerpo una sola vez.
+    const enElCuerpo = new Float64Array(posicion.count * 3)
+    const llevado = new Uint8Array(posicion.count)
+    const salida = new Float64Array(cuantos * 3)
+    let n = 0
     for (let k = 0; k + 2 < cuantos; k += 3) {
-      const a = indice ? indice.getX(k) : k
-      const b = indice ? indice.getX(k + 1) : k + 1
-      const c = indice ? indice.getX(k + 2) : k + 2
+      const a = indice ? indice[k] : k
+      const b = indice ? indice[k + 1] : k + 1
+      const c = indice ? indice[k + 2] : k + 2
       if (!dentro[a] && !dentro[b] && !dentro[c]) continue
-      for (const v of [a, b, c]) {
-        punto.fromBufferAttribute(posicion, v).applyMatrix4(malla.matrixWorld).sub(delCuerpoALaEscena)
-        salida.push(punto.x, punto.y, punto.z)
+      for (let e = 0; e < 3; e++) {
+        const v = e === 0 ? a : e === 1 ? b : c
+        if (!llevado[v]) {
+          llevado[v] = 1
+          punto.fromBufferAttribute(posicion, v).applyMatrix4(malla.matrixWorld).sub(delCuerpoALaEscena).toArray(enElCuerpo, 3 * v)
+        }
+        salida[n++] = enElCuerpo[3 * v]
+        salida[n++] = enElCuerpo[3 * v + 1]
+        salida[n++] = enElCuerpo[3 * v + 2]
       }
     }
+    trozos.push(salida.subarray(0, n))
   }
-  return salida
+  if (trozos.length === 1) return trozos[0]
+  const juntos = new Float64Array(trozos.reduce((suma, t) => suma + t.length, 0))
+  let va = 0
+  for (const t of trozos) {
+    juntos.set(t, va)
+    va += t.length
+  }
+  return juntos
 }
 
 function geometriaDe(tela: Tela): THREE.BufferGeometry {
@@ -298,11 +318,17 @@ export function crearElCampo(opciones: OpcionesDelCampo): CampoEnLaEscena {
   let zonaCortada: ZonaDelPano | null = null
   let ultimoPano = 0
   let panoPendiente: ReturnType<typeof setTimeout> | null = null
+  let miradaPendiente: ReturnType<typeof setTimeout> | null = null
 
   // ------------------------------------------------------------------------------------------ materiales
 
   const texturas: THREE.Texture[] = []
-  const cargadorDeTexturas = new THREE.TextureLoader()
+  /**
+   * Las texturas se piden con el colchón y no al montar (D-486): son el relieve de una tela que todavía no está, y con la
+   * conexión de un hospital le quitaban un segundo a la pierna, que es lo que se espera ver.
+   */
+  const texturasPorPedir: (() => Promise<void>)[] = []
+  let texturasListas: Promise<unknown> = Promise.resolve()
   /**
    * Un mapa de normales de `privado/pabellon/`. Van en el convenio de glTF —el verde hacia arriba de la imagen y
    * la imagen sin voltear—, que es el de las UV que traen las mallas: por eso `flipY` apagado aquí y la `y` de
@@ -310,9 +336,10 @@ export function crearElCampo(opciones: OpcionesDelCampo): CampoEnLaEscena {
    */
   const normales = (archivo: string, repetir = 1): THREE.Texture | null => {
     if (!conTexturas) return null
-    const textura = cargadorDeTexturas.load(ruta(`/pabellon/${archivo}`), () => {
+    const { textura, pedir } = texturaSinEsperar(ruta(`/pabellon/${archivo}`), () => {
       if (vivo) pedirDibujo()
     })
+    texturasPorPedir.push(pedir)
     textura.flipY = false
     textura.colorSpace = THREE.NoColorSpace
     textura.wrapS = textura.wrapT = THREE.RepeatWrapping
@@ -415,6 +442,7 @@ export function crearElCampo(opciones: OpcionesDelCampo): CampoEnLaEscena {
   /** El manifiesto y el colchón: lo que es igual en los dos decúbitos. Se pide una vez. */
   const cargarLaBase = (): Promise<boolean> => {
     base ??= (async () => {
+      texturasListas = Promise.all(texturasPorPedir.splice(0).map((pedir) => pedir()))
       const leido = leerElManifiesto(await (await traer('/pabellon/manifiesto.json')).json())
       if (!leido) throw new Error('el manifiesto del campo no se entiende')
       const gltf = await cargador.loadAsync(ruta(`/pabellon/${leido.colchon.modelo}`))
@@ -444,6 +472,7 @@ export function crearElCampo(opciones: OpcionesDelCampo): CampoEnLaEscena {
       const [gltf, bytes] = await Promise.all([
         cargador.loadAsync(ruta(`/pabellon/${dato.modelo}`)),
         traer(`/pabellon/${dato.relieve}`).then((r) => r.arrayBuffer()),
+        texturasListas,
       ])
       if (!vivo) return null
       const relieve = leerElRelieve(bytes, manifiesto.relieve, dato.signo)
@@ -552,6 +581,16 @@ export function crearElCampo(opciones: OpcionesDelCampo): CampoEnLaEscena {
     }, falta)
   }
 
+  /** Mira la piel de ahora y, si levanta la tela en otra parte, rehace el paño. */
+  const atenderALaPiel = () => {
+    miradaPendiente = null
+    // Si mientras tanto se rehízo el paño por otra cosa, ya se miró con él.
+    if (!vivo || !pielPorMirar || !actual || !cargados[actual] || enVuelta) return
+    mirarLaPiel()
+    // Lo que cambia dentro de la ventana no toca a la tela: reducir una fractura a la vista no rehace nada.
+    if (huellaDeLoSubido(conLaPiel, zonaCortada) !== huellaDelPano) rehacerPorLaPiel()
+  }
+
   const colocarElColchon = (postura: Postura) => {
     if (!colchon) return
     colchon.position.set(...postura.posicion)
@@ -630,10 +669,10 @@ export function crearElCampo(opciones: OpcionesDelCampo): CampoEnLaEscena {
       piel = { mallas: pieles, abultada: abultada ? abultada.clone() : null }
       pielPorMirar = true
       // Sin campo todavía, o a media vuelta, queda anotado: el paño se corta al acostar y al acabar de girar.
-      if (!actual || !cargados[actual] || enVuelta) return
-      mirarLaPiel()
-      // Lo que cambia dentro de la ventana no toca a la tela: reducir una fractura a la vista no rehace nada.
-      if (huellaDeLoSubido(conLaPiel, zonaCortada) !== huellaDelPano) rehacerPorLaPiel()
+      if (!actual || !cargados[actual] || enVuelta || miradaPendiente) return
+      // Al paso del paño, que no se rehace más deprisa, y fuera del cuadro en que cambió la piel (D-487): mirarla entera en
+      // cada cuadro mientras se abre una herida costaba más que abrirla, para una tela que iba a cambiar ocho veces por segundo.
+      miradaPendiente = setTimeout(atenderALaPiel, ESPERA_ENTRE_PANOS)
     },
 
     mostrarElPano(visible) {
@@ -736,6 +775,8 @@ export function crearElCampo(opciones: OpcionesDelCampo): CampoEnLaEscena {
       vivo = false
       if (panoPendiente) clearTimeout(panoPendiente)
       panoPendiente = null
+      if (miradaPendiente) clearTimeout(miradaPendiente)
+      miradaPendiente = null
       piel = null
       escena.remove(grupo)
       grupo.traverse((o) => {

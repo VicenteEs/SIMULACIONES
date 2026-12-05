@@ -106,6 +106,7 @@ import { ACCIONES_DE_LA_PLACA, ajusteDeLaPlacaPorPaso, lecturaDelMovimiento } fr
 import { acotar, giroEnvuelto } from '@/lib/ejesAnatomicos'
 import { textoDelDesplazamiento } from '@/lib/ejesAnatomicos'
 import { textoDeLaBroca } from '@/lib/profundidadDeLaBroca'
+import { elTejidoCedeEn } from '@/lib/tejidoQueCede'
 import { nombreDeLaTalla, textoDelAvellanado } from '@/lib/tallaDelAgujero'
 import { textoDelTornilloQueEntra } from '@/lib/tornilloQueEntra'
 import { diametroDelTornilloDeLaPlaca, NOMBRE_DE_LA_TECNICA } from '@/lib/compresion'
@@ -1526,6 +1527,10 @@ export function ConsolaQuirurgica({
   // Con la piel y las fascias translúcidas (D-469). Empieza apagado: el paciente se ve como es, y quien necesita el
   // tendón lo enciende.
   const [pielTranslucida, setPielTranslucida] = useState(false)
+  // La piel que cede bajo el instrumento (D-489), en prueba en un solo caso: en los demás no está ni el interruptor. En el suyo
+  // empieza encendida, porque es para probarla.
+  const enPruebaElTejido = elTejidoCedeEn(caso.nombre)
+  const [tejidoQueCede, setTejidoQueCede] = useState(enPruebaElTejido)
   // Con el marco del editor abierto el paño va puesto diga lo que diga «Capas»: no se ajusta la ventana de una
   // tela que no se ve. Es un valor derivado y no un cambio del interruptor, para que al cerrar el marco vuelva
   // a estar como el autor lo tenía.
@@ -7231,6 +7236,18 @@ instrumentoElegido ? (
                 </label>
               </li>
             ) : null}
+            {enPruebaElTejido ? (
+              <li>
+                <label
+                  className="consola-interruptor"
+                  title="En prueba, solo en este caso: la piel se hunde donde se apoya el instrumento, más sobre el músculo y casi nada sobre el hueso. No cambia los cortes ni las medidas."
+                >
+                  <span>Tejido que cede (prueba)</span>
+                  <input type="checkbox" role="switch" checked={tejidoQueCede} onChange={(e) => setTejidoQueCede(e.target.checked)} />
+                  <span className="consola-interruptor-pista" aria-hidden />
+                </label>
+              </li>
+            ) : null}
           </ul>
         </div>
       </div>
@@ -7628,6 +7645,7 @@ instrumentoElegido ? (
             piezas={piezas}
             modo={modo}
             fluoroscopia={fluoroscopiaEncendida}
+            tejidoQueCede={tejidoQueCede}
             giroLibre={giroLibre}
             alGirarLaVista={() => setPosicion(null)}
             lugarDeLaMesa={mesaDeLaArsenalera.lugar}

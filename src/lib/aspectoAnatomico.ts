@@ -8,6 +8,8 @@
  * pegamento con la escena está en `src/components/simulador/aspectoDelPaciente.ts`.
  */
 
+import { TablaDeTernas } from './tablaDeTernas'
+
 export type Vec3 = [number, number, number]
 
 /** Lado, en celdas, del campo de distancias de una tapa: 64 dan medio milímetro por celda en una tibia. */
@@ -59,28 +61,38 @@ function gruposDeTapa(posiciones: ArrayLike<number>, normales: ArrayLike<number>
   const n = Math.floor(posiciones.length / 3)
   // La normal se compara a una diezmilésima, y el plano a una cienmilésima de la malla: las normales de una tapa son
   // la misma cifra escrita varias veces, pero pasan por un Int16 al exportarse.
-  const grupos = new Map<string, number[]>()
+  const tabla = new TablaDeTernas(n)
+  const cual = new Int32Array(n).fill(-1)
+  const cuantos = new Int32Array(n)
   for (let i = 0; i < n; i++) {
-    const m = leer(normales, i)
-    if (Math.abs(Math.hypot(m[0], m[1], m[2]) - 1) > 0.01) continue
-    const d = punto(m, leer(posiciones, i)) / diagonal
-    const clave = `${Math.round(m[0] * 1e4)},${Math.round(m[1] * 1e4)},${Math.round(m[2] * 1e4)},${Math.round(d * 1e5)}`
-    const g = grupos.get(clave)
-    if (g) g.push(i)
-    else grupos.set(clave, [i])
+    const mx = normales[3 * i], my = normales[3 * i + 1], mz = normales[3 * i + 2]
+    if (Math.abs(Math.hypot(mx, my, mz) - 1) > 0.01) continue
+    const d = (mx * posiciones[3 * i] + my * posiciones[3 * i + 1] + mz * posiciones[3 * i + 2]) / diagonal
+    // Son cuatro cifras y la tabla es de tres: las dos primeras, que no pasan de diez mil, van juntas en una.
+    cual[i] = tabla.numerar(Math.round(mx * 1e4) * 40000 + Math.round(my * 1e4), Math.round(mz * 1e4), Math.round(d * 1e5))
+    cuantos[cual[i]]++
   }
-  return [...grupos.values()].filter((g) => g.length >= minimo)
+  // Un hueso tiene miles de estos grupos y casi todos son de un vértice: la lista se arma solo para los que valen.
+  const grupos = new Map<number, number[]>()
+  for (let i = 0; i < n; i++) {
+    if (cual[i] < 0 || cuantos[cual[i]] < minimo) continue
+    const g = grupos.get(cual[i])
+    if (g) g.push(i)
+    else grupos.set(cual[i], [i])
+  }
+  return [...grupos.values()]
 }
 
 /** La diagonal de la caja de los vértices, o 1 si no tiene: la escala con que se comparan posiciones y planos. */
 export function diagonalDe(posiciones: ArrayLike<number>): number {
   const n = Math.floor(posiciones.length / 3)
-  let lo: Vec3 = [Infinity, Infinity, Infinity]
-  let hi: Vec3 = [-Infinity, -Infinity, -Infinity]
-  for (let i = 0; i < n; i++) {
-    const p = leer(posiciones, i)
-    lo = [Math.min(lo[0], p[0]), Math.min(lo[1], p[1]), Math.min(lo[2], p[2])]
-    hi = [Math.max(hi[0], p[0]), Math.max(hi[1], p[1]), Math.max(hi[2], p[2])]
+  const lo: Vec3 = [Infinity, Infinity, Infinity]
+  const hi: Vec3 = [-Infinity, -Infinity, -Infinity]
+  for (let i = 0; i < 3 * n; i += 3) {
+    for (let e = 0; e < 3; e++) {
+      lo[e] = Math.min(lo[e], posiciones[i + e])
+      hi[e] = Math.max(hi[e], posiciones[i + e])
+    }
   }
   return n > 0 ? Math.hypot(hi[0] - lo[0], hi[1] - lo[1], hi[2] - lo[2]) || 1 : 1
 }
@@ -113,33 +125,33 @@ export function tapasDeCorte(
 ): TapaDeCorte[] {
   const n = Math.floor(posiciones.length / 3)
   if (n === 0) return []
-  let lo: Vec3 = [Infinity, Infinity, Infinity]
-  let hi: Vec3 = [-Infinity, -Infinity, -Infinity]
-  for (let i = 0; i < n; i++) {
-    const p = leer(posiciones, i)
-    lo = [Math.min(lo[0], p[0]), Math.min(lo[1], p[1]), Math.min(lo[2], p[2])]
-    hi = [Math.max(hi[0], p[0]), Math.max(hi[1], p[1]), Math.max(hi[2], p[2])]
-  }
-  const diagonal = Math.hypot(hi[0] - lo[0], hi[1] - lo[1], hi[2] - lo[2]) || 1
+  const diagonal = diagonalDe(posiciones)
   const triangulos = triangulosDe(indices, n)
+  /** A qué tapa pertenece cada vértice, contando desde 1: se pregunta por cada triángulo del hueso y por cada tapa. */
+  const tapaDe = new Int32Array(n)
+  let numero = 0
   const tapas: TapaDeCorte[] = []
   for (const vertices of gruposDeTapa(posiciones, normales, diagonal, minimo)) {
-    const enLaTapa = new Set(vertices)
+    numero++
+    for (const v of vertices) tapaDe[v] = numero
     // Los vértices de la tapa, soldados por posición: si vinieran sin soldar, cada arista saldría como borde.
-    const soldado = new Map<string, number>()
+    const soldado = new TablaDeTernas(vertices.length)
+    const primero = new Int32Array(vertices.length)
     const canonico = (v: number) => {
-      const p = leer(posiciones, v)
-      const clave = `${Math.round((p[0] / diagonal) * 1e6)},${Math.round((p[1] / diagonal) * 1e6)},${Math.round((p[2] / diagonal) * 1e6)}`
-      const c = soldado.get(clave)
-      if (c !== undefined) return c
-      soldado.set(clave, v)
-      return v
+      const nuevo = soldado.cuantas
+      const s = soldado.numerar(
+        Math.round((posiciones[3 * v] / diagonal) * 1e6),
+        Math.round((posiciones[3 * v + 1] / diagonal) * 1e6),
+        Math.round((posiciones[3 * v + 2] / diagonal) * 1e6),
+      )
+      if (s === nuevo) primero[s] = v
+      return primero[s]
     }
-    const usos = new Map<string, { a: number; b: number; veces: number }>()
+    const usos = new Map<number, { a: number; b: number; veces: number }>()
     let suyos = 0
     for (let t = 0; t + 2 < triangulos.length; t += 3) {
       const a = triangulos[t], b = triangulos[t + 1], c = triangulos[t + 2]
-      if (!enLaTapa.has(a) || !enLaTapa.has(b) || !enLaTapa.has(c)) continue
+      if (tapaDe[a] !== numero || tapaDe[b] !== numero || tapaDe[c] !== numero) continue
       // `partirMalla` escribe cada punto del contorno dos veces, y entre las copias quedan triángulos sin área. Si
       // contaran, el borde verdadero saldría usado dos veces —por el triángulo bueno y por el degenerado— y como
       // borde quedarían solo aristas de largo cero: la tapa se perdía entera, también en los casos exportados.
@@ -151,7 +163,7 @@ export function tapasDeCorte(
         [cb, cc],
         [cc, ca],
       ]) {
-        const clave = p < q ? `${p},${q}` : `${q},${p}`
+        const clave = p < q ? p * n + q : q * n + p
         const u = usos.get(clave)
         if (u) u.veces++
         else usos.set(clave, { a: p, b: q, veces: 1 })
@@ -186,25 +198,32 @@ export function tapasDeCorte(
     const agujeros = agujerosDelBorde(borde, segmentos)
     const lado = LADO_DEL_CAMPO_DE_LA_TAPA
     const crudo = new Float64Array(lado * lado)
+    const planos = new Float64Array(segmentos.flat())
     let radio = 0
     for (let j = 0; j < lado; j++) {
       for (let i = 0; i < lado; i++) {
         const s = smin + ((i + 0.5) / lado) * (smax - smin)
         const t = tmin + ((j + 0.5) / lado) * (tmax - tmin)
-        let cerca = Infinity
+        // Dentro o fuera por la paridad de un rayo hacia +s, que no necesita saber hacia dónde va cada arista.
         let cruces = 0
-        for (const [s0, t0, s1, t1] of segmentos) {
-          // Dentro o fuera por la paridad de un rayo hacia +s, que no necesita saber hacia dónde va cada arista.
+        for (let e = 0; e < planos.length; e += 4) {
+          const s0 = planos[e], t0 = planos[e + 1], s1 = planos[e + 2], t1 = planos[e + 3]
           if (t0 > t !== t1 > t && s < s0 + ((t - t0) / (t1 - t0)) * (s1 - s0)) cruces++
-          const ds = s1 - s0, dt = t1 - t0
+        }
+        if (cruces % 2 === 0) continue
+        // La distancia al borde, solo dentro: fuera no se guarda, y era la mitad de las celdas.
+        let cerca2 = Infinity
+        for (let e = 0; e < planos.length; e += 4) {
+          const s0 = planos[e], t0 = planos[e + 1], ds = planos[e + 2] - s0, dt = planos[e + 3] - t0
           const l2 = ds * ds + dt * dt
           const k = l2 > 0 ? Math.max(0, Math.min(1, ((s - s0) * ds + (t - t0) * dt) / l2)) : 0
-          cerca = Math.min(cerca, Math.hypot(s - s0 - k * ds, t - t0 - k * dt))
+          const x = s - s0 - k * ds, y = t - t0 - k * dt
+          const d2 = x * x + y * y
+          if (d2 < cerca2) cerca2 = d2
         }
-        if (cruces % 2 === 1) {
-          crudo[j * lado + i] = cerca
-          radio = Math.max(radio, cerca)
-        }
+        const cerca = Math.sqrt(cerca2)
+        crudo[j * lado + i] = cerca
+        radio = Math.max(radio, cerca)
       }
     }
     if (radio === 0) continue

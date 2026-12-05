@@ -600,12 +600,15 @@ export function proyectar(curva: CurvaMedible, p: Vec3): Proyeccion {
   const n = curva.tramos.length
   for (let i = 0; i < n; i++) {
     const tr = curva.tramos[i]
-    const uSin = tr.largo > 0 ? punto(resta(p, tr.a), tr.d) / tr.largo : 0
+    const { a, d } = tr
+    // A mano y no con `resta`, `punto` y `suma`: se mide cada vértice de la franja contra cada tramo del trazo, y los
+    // arreglos de tres que dejaba cada cuenta eran un tercio de lo que tardaba un corte (D-483).
+    const uSin = tr.largo > 0 ? ((p[0] - a[0]) * d[0] + (p[1] - a[1]) * d[1] + (p[2] - a[2]) * d[2]) / tr.largo : 0
     const u = Math.min(1, Math.max(0, uSin))
-    const c: Vec3 = suma(tr.a, por(tr.d, u * tr.largo))
-    const dx = p[0] - c[0]
-    const dy = p[1] - c[1]
-    const dz = p[2] - c[2]
+    const avance = u * tr.largo
+    const dx = p[0] - (a[0] + d[0] * avance)
+    const dy = p[1] - (a[1] + d[1] * avance)
+    const dz = p[2] - (a[2] + d[2] * avance)
     const d2 = dx * dx + dy * dy + dz * dz
     if (d2 < mejorDistancia) {
       mejorDistancia = d2
@@ -777,8 +780,8 @@ export function afinarLaFranja(
   minimo = [minimo[0] - opciones.margen, minimo[1] - opciones.margen, minimo[2] - opciones.margen]
   maximo = [maximo[0] + opciones.margen, maximo[1] + opciones.margen, maximo[2] + opciones.margen]
 
-  const posiciones = Array.from(malla.posiciones) as number[]
-  const origen: number[] = Array.from({ length: nOriginales }, (_, i) => i)
+  const posiciones = enLista(malla.posiciones)
+  const origen = numerados(nOriginales)
   const padres: number[] = []
   const leerVertice = (i: number): Vec3 => [posiciones[3 * i], posiciones[3 * i + 1], posiciones[3 * i + 2]]
   const cerca = (i: number) => {
@@ -803,7 +806,10 @@ export function afinarLaFranja(
   if (vivos.length === 0) return identidad()
 
   const clave = (a: number, b: number) => (a < b ? a * 67108864 + b : b * 67108864 + a)
-  const largoDe = (a: number, b: number) => Math.hypot(posiciones[3 * a] - posiciones[3 * b], posiciones[3 * a + 1] - posiciones[3 * b + 1], posiciones[3 * a + 2] - posiciones[3 * b + 2])
+  const largoDe = (a: number, b: number) => {
+    const x = posiciones[3 * a] - posiciones[3 * b], y = posiciones[3 * a + 1] - posiciones[3 * b + 1], z = posiciones[3 * a + 2] - posiciones[3 * b + 2]
+    return Math.sqrt(x * x + y * y + z * z)
+  }
   // De cada vértice, lo que se aparta del telón hacia el lado (con su signo: a qué lado queda) y lo que se sale del
   // corte por arriba, por abajo o más allá de las puntas del trazo. Se mide una vez, cuando hace falta: los vértices
   // no se mueven, y los nuevos se miden al pedirlos.
@@ -850,21 +856,15 @@ export function afinarLaFranja(
     // Qué aristas se parten en esta vuelta: la más larga de cada triángulo de la franja que pase de su medida.
     const partir = new Map<number, number>()
     for (let t = 0; t < vivos.length; t += 3) {
-      const v = [vivos[t], vivos[t + 1], vivos[t + 2]]
-      let mayor = 0
-      let cual = 0
-      for (let k = 0; k < 3; k++) {
-        const l = largoDe(v[k], v[(k + 1) % 3])
-        if (l > mayor) {
-          mayor = l
-          cual = k
-        }
-      }
+      const a = vivos[t], b = vivos[t + 1], c = vivos[t + 2]
+      const ab = largoDe(a, b), bc = largoDe(b, c), ca = largoDe(c, a)
+      // La primera de las más largas, si dos empatan: el corte tiene que salir igual cada vez que se repite.
+      const mayor = Math.max(ab, bc, ca)
       if (mayor <= opciones.arista) continue
-      const d = alTelon(v[0], v[1], v[2], mayor)
+      const d = alTelon(a, b, c, mayor)
       if (d > opciones.banda || mayor <= opciones.arista + pendiente * d) continue
-      const x = v[cual]
-      const y = v[(cual + 1) % 3]
+      const x = ab === mayor ? a : bc === mayor ? b : c
+      const y = ab === mayor ? b : bc === mayor ? c : a
       if (!dentro[x] && !dentro[y]) continue
       partir.set(clave(x, y), -1)
     }
@@ -915,7 +915,21 @@ export function afinarLaFranja(
   const indices = new Uint32Array(intactos.length + vivos.length)
   indices.set(intactos, 0)
   indices.set(vivos, intactos.length)
-  return { malla: { posiciones: Float32Array.from(posiciones), indices }, origen: Uint32Array.from(origen), padres: Uint32Array.from(padres) }
+  return { malla: { posiciones: new Float32Array(posiciones), indices }, origen: new Uint32Array(origen), padres: new Uint32Array(padres) }
+}
+
+/** Un arreglo de los que crecen, con esas cifras. `Array.from` lo recorre con su iterador: en la piel de la pierna, diez veces más lento. */
+function enLista(cifras: ArrayLike<number>): number[] {
+  const lista: number[] = []
+  for (let i = 0; i < cifras.length; i++) lista.push(cifras[i])
+  return lista
+}
+
+/** 0, 1, 2… hasta `n` sin llegar. */
+function numerados(n: number): number[] {
+  const lista: number[] = []
+  for (let i = 0; i < n; i++) lista.push(i)
+  return lista
 }
 
 // ------------------------------------------------------------------------ la pared
@@ -1202,8 +1216,9 @@ function distanciaALasPuntas(
     if ((a > 0 || b > 0 || c > 0) && (a < 0 || b < 0 || c < 0)) esPunta[indices[t]] = esPunta[indices[t + 1]] = esPunta[indices[t + 2]] = 1
   }
   const celda = (x: number) => Math.floor(x / alcance)
-  const clave = (x: number, y: number, z: number) => `${x},${y},${z}`
-  const rejilla = new Map<string, number[]>()
+  // Una cifra y no un texto: se preguntan 27 celdas por cada vértice que se mueve, y armar el texto costaba más que la cuenta.
+  const clave = (x: number, y: number, z: number) => x + 65536 + 131072 * (y + 65536 + 131072 * (z + 65536))
+  const rejilla = new Map<number, number[]>()
   for (let i = 0; i < total; i++) {
     if (!esPunta[i]) continue
     const k = clave(celda(posiciones[3 * i]), celda(posiciones[3 * i + 1]), celda(posiciones[3 * i + 2]))
@@ -1231,7 +1246,8 @@ function distanciaALasPuntas(
           const lista = rejilla.get(clave(cx + dx, cy + dy, cz + dz))
           if (!lista) continue
           for (const j of lista) {
-            const d = Math.hypot(posiciones[3 * j] - x, posiciones[3 * j + 1] - y, posiciones[3 * j + 2] - z)
+            const ex = posiciones[3 * j] - x, ey = posiciones[3 * j + 1] - y, ez = posiciones[3 * j + 2] - z
+            const d = Math.sqrt(ex * ex + ey * ey + ez * ez)
             if (d < cerca) cerca = d
           }
         }
@@ -1510,9 +1526,9 @@ export function cortarMalla(entrada: MallaPlana, incision: IncisionSobreLaMalla,
 
   const campo = new Float32Array(nVertices).fill(Number.NaN)
   for (let i = 0; i < nVertices; i++) {
-    const p = leer(malla.posiciones, i)
-    if (p[0] < minimo[0] || p[0] > maximo[0] || p[1] < minimo[1] || p[1] > maximo[1] || p[2] < minimo[2] || p[2] > maximo[2]) continue
-    const pr = proyectar(curva, p)
+    const x = malla.posiciones[3 * i], y = malla.posiciones[3 * i + 1], z = malla.posiciones[3 * i + 2]
+    if (x < minimo[0] || x > maximo[0] || y < minimo[1] || y > maximo[1] || z < minimo[2] || z > maximo[2]) continue
+    const pr = proyectar(curva, [x, y, z])
     // Un cero exacto se trata como positivo: así ningún vértice cae «sobre» el
     // corte y no se parten aristas en su mismo extremo.
     campo[i] = pr.lateral === 0 ? 1e-9 : pr.lateral
@@ -1553,7 +1569,11 @@ export function cortarMalla(entrada: MallaPlana, incision: IncisionSobreLaMalla,
     malla.indices[3 * i + 1],
     malla.indices[3 * i + 2],
   ]
+  /** Solo se puede partir una arista con un extremo a cada lado del corte; el campo sin medir (`NaN`) tampoco cuenta. */
+  const cruza = (a: number, b: number): boolean => campo[a] * campo[b] < 0
   const probarArista = (a: number, b: number): boolean => {
+    // Antes que nada: son casi todas las aristas de la malla, y preguntarle a la tabla por cada una era lo que más tardaba.
+    if (!cruza(a, b)) return false
     const clave = claveDeArista(a, b)
     const antes = partidas.get(clave)
     if (antes) return true
@@ -1561,7 +1581,6 @@ export function cortarMalla(entrada: MallaPlana, incision: IncisionSobreLaMalla,
     if (aparte && (aparte[a] > 0 || aparte[b] > 0)) return false
     const fa = campo[a]
     const fb = campo[b]
-    if (Number.isNaN(fa) || Number.isNaN(fb) || fa * fb >= 0) return false
     // El cruce no se acerca a un vértice más del 5 % de la arista: una incisión
     // que pasa casi por encima de un vértice dejaba un triángulo de área casi
     // cero —sin normal, sin forma— justo en el borde de la herida. Desplazar el
@@ -1586,7 +1605,7 @@ export function cortarMalla(entrada: MallaPlana, incision: IncisionSobreLaMalla,
   // Cuántas aristas partidas tiene cada triángulo (0, 1 o 2): tres no puede ser.
   const cortesDe = new Uint8Array(nTriangulos)
   for (let t = 0; t < nTriangulos; t++) {
-    const [a, b, c] = recorrerTriangulo(t)
+    const a = malla.indices[3 * t], b = malla.indices[3 * t + 1], c = malla.indices[3 * t + 2]
     let n = 0
     if (probarArista(a, b)) n++
     if (probarArista(b, c)) n++
@@ -1601,7 +1620,8 @@ export function cortarMalla(entrada: MallaPlana, incision: IncisionSobreLaMalla,
   // acaba ahí, y el vértice se queda sencillo.
   const vecinos = new Map<number, number[]>()
   for (let t = 0; t < nTriangulos; t++) {
-    const [a, b, c] = recorrerTriangulo(t)
+    const a = malla.indices[3 * t], b = malla.indices[3 * t + 1], c = malla.indices[3 * t + 2]
+    if (!cruza(a, b) && !cruza(b, c) && !cruza(c, a)) continue
     for (const [x, y] of [[a, b], [b, c], [c, a]] as [number, number][]) {
       const clave = claveDeArista(x, y)
       if (!partidas.has(clave)) continue
@@ -1629,8 +1649,8 @@ export function cortarMalla(entrada: MallaPlana, incision: IncisionSobreLaMalla,
 
   // -- 4. los vértices: los originales y, por cada arista, el nuevo (o los dos) ---
   const lista = {
-    posiciones: Array.from(malla.posiciones) as number[],
-    origen: Array.from({ length: nVertices }, (_, i) => i),
+    posiciones: enLista(malla.posiciones),
+    origen: numerados(nVertices),
     lado: new Array<number>(nVertices).fill(0),
     t: new Array<number>(nVertices).fill(0),
     /** De qué dos vértices sale cada uno de los que añade el corte, y cuánto del segundo (`MezclaDeVertices`). */
@@ -1683,12 +1703,12 @@ export function cortarMalla(entrada: MallaPlana, incision: IncisionSobreLaMalla,
   // -- 5. los triángulos ----------------------------------------------------------
   const indices: number[] = []
   for (let t = 0; t < nTriangulos; t++) {
-    const [v0, v1, v2] = recorrerTriangulo(t)
     const cortes = cortesDe[t]
     if (cortes === 0) {
-      indices.push(v0, v1, v2)
+      indices.push(malla.indices[3 * t], malla.indices[3 * t + 1], malla.indices[3 * t + 2])
       continue
     }
+    const [v0, v1, v2] = recorrerTriangulo(t)
     const v = [v0, v1, v2]
     const cortada = (i: number) => partidas.has(claveDeArista(v[i], v[(i + 1) % 3]))
     if (cortes === 1) {
@@ -1754,11 +1774,11 @@ export function cortarMalla(entrada: MallaPlana, incision: IncisionSobreLaMalla,
 
   // -- 7. peso y dirección de cada vértice ---------------------------------------
   const total = lista.origen.length
-  const posiciones = Float32Array.from(lista.posiciones)
+  const posiciones = new Float32Array(lista.posiciones)
   const peso = new Float32Array(total)
   const pesoLateral = new Float32Array(total)
   const direccion = new Float32Array(total * 3)
-  const lado = Int8Array.from(lista.lado)
+  const lado = new Int8Array(lista.lado)
   const largoT = new Float32Array(total)
   const porLaSuperficie = opciones.porLaSuperficie === true
   const enLaPared = new Uint8Array(total)
@@ -1771,8 +1791,8 @@ export function cortarMalla(entrada: MallaPlana, incision: IncisionSobreLaMalla,
     : undefined
   for (let i = 0; i < total; i++) {
     if (lado[i] === 0 && i < nVertices) continue
-    const p = leer(posiciones, i)
     if (i < nVertices && Number.isNaN(campo[i])) continue
+    const p = leer(posiciones, i)
     const pr = proyectar(curva, p)
     if (!porLaSuperficie && (pr.altura < -profundidadEn(opciones, pr.t) || pr.altura > opciones.profundidad * 0.5)) continue
     // A qué altura del largo cae, hacia dónde se aparta y cuánto se arrastra, con la curva de apertura (`deApertura`):
@@ -1828,7 +1848,7 @@ export function cortarMalla(entrada: MallaPlana, incision: IncisionSobreLaMalla,
   const visibles = deLaPared ? deLaPared.labios : labios
 
   // De qué vértice de la malla **que entró** sale cada uno: los de la franja afinada, a través de su arista.
-  const origen = Uint32Array.from(lista.origen)
+  const origen = new Uint32Array(lista.origen)
   if (afinada) for (let i = 0; i < origen.length; i++) origen[i] = afinada.origen[origen[i]]
 
   // Y de qué dos, para lo que se interpola: primero los de la franja (el medio de su arista), detrás los del corte.
@@ -1842,7 +1862,7 @@ export function cortarMalla(entrada: MallaPlana, incision: IncisionSobreLaMalla,
 
   return {
     posiciones,
-    indices: Uint32Array.from(indices),
+    indices: new Uint32Array(indices),
     grieta,
     origen,
     mezcla,
@@ -2313,25 +2333,41 @@ function normalesSinLaPared(posiciones: Float32Array, indices: readonly number[]
     const nx = uy * vz - uz * vy
     const ny = uz * vx - ux * vz
     const nz = ux * vy - uy * vx
-    for (const v of [a, b, c]) {
-      deCara[3 * v] += nx
-      deCara[3 * v + 1] += ny
-      deCara[3 * v + 2] += nz
-    }
+    deCara[3 * a] += nx
+    deCara[3 * a + 1] += ny
+    deCara[3 * a + 2] += nz
+    deCara[3 * b] += nx
+    deCara[3 * b + 1] += ny
+    deCara[3 * b + 2] += nz
+    deCara[3 * c] += nx
+    deCara[3 * c + 1] += ny
+    deCara[3 * c + 2] += nz
   }
   const unitarias = (m: Float32Array) => {
-    for (let v = 0; v < n; v++) {
-      const l = Math.hypot(m[3 * v], m[3 * v + 1], m[3 * v + 2])
-      if (l > 0) for (let k = 0; k < 3; k++) m[3 * v + k] /= l
+    for (let v = 0; v < 3 * n; v += 3) {
+      const l = Math.sqrt(m[v] * m[v] + m[v + 1] * m[v + 1] + m[v + 2] * m[v + 2])
+      if (l > 0) {
+        m[v] /= l
+        m[v + 1] /= l
+        m[v + 2] /= l
+      }
     }
     return m
   }
   unitarias(deCara)
   const media = new Float32Array(3 * n)
   for (let t = 0; t + 2 < indices.length; t += 3) {
-    const tri = [indices[t], indices[t + 1], indices[t + 2]]
-    if (enLaPared[tri[0]] && enLaPared[tri[1]] && enLaPared[tri[2]]) continue
-    for (const v of tri) for (const w of tri) for (let k = 0; k < 3; k++) media[3 * v + k] += deCara[3 * w + k]
+    const a = indices[t], b = indices[t + 1], c = indices[t + 2]
+    if (enLaPared[a] && enLaPared[b] && enLaPared[c]) continue
+    for (let e = 0; e < 3; e++) {
+      const v = indices[t + e]
+      for (let k = 0; k < 3; k++) {
+        // De una en una, que cada suma se guarda redondeada a 32 bits: juntas dan otra última cifra.
+        media[3 * v + k] += deCara[3 * a + k]
+        media[3 * v + k] += deCara[3 * b + k]
+        media[3 * v + k] += deCara[3 * c + k]
+      }
+    }
   }
   return unitarias(media)
 }

@@ -15,6 +15,7 @@ import {
   verticesDeLaCaraDeDentro,
 } from '@/lib/abultamientoDeLaPiel'
 import { enderezarPosiciones } from '@/lib/corteDeMalla'
+import { TablaDeTernas } from '@/lib/tablaDeTernas'
 import { ATRIBUTO_DE_LA_PARED, cadenaDeLaMalla, refrescarBordes, type HeridaEnCapa } from './heridas'
 
 /**
@@ -492,13 +493,16 @@ interface SabanaDeLaPiel {
   reposo: Float32Array
   /** Hacia fuera en la cara de fuera (hacia dentro en la de dentro), unitaria y en coordenadas de la malla. */
   direccion: Float32Array
+  /** 1 en los vértices de la cara de dentro y en los de la pared de una herida: se preguntan millones de veces. */
+  deDentro: Uint8Array
+  deLaPared: Uint8Array
   /** El vértice de la cara de fuera más cercano en reposo, sin contar la pared; −1 si no hay. */
   cercano: (i: number) => number
   /**
    * De qué vértices de la cara de fuera cuelga uno de la de dentro, y con qué peso: los que tiene encima, por la recta de
    * la sábana, y el grosor de la piel entre las dos caras ahí, en mm. `null` si no hay ninguno de fuera a su alcance.
    */
-  colgado: (i: number) => { de: Int32Array; pesos: Float32Array; grosor: number } | null
+  colgado: (i: number) => Colgado | null
   /**
    * Los vértices de la misma cara que están, en reposo, donde él (él incluido), o ninguno: los de los dos labios de una
    * herida. La piel se tiende por sus aristas, y una herida las corta: sin unirlos, lo que sube un labio llegaba al otro
@@ -510,10 +514,71 @@ interface SabanaDeLaPiel {
    * Lo que tiene encima, en reposo, el vértice `i` tal como está ahora en `punto` (las posiciones de la malla): los de la
    * cara de fuera alrededor de la recta de la sábana que pasa por él, con su peso. Con la herida abierta, un labio está
    * lejos de su reposo, y lo que sube es lo que pide la piel del sitio al que se fue.
+   *
+   * Lo que devuelve vale hasta la siguiente llamada: es siempre el mismo reparto, que se reescribe (`Reparto`).
    */
-  encimaDe: (x: number, y: number, z: number, i: number) => { de: Int32Array; pesos: Float32Array; alto: number } | null
+  encimaDe: (x: number, y: number, z: number, i: number) => Reparto | null
 }
+
+/**
+ * Unos vértices y cuánto pesa cada uno. Los arreglos pueden ser más largos que lo que valen (`cuantos`): se pregunta una
+ * vez por vértice movido y por cuadro de un separador, y pedir dos arreglos nuevos cada vez era la cuarta parte del gasto.
+ */
+interface Reparto {
+  de: Int32Array
+  pesos: Float32Array
+  cuantos: number
+  /** Lo que quedan por encima del punto a lo largo de la recta, pesado, en mm. */
+  alto: number
+}
+type Colgado = Reparto & { grosor: number }
 const SABANAS = new WeakMap<THREE.BufferGeometry, SabanaDeLaPiel>()
+
+/** Una tabla de celdas a su lista de vértices, en arreglos planos: se consultan 125 celdas por pregunta, y con un `Map` eso era medio segundo por corte. */
+function celdasDe(posiciones: Float32Array, lado: number, cuales: (i: number) => boolean) {
+  const n = posiciones.length / 3
+  const tabla = new TablaDeTernas(n)
+  const deCadaUno = new Int32Array(n).fill(-1)
+  const cuenta = new Int32Array(n + 1)
+  for (let i = 0; i < n; i++) {
+    if (!cuales(i)) continue
+    const c = tabla.numerar(Math.floor(posiciones[i * 3] / lado), Math.floor(posiciones[i * 3 + 1] / lado), Math.floor(posiciones[i * 3 + 2] / lado))
+    deCadaUno[i] = c
+    cuenta[c + 1]++
+  }
+  const inicio = cuenta.slice(0, tabla.cuantas + 1)
+  for (let c = 0; c < tabla.cuantas; c++) inicio[c + 1] += inicio[c]
+  const vertices = new Int32Array(inicio[tabla.cuantas])
+  const lleno = inicio.slice(0, tabla.cuantas)
+  // De menor a mayor dentro de cada celda: al repartir pesos, sumar en otro orden cambia la última cifra.
+  for (let i = 0; i < n; i++) if (deCadaUno[i] >= 0) vertices[lleno[deCadaUno[i]]++] = i
+  return { tabla, inicio, vertices }
+}
+
+/** Los grupos de vértices que están en el mismo sitio y en la misma cara, sin la pared: ver `gemelos`. */
+function gemelosDe(reposo: Float32Array, q: number, deDentro: Uint8Array, deLaPared: Uint8Array): Map<number, number[]> {
+  const n = reposo.length / 3
+  const sitios = new TablaDeTernas(n)
+  /** El primer vértice que se vio en cada sitio. */
+  const primero = new Int32Array(n)
+  const grupoDe = new Map<number, number[]>()
+  for (let i = 0; i < n; i++) {
+    if (deLaPared[i]) continue
+    const nuevo = sitios.cuantas
+    // La cara va en la terna: la de fuera y la de dentro no son gemelas aunque la piel no tenga grosor ahí.
+    const s = sitios.numerar(Math.round(reposo[i * 3] / q), Math.round(reposo[i * 3 + 1] / q), 2 * Math.round(reposo[i * 3 + 2] / q) + deDentro[i])
+    if (s === nuevo) {
+      primero[s] = i
+      continue
+    }
+    const j = primero[s]
+    let grupo = grupoDe.get(j)
+    if (!grupo) grupoDe.set(j, (grupo = [j]))
+    grupo.push(i)
+    grupoDe.set(i, grupo)
+  }
+  return grupoDe
+}
 
 function sabanaDe(
   g: THREE.BufferGeometry,
@@ -527,67 +592,64 @@ function sabanaDe(
   const n = Math.floor(reposo.length / 3)
   const indices = g.getIndex()?.array ?? null
   const nt = indices ? Math.floor(indices.length / 3) : Math.floor(n / 3)
-  const vertice = (t: number, k: number) => (indices ? indices[t * 3 + k] : t * 3 + k)
-  const esPared = (i: number) => pared !== undefined && pared.getX(i) > 0
-  const esDentro = (i: number) => dentro.getX(i) > 0.5
+  const deLaPared = new Uint8Array(n)
+  const deDentro = new Uint8Array(n)
+  for (let i = 0; i < n; i++) {
+    if (pared !== undefined && pared.getX(i) > 0) deLaPared[i] = 1
+    if (dentro.getX(i) > 0.5) deDentro[i] = 1
+  }
 
   // La normal en reposo, pesada por el área, sin los triángulos de la pared.
   const direccion = new Float32Array(n * 3)
   for (let t = 0; t < nt; t++) {
-    const a = vertice(t, 0), b = vertice(t, 1), c = vertice(t, 2)
-    if (esPared(a) && esPared(b) && esPared(c)) continue
+    const a = indices ? indices[t * 3] : t * 3, b = indices ? indices[t * 3 + 1] : t * 3 + 1, c = indices ? indices[t * 3 + 2] : t * 3 + 2
+    if (deLaPared[a] && deLaPared[b] && deLaPared[c]) continue
     const ux = reposo[b * 3] - reposo[a * 3], uy = reposo[b * 3 + 1] - reposo[a * 3 + 1], uz = reposo[b * 3 + 2] - reposo[a * 3 + 2]
     const wx = reposo[c * 3] - reposo[a * 3], wy = reposo[c * 3 + 1] - reposo[a * 3 + 1], wz = reposo[c * 3 + 2] - reposo[a * 3 + 2]
     const nx = uy * wz - uz * wy, ny = uz * wx - ux * wz, nz = ux * wy - uy * wx
-    for (const v of [a, b, c]) {
-      direccion[v * 3] += nx
-      direccion[v * 3 + 1] += ny
-      direccion[v * 3 + 2] += nz
-    }
+    direccion[a * 3] += nx
+    direccion[a * 3 + 1] += ny
+    direccion[a * 3 + 2] += nz
+    direccion[b * 3] += nx
+    direccion[b * 3 + 1] += ny
+    direccion[b * 3 + 2] += nz
+    direccion[c * 3] += nx
+    direccion[c * 3 + 1] += ny
+    direccion[c * 3 + 2] += nz
   }
   const normalizar = (d: Float32Array) => {
-    for (let i = 0; i < n; i++) {
-      const l = Math.hypot(d[i * 3], d[i * 3 + 1], d[i * 3 + 2])
+    for (let i = 0; i < n * 3; i += 3) {
+      const l = Math.sqrt(d[i] * d[i] + d[i + 1] * d[i + 1] + d[i + 2] * d[i + 2])
       if (l > 0) {
-        d[i * 3] /= l
-        d[i * 3 + 1] /= l
-        d[i * 3 + 2] /= l
+        d[i] /= l
+        d[i + 1] /= l
+        d[i + 2] /= l
       }
     }
   }
   normalizar(direccion)
   // Los gemelos: los vértices de la misma cara que una herida separó y en reposo están en el mismo sitio, los de un labio
   // y los del otro. Para la sábana son uno solo (ver `gemelos`).
-  const juntos = new Map<string, number[]>()
-  const q = GEMELOS_A_MENOS_DE_MM / mmPorLocal
-  for (let i = 0; i < n; i++) {
-    if (esPared(i)) continue
-    const k = `${esDentro(i) ? 1 : 0}:${Math.round(reposo[i * 3] / q)}:${Math.round(reposo[i * 3 + 1] / q)}:${Math.round(reposo[i * 3 + 2] / q)}`
-    const lista = juntos.get(k)
-    if (lista) lista.push(i)
-    else juntos.set(k, [i])
-  }
-  const grupos: number[][] = []
-  const grupoDe = new Map<number, number[]>()
-  for (const lista of juntos.values()) {
-    if (lista.length < 2) continue
-    grupos.push(lista)
-    for (const i of lista) grupoDe.set(i, lista)
-  }
+  const grupoDe = gemelosDe(reposo, GEMELOS_A_MENOS_DE_MM / mmPorLocal, deDentro, deLaPared)
+  const grupos = new Set(grupoDe.values())
   // Promediada con los vecinos de la misma cara, fuera de la pared, y con los gemelos.
   for (let pasada = 0; pasada < PASADAS_DE_LA_SABANA; pasada++) {
     const suma = direccion.slice()
+    const sumar = (u: number, w: number) => {
+      if (u === w || deDentro[u] !== deDentro[w]) return
+      suma[u * 3] += direccion[w * 3]
+      suma[u * 3 + 1] += direccion[w * 3 + 1]
+      suma[u * 3 + 2] += direccion[w * 3 + 2]
+    }
     for (let t = 0; t < nt; t++) {
-      const tri = [vertice(t, 0), vertice(t, 1), vertice(t, 2)]
-      if (tri.some(esPared)) continue
-      for (const u of tri) {
-        for (const w of tri) {
-          if (u === w || esDentro(u) !== esDentro(w)) continue
-          suma[u * 3] += direccion[w * 3]
-          suma[u * 3 + 1] += direccion[w * 3 + 1]
-          suma[u * 3 + 2] += direccion[w * 3 + 2]
-        }
-      }
+      const a = indices ? indices[t * 3] : t * 3, b = indices ? indices[t * 3 + 1] : t * 3 + 1, c = indices ? indices[t * 3 + 2] : t * 3 + 2
+      if (deLaPared[a] || deLaPared[b] || deLaPared[c]) continue
+      sumar(a, b)
+      sumar(a, c)
+      sumar(b, a)
+      sumar(b, c)
+      sumar(c, a)
+      sumar(c, b)
     }
     for (const grupo of grupos) {
       let x = 0, y = 0, z = 0
@@ -596,85 +658,112 @@ function sabanaDe(
         y += suma[i * 3 + 1]
         z += suma[i * 3 + 2]
       }
-      for (const i of grupo) suma.set([x, y, z], i * 3)
+      for (const i of grupo) {
+        suma[i * 3] = x
+        suma[i * 3 + 1] = y
+        suma[i * 3 + 2] = z
+      }
     }
     normalizar(suma)
-    for (let i = 0; i < n; i++) if (!esPared(i)) direccion.set(suma.subarray(i * 3, i * 3 + 3), i * 3)
+    for (let i = 0; i < n; i++) {
+      if (deLaPared[i]) continue
+      direccion[i * 3] = suma[i * 3]
+      direccion[i * 3 + 1] = suma[i * 3 + 1]
+      direccion[i * 3 + 2] = suma[i * 3 + 2]
+    }
   }
 
-  // Los vértices fuera de la pared, por celdas, para buscar los de fuera que tiene encima uno de dentro o un punto.
+  // Los vértices de la cara de fuera, sin la pared, por celdas: para buscar los que tiene encima uno de dentro o un punto.
   const lado = CELDA_DE_LA_SABANA_MM / mmPorLocal
-  const clave = (x: number, y: number, z: number) => x + 4096 * (y + 4096 * z)
-  const celdas = new Map<number, number[]>()
-  for (let i = 0; i < n; i++) {
-    if (esPared(i)) continue
-    const k = clave(Math.floor(reposo[i * 3] / lado), Math.floor(reposo[i * 3 + 1] / lado), Math.floor(reposo[i * 3 + 2] / lado))
-    const lista = celdas.get(k)
-    if (lista) lista.push(i)
-    else celdas.set(k, [i])
-  }
-  const memoria = new Int32Array(n).fill(-2)
-  const cercano = (i: number): number => {
-    if (memoria[i] !== -2) return memoria[i]
-    const cx = Math.floor(reposo[i * 3] / lado), cy = Math.floor(reposo[i * 3 + 1] / lado), cz = Math.floor(reposo[i * 3 + 2] / lado)
-    let mejor = -1
-    let mejorD = Infinity
+  const celdas = celdasDe(reposo, lado, (i) => !deLaPared[i] && !deDentro[i])
+  /**
+   * Los vértices de las 125 celdas alrededor de una, juntos y en orden. La falda de una herida pregunta miles de veces por
+   * cuadro desde las mismas pocas celdas: se juntan la primera vez.
+   */
+  const vecindarios = new Map<number, Int32Array>()
+  const vecindario = (px: number, py: number, pz: number): Int32Array => {
+    const cx = Math.floor(px / lado), cy = Math.floor(py / lado), cz = Math.floor(pz / lado)
+    const clave = cx + 4096 * (cy + 4096 * cz)
+    const guardado = vecindarios.get(clave)
+    if (guardado) return guardado
+    const lista: number[] = []
     // Dos celdas a cada lado: hasta 6 mm, el grosor máximo de la piel (`GROSOR_MAXIMO_DE_LA_PIEL_MM`).
     for (let dx = -2; dx <= 2; dx++) {
       for (let dy = -2; dy <= 2; dy++) {
         for (let dz = -2; dz <= 2; dz++) {
-          for (const j of celdas.get(clave(cx + dx, cy + dy, cz + dz)) ?? []) {
-            if (j === i || esDentro(j)) continue
-            const d = Math.hypot(reposo[j * 3] - reposo[i * 3], reposo[j * 3 + 1] - reposo[i * 3 + 1], reposo[j * 3 + 2] - reposo[i * 3 + 2])
-            if (d < mejorD) {
-              mejorD = d
-              mejor = j
-            }
-          }
+          const c = celdas.tabla.buscar(cx + dx, cy + dy, cz + dz)
+          if (c < 0) continue
+          for (let e = celdas.inicio[c]; e < celdas.inicio[c + 1]; e++) lista.push(celdas.vertices[e])
         }
+      }
+    }
+    const nuevo = Int32Array.from(lista)
+    vecindarios.set(clave, nuevo)
+    return nuevo
+  }
+  const memoria = new Int32Array(n).fill(-2)
+  const cercano = (i: number): number => {
+    if (memoria[i] !== -2) return memoria[i]
+    const px = reposo[i * 3], py = reposo[i * 3 + 1], pz = reposo[i * 3 + 2]
+    let mejor = -1
+    let mejorD = Infinity
+    const cerca = vecindario(px, py, pz)
+    for (let e = 0; e < cerca.length; e++) {
+      const j = cerca[e]
+      if (j === i) continue
+      const rx = reposo[j * 3] - px, ry = reposo[j * 3 + 1] - py, rz = reposo[j * 3 + 2] - pz
+      const d = rx * rx + ry * ry + rz * rz
+      if (d < mejorD) {
+        mejorD = d
+        mejor = j
       }
     }
     memoria[i] = mejor
     return mejor
   }
   const sigma = SIGMA_DE_LA_CARA_DE_DENTRO_MM / mmPorLocal
+  const sigma2 = sigma * sigma
+  const reparto: Reparto = { de: new Int32Array(64), pesos: new Float32Array(64), cuantos: 0, alto: 0 }
+  let crudos = new Float64Array(64)
   /**
    * Los vértices de la cara de fuera en reposo alrededor de la recta que pasa por (px, py, pz) con dirección (ex, ey, ez),
    * con su peso por lo que se separan de ella de lado, y lo que quedan por encima del punto a lo largo de ella, pesado.
-   * `null` si no hay ninguno a su alcance.
+   * `null` si no hay ninguno a su alcance. Reescribe siempre el mismo `reparto`.
    */
-  const alrededorDe = (px: number, py: number, pz: number, ex: number, ey: number, ez: number) => {
-    const cx = Math.floor(px / lado), cy = Math.floor(py / lado), cz = Math.floor(pz / lado)
-    const de: number[] = []
-    const pesos: number[] = []
+  const alrededorDe = (px: number, py: number, pz: number, ex: number, ey: number, ez: number): Reparto | null => {
+    const cerca = vecindario(px, py, pz)
+    if (cerca.length > crudos.length) {
+      crudos = new Float64Array(cerca.length * 2)
+      reparto.de = new Int32Array(cerca.length * 2)
+      reparto.pesos = new Float32Array(cerca.length * 2)
+    }
+    let cuantos = 0
     let total = 0
     let alto = 0
-    for (let dx = -2; dx <= 2; dx++) {
-      for (let dy = -2; dy <= 2; dy++) {
-        for (let dz = -2; dz <= 2; dz++) {
-          for (const j of celdas.get(clave(cx + dx, cy + dy, cz + dz)) ?? []) {
-            if (esDentro(j)) continue
-            const rx = reposo[j * 3] - px, ry = reposo[j * 3 + 1] - py, rz = reposo[j * 3 + 2] - pz
-            const sobre = rx * ex + ry * ey + rz * ez
-            // De lado, lo que se separa de esa recta: es lo que cuenta para repartir, no la distancia en el aire, que a 3 mm
-            // de grosor es casi la misma para el de encima y para sus vecinos.
-            const lado2 = rx * rx + ry * ry + rz * rz - sobre * sobre
-            if (lado2 > 9 * sigma * sigma) continue
-            const peso = Math.exp(-lado2 / (sigma * sigma))
-            de.push(j)
-            pesos.push(peso)
-            total += peso
-            alto += peso * sobre
-          }
-        }
-      }
+    for (let e = 0; e < cerca.length; e++) {
+      const j = cerca[e]
+      const rx = reposo[j * 3] - px, ry = reposo[j * 3 + 1] - py, rz = reposo[j * 3 + 2] - pz
+      const sobre = rx * ex + ry * ey + rz * ez
+      // De lado, lo que se separa de esa recta: es lo que cuenta para repartir, no la distancia en el aire, que a 3 mm
+      // de grosor es casi la misma para el de encima y para sus vecinos.
+      const lado2 = rx * rx + ry * ry + rz * rz - sobre * sobre
+      if (lado2 > 9 * sigma2) continue
+      const peso = Math.exp(-lado2 / sigma2)
+      reparto.de[cuantos] = j
+      crudos[cuantos++] = peso
+      total += peso
+      alto += peso * sobre
     }
     if (total <= 0) return null
-    return { de: Int32Array.from(de), pesos: Float32Array.from(pesos, (p) => p / total), alto: (alto / total) * mmPorLocal }
+    for (let e = 0; e < cuantos; e++) reparto.pesos[e] = crudos[e] / total
+    reparto.cuantos = cuantos
+    reparto.alto = (alto / total) * mmPorLocal
+    return reparto
   }
-  const colgados = new Map<number, { de: Int32Array; pesos: Float32Array; grosor: number } | null>()
-  const colgado = (i: number) => {
-    if (colgados.has(i)) return colgados.get(i) ?? null
+  const colgados = new Map<number, Colgado | null>()
+  const colgado = (i: number): Colgado | null => {
+    const guardado = colgados.get(i)
+    if (guardado !== undefined) return guardado
     const arriba = cercano(i)
     if (arriba < 0) {
       colgados.set(i, null)
@@ -682,12 +771,14 @@ function sabanaDe(
     }
     // La recta que sube desde el vértice: la de la sábana en el de fuera que tiene más cerca.
     const ex = direccion[arriba * 3], ey = direccion[arriba * 3 + 1], ez = direccion[arriba * 3 + 2]
-    const reparto = alrededorDe(reposo[i * 3], reposo[i * 3 + 1], reposo[i * 3 + 2], ex, ey, ez)
-    const salida = reparto
-      ? { de: reparto.de, pesos: reparto.pesos, grosor: reparto.alto }
+    const r = alrededorDe(reposo[i * 3], reposo[i * 3 + 1], reposo[i * 3 + 2], ex, ey, ez)
+    const salida: Colgado = r
+      ? { de: r.de.slice(0, r.cuantos), pesos: r.pesos.slice(0, r.cuantos), cuantos: r.cuantos, alto: r.alto, grosor: r.alto }
       : {
           de: Int32Array.of(arriba),
           pesos: Float32Array.of(1),
+          cuantos: 1,
+          alto: 0,
           grosor:
             ((reposo[arriba * 3] - reposo[i * 3]) * ex + (reposo[arriba * 3 + 1] - reposo[i * 3 + 1]) * ey + (reposo[arriba * 3 + 2] - reposo[i * 3 + 2]) * ez) *
             mmPorLocal,
@@ -696,15 +787,172 @@ function sabanaDe(
     return salida
   }
   const encimaDe = (x: number, y: number, z: number, i: number) => {
-    const arriba = esDentro(i) || esPared(i) ? cercano(i) : i
+    const arriba = deDentro[i] || deLaPared[i] ? cercano(i) : i
     if (arriba < 0) return null
     return alrededorDe(x, y, z, direccion[arriba * 3], direccion[arriba * 3 + 1], direccion[arriba * 3 + 2])
   }
   const sinGemelos: readonly number[] = []
   const gemelos = (i: number): readonly number[] => grupoDe.get(i) ?? sinGemelos
-  const sabana = { reposo, direccion, cercano, colgado, gemelos, encimaDe }
+  const sabana = { reposo, direccion, deDentro, deLaPared, cercano, colgado, gemelos, encimaDe }
   SABANAS.set(g, sabana)
   return sabana
+}
+
+/**
+ * El bulto de la piel en reposo: cuánto sube cada vértice que puede subir, ya tendida y alisada, antes de mirar dónde lo
+ * llevó la herida. Solo depende de la piel en reposo y de lo que la empuja.
+ *
+ * Se guarda porque es casi todo el trabajo, y porque lo que más se repite —la herida que se abre sola al cortar, un
+ * separador que se arrastra— no lo cambia: con la piel en reposo quieta y el hueso quieto, cada cuadro volvía a calcular
+ * lo mismo. En la pierna del caso 4 eran 40 de los 55 ms de cada cuadro (D-483).
+ */
+interface TiendaDeLaPiel {
+  reposo: Float32Array
+  puntos: Float32Array
+  matriz: THREE.Matrix4
+  mmPorUnidad: number
+  candidatos: Int32Array
+  pared: Int32Array
+  /** Por candidato: hacia dónde sube, en coordenadas de la malla, y cuánto, en mm. */
+  direcciones: Float32Array
+  sube: Float32Array
+  /** Los candidatos de la cara de dentro, y de qué cuelga cada uno. */
+  deLaCaraDeDentro: Int32Array
+  colgadoDe: (Colgado | null)[]
+  msDeLaCuenta: number
+}
+const TIENDAS = new WeakMap<THREE.BufferGeometry, TiendaDeLaPiel>()
+
+const iguales = (a: Float32Array, b: Float32Array): boolean => {
+  if (a.length !== b.length) return false
+  for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return false
+  return true
+}
+
+function tiendaDe(
+  malla: THREE.Mesh,
+  sabana: SabanaDeLaPiel,
+  reposo: Float32Array,
+  puntos: Float32Array,
+  mmPorUnidad: number,
+  vertices: number,
+  candidatoDe: Int32Array,
+): TiendaDeLaPiel {
+  const g = malla.geometry
+  const guardada = TIENDAS.get(g)
+  // Con la piel sin cortar ni abultar, su reposo es el propio arreglo que se va a abultar: mañana tendrá otras cifras en el
+  // mismo sitio, y guardado por su referencia parecería que no cambió.
+  const seEscribeEncima = reposo === g.getAttribute('position')?.array
+  if (
+    guardada &&
+    !seEscribeEncima &&
+    guardada.reposo === reposo &&
+    guardada.mmPorUnidad === mmPorUnidad &&
+    guardada.matriz.equals(malla.matrixWorld) &&
+    iguales(guardada.puntos, puntos)
+  ) {
+    return guardada
+  }
+  // La caja de lo que empuja, en coordenadas de la malla: solo los vértices de dentro pueden subir. Se agranda lo que puede
+  // estar un vértice de un punto que todavía lo empuja: el alcance hacia fuera y el radio de lado.
+  const aLocal = malla.matrixWorld.clone().invert()
+  const caja = new THREE.Box3()
+  const q = new THREE.Vector3()
+  for (let i = 0; i < puntos.length; i += 3) caja.expandByPoint(q.set(puntos[i], puntos[i + 1], puntos[i + 2]))
+  caja.expandByScalar(Math.hypot(ALCANCE_MM, RADIO_DEL_ABULTAMIENTO_MM))
+  caja.min.divideScalar(mmPorUnidad)
+  caja.max.divideScalar(mmPorUnidad)
+  caja.applyMatrix4(aLocal)
+
+  const dentroDeLaCaja: number[] = []
+  const deLaPared: number[] = []
+  for (let i = 0; i < vertices; i++) {
+    const x = reposo[i * 3], y = reposo[i * 3 + 1], z = reposo[i * 3 + 2]
+    if (x < caja.min.x || x > caja.max.x || y < caja.min.y || y > caja.max.y || z < caja.min.z || z > caja.max.z) continue
+    // La pared de una herida mira de lado, a la herida: subirla por su normal la metería en el hueco. Va con la piel que
+    // tiene encima o debajo, la de su labio.
+    if (sabana.deLaPared[i]) deLaPared.push(i)
+    else dentroDeLaCaja.push(i)
+  }
+  const candidatos = Int32Array.from(dentroDeLaCaja)
+  const n = candidatos.length
+  const tienda: TiendaDeLaPiel = {
+    reposo,
+    puntos,
+    matriz: malla.matrixWorld.clone(),
+    mmPorUnidad,
+    candidatos,
+    pared: Int32Array.from(deLaPared),
+    direcciones: new Float32Array(n * 3),
+    sube: new Float32Array(n),
+    deLaCaraDeDentro: new Int32Array(0),
+    colgadoDe: [],
+    msDeLaCuenta: 0,
+  }
+  if (!seEscribeEncima) TIENDAS.set(g, tienda)
+  if (n === 0) return tienda
+
+  const direcciones = tienda.direcciones
+  const posiciones = new Float32Array(n * 3)
+  const haciaFuera = new Float32Array(n * 3)
+  const holguras = new Float32Array(n)
+  const deLaCaraDeDentro: number[] = []
+  const v = new THREE.Vector3()
+  const d = new THREE.Vector3()
+  for (let k = 0; k < n; k++) {
+    const i = candidatos[k]
+    v.set(reposo[i * 3], reposo[i * 3 + 1], reposo[i * 3 + 2]).applyMatrix4(malla.matrixWorld).multiplyScalar(mmPorUnidad)
+    posiciones[k * 3] = v.x
+    posiciones[k * 3 + 1] = v.y
+    posiciones[k * 3 + 2] = v.z
+    const deDentro = sabana.deDentro[i] === 1
+    // La cara de dentro sube como la de fuera que tiene encima: por su propia normal, en una piel curva, las dos caras
+    // no iban paralelas y la de dentro asomaba por la de fuera en manchas grises.
+    const deFuera = deDentro ? sabana.cercano(i) : i
+    if (deFuera >= 0) d.fromArray(sabana.direccion, deFuera * 3)
+    else d.fromArray(sabana.direccion, i * 3).multiplyScalar(deDentro ? -1 : 1)
+    direcciones[k * 3] = d.x
+    direcciones[k * 3 + 1] = d.y
+    direcciones[k * 3 + 2] = d.z
+    d.transformDirection(malla.matrixWorld)
+    haciaFuera[k * 3] = d.x
+    haciaFuera[k * 3 + 1] = d.y
+    haciaFuera[k * 3 + 2] = d.z
+    holguras[k] = deDentro ? HOLGURA_DE_LA_CARA_DE_DENTRO_MM : HOLGURA_DE_LA_CARA_DE_FUERA_MM
+    if (deDentro) deLaCaraDeDentro.push(k)
+  }
+  const antes = performance.now()
+  const sube = abultamientoMm({ posiciones, haciaFuera, holguras }, puntos, { maximoMm: ABULTAMIENTO_MAXIMO_MM })
+  const vecindad = vecindadDe(g, vertices)
+  for (let k = 0; k < n; k++) candidatoDe[candidatos[k]] = k
+  tienda.deLaCaraDeDentro = Int32Array.from(deLaCaraDeDentro)
+  tienda.colgadoDe = deLaCaraDeDentro.map((k) => sabana.colgado(candidatos[k]))
+  // Y se tiende alrededor, por las aristas de la piel: de un vértice a sus vecinos que también se miraron.
+  const verticeDe = (t: number, e: number) => (vecindad.indices ? vecindad.indices[t * 3 + e] : t * 3 + e)
+  const vecinosDe = (k: number, visitar: (j: number) => void) => {
+    const i = candidatos[k]
+    for (let j = vecindad.inicio[i]; j < vecindad.inicio[i + 1]; j++) {
+      const t = vecindad.triangulos[j]
+      for (let e = 0; e < 3; e++) {
+        const otro = candidatoDe[verticeDe(t, e)]
+        if (otro >= 0 && otro !== k) visitar(otro)
+      }
+    }
+    // Y a través de las heridas, como si no estuvieran: de un labio a su gemelo del otro (D-421).
+    for (const j of sabana.gemelos(i)) {
+      const otro = candidatoDe[j]
+      if (otro >= 0 && otro !== k) visitar(otro)
+    }
+  }
+  // Tendida, alisada y vuelta a tender (D-421): ver `alisarLaTienda`.
+  const pide = sube.slice()
+  tenderLaPiel(sube, posiciones, vecinosDe)
+  alisarLaTienda(sube, pide, vecinosDe)
+  tenderLaPiel(sube, posiciones, vecinosDe)
+  for (let k = 0; k < n; k++) candidatoDe[candidatos[k]] = -1
+  tienda.sube = sube
+  tienda.msDeLaCuenta = performance.now() - antes
+  return tienda
 }
 
 /** Abulta una piel con esos puntos, o la devuelve a su base si ya no hace falta. Devuelve si cambió. */
@@ -727,103 +975,30 @@ function abultarUnaPiel(malla: THREE.Mesh, puntos: Float32Array, mmPorUnidad: nu
   }
   const base = sigue ? sigue.base : (atributo.array as Float32Array)
   const normalesBase = sigue ? sigue.normales : flotantesDe(normal)
-
-  // La caja de lo que empuja, en coordenadas de la malla: solo los vértices de dentro pueden subir. Se agranda lo que puede
-  // estar un vértice de un punto que todavía lo empuja: el alcance hacia fuera y el radio de lado.
   malla.updateWorldMatrix(true, false)
-  const aLocal = malla.matrixWorld.clone().invert()
   const escala = (malla.matrixWorld.getMaxScaleOnAxis() || 1) * mmPorUnidad
-  const caja = new THREE.Box3()
-  const q = new THREE.Vector3()
-  for (let i = 0; i < puntos.length; i += 3) caja.expandByPoint(q.set(puntos[i], puntos[i + 1], puntos[i + 2]))
-  caja.expandByScalar(Math.hypot(ALCANCE_MM, RADIO_DEL_ABULTAMIENTO_MM))
-  caja.min.divideScalar(mmPorUnidad)
-  caja.max.divideScalar(mmPorUnidad)
-  caja.applyMatrix4(aLocal)
 
   const pared = g.getAttribute(ATRIBUTO_DE_LA_PARED) as THREE.BufferAttribute | undefined
   // La piel se abulta como una sábana, desde su reposo (D-421): la cuenta se hace con la piel cerrada y sin bulto, y lo que
   // sube cada vértice se suma a donde esté ahora, con la herida abierta o apartada. Ver `sabanaDe`.
   const reposo = reposoDeLaPiel(malla, base, atributo.count)
   const sabana = sabanaDe(g, reposo, pared, dentro, escala)
-  const candidatos: number[] = []
-  const deLaPared: number[] = []
-  for (let i = 0; i < atributo.count; i++) {
-    const x = reposo[i * 3], y = reposo[i * 3 + 1], z = reposo[i * 3 + 2]
-    if (x < caja.min.x || x > caja.max.x || y < caja.min.y || y > caja.max.y || z < caja.min.z || z > caja.max.z) continue
-    // La pared de una herida mira de lado, a la herida: subirla por su normal la metería en el hueco. Va con la piel que
-    // tiene encima o debajo, la de su labio.
-    if (pared && pared.getX(i) > 0) {
-      deLaPared.push(i)
-      continue
-    }
-    candidatos.push(i)
-  }
+  const candidatoDe = candidatoDeCadaVertice(g, atributo.count)
+  const { candidatos, pared: deLaPared, direcciones, sube, deLaCaraDeDentro, colgadoDe, msDeLaCuenta } = tiendaDe(
+    malla,
+    sabana,
+    reposo,
+    puntos,
+    mmPorUnidad,
+    atributo.count,
+    candidatoDe,
+  )
 
   let desplazamientos = new Float32Array(0)
-  const vertices: number[] = []
+  let vertices: number[] = []
   if (candidatos.length > 0) {
     const n = candidatos.length
-    const posiciones = new Float32Array(n * 3)
-    const haciaFuera = new Float32Array(n * 3)
-    const direcciones = new Float32Array(n * 3)
-    const holguras = new Float32Array(n)
-    const v = new THREE.Vector3()
-    const d = new THREE.Vector3()
-    candidatos.forEach((i, k) => {
-      v.set(reposo[i * 3], reposo[i * 3 + 1], reposo[i * 3 + 2]).applyMatrix4(malla.matrixWorld).multiplyScalar(mmPorUnidad)
-      posiciones[k * 3] = v.x
-      posiciones[k * 3 + 1] = v.y
-      posiciones[k * 3 + 2] = v.z
-      const deDentro = dentro.getX(i) > 0.5
-      // La cara de dentro sube como la de fuera que tiene encima: por su propia normal, en una piel curva, las dos caras
-      // no iban paralelas y la de dentro asomaba por la de fuera en manchas grises.
-      const deFuera = deDentro ? sabana.cercano(i) : i
-      if (deFuera >= 0) d.fromArray(sabana.direccion, deFuera * 3)
-      else d.fromArray(sabana.direccion, i * 3).multiplyScalar(deDentro ? -1 : 1)
-      direcciones[k * 3] = d.x
-      direcciones[k * 3 + 1] = d.y
-      direcciones[k * 3 + 2] = d.z
-      d.transformDirection(malla.matrixWorld)
-      haciaFuera[k * 3] = d.x
-      haciaFuera[k * 3 + 1] = d.y
-      haciaFuera[k * 3 + 2] = d.z
-      holguras[k] = deDentro ? HOLGURA_DE_LA_CARA_DE_DENTRO_MM : HOLGURA_DE_LA_CARA_DE_FUERA_MM
-    })
-    const antes = performance.now()
-    const sube = abultamientoMm({ posiciones, haciaFuera, holguras }, puntos, { maximoMm: ABULTAMIENTO_MAXIMO_MM })
-    const vecindad = vecindadDe(g, atributo.count)
-    const candidatoDe = candidatoDeCadaVertice(g, atributo.count)
-    candidatos.forEach((i, k) => (candidatoDe[i] = k))
-    const colgadoDe: ({ de: Int32Array; pesos: Float32Array; grosor: number } | null)[] = []
-    const deLaCaraDeDentro: number[] = []
-    candidatos.forEach((i, k) => {
-      if (dentro.getX(i) <= 0.5) return
-      deLaCaraDeDentro.push(k)
-      colgadoDe.push(sabana.colgado(i))
-    })
-    // Y se tiende alrededor, por las aristas de la piel: de un vértice a sus vecinos que también se miraron.
-    const verticeDe = (t: number, e: number) => (vecindad.indices ? vecindad.indices[t * 3 + e] : t * 3 + e)
-    const vecinosDe = (k: number, visitar: (j: number) => void) => {
-      const i = candidatos[k]
-      for (let j = vecindad.inicio[i]; j < vecindad.inicio[i + 1]; j++) {
-        const t = vecindad.triangulos[j]
-        for (let e = 0; e < 3; e++) {
-          const otro = candidatoDe[verticeDe(t, e)]
-          if (otro >= 0 && otro !== k) visitar(otro)
-        }
-      }
-      // Y a través de las heridas, como si no estuvieran: de un labio a su gemelo del otro (D-421).
-      for (const j of sabana.gemelos(i)) {
-        const otro = candidatoDe[j]
-        if (otro >= 0 && otro !== k) visitar(otro)
-      }
-    }
-    // Tendida, alisada y vuelta a tender (D-421): ver `alisarLaTienda`.
-    const pide = Float32Array.from(sube)
-    tenderLaPiel(sube, posiciones, vecinosDe)
-    alisarLaTienda(sube, pide, vecinosDe)
-    tenderLaPiel(sube, posiciones, vecinosDe)
+    for (let k = 0; k < n; k++) candidatoDe[candidatos[k]] = k
     // Lo que sube cada vértice sale del sitio donde está ahora y no de donde estaba en reposo (D-421): con la herida
     // abierta, un labio está lejos de su reposo, y lo que sube es lo que pide la piel de ese sitio, leída en la sábana
     // ya tendida (`encimaDe`). Llevado pegado a cada vértice desde su reposo, la retracción de la esquina de una L junto
@@ -833,41 +1008,51 @@ function abultarUnaPiel(malla: THREE.Mesh, puntos: Float32Array, mmPorUnidad: nu
     const ahora = base
     const movidoMinimo = MOVIDO_PARA_LEER_LA_SABANA_MM / escala
     const desplazamientos3 = new Float32Array(n * 3)
-    const subeEn = (r: { de: Int32Array; pesos: Float32Array }): [number, number, number] => {
-      let x = 0, y = 0, z = 0
-      for (let e = 0; e < r.de.length; e++) {
+    /** Lo que sube un reparto, en mm: se escribe en estas tres y no en un arreglo nuevo por vértice. */
+    let subeX = 0, subeY = 0, subeZ = 0
+    const subeEn = (r: Reparto) => {
+      subeX = 0
+      subeY = 0
+      subeZ = 0
+      for (let e = 0; e < r.cuantos; e++) {
         const j = r.de[e]
         const kj = candidatoDe[j]
         if (kj < 0) continue
         const largo = r.pesos[e] * sube[kj]
-        x += sabana.direccion[j * 3] * largo
-        y += sabana.direccion[j * 3 + 1] * largo
-        z += sabana.direccion[j * 3 + 2] * largo
+        subeX += sabana.direccion[j * 3] * largo
+        subeY += sabana.direccion[j * 3 + 1] * largo
+        subeZ += sabana.direccion[j * 3 + 2] * largo
       }
-      return [x, y, z]
     }
-    const seMovio = (i: number) =>
-      Math.hypot(ahora[i * 3] - reposo[i * 3], ahora[i * 3 + 1] - reposo[i * 3 + 1], ahora[i * 3 + 2] - reposo[i * 3 + 2]) > movidoMinimo
+    const seMovio = (i: number) => {
+      const dx = ahora[i * 3] - reposo[i * 3], dy = ahora[i * 3 + 1] - reposo[i * 3 + 1], dz = ahora[i * 3 + 2] - reposo[i * 3 + 2]
+      return Math.sqrt(dx * dx + dy * dy + dz * dz) > movidoMinimo
+    }
     const hastaDondeSeLee = LO_QUE_SE_LEE_DONDE_ESTA_MM / escala
     /** Dónde se lee la sábana para el vértice `i`: donde está, o a `LO_QUE_SE_LEE_DONDE_ESTA_MM` de su reposo hacia allí. */
     const leerEn = (i: number) => {
       const dx = ahora[i * 3] - reposo[i * 3], dy = ahora[i * 3 + 1] - reposo[i * 3 + 1], dz = ahora[i * 3 + 2] - reposo[i * 3 + 2]
-      const largo = Math.hypot(dx, dy, dz)
+      const largo = Math.sqrt(dx * dx + dy * dy + dz * dz)
       const k = largo > hastaDondeSeLee ? hastaDondeSeLee / largo : 1
       return sabana.encimaDe(reposo[i * 3] + dx * k, reposo[i * 3 + 1] + dy * k, reposo[i * 3 + 2] + dz * k, i)
     }
     // Primero la cara de fuera, que es la que manda; se guarda aparte para que la de dentro lea la de fuera sin mezclar.
     const finalDe = new Float32Array(n)
-    candidatos.forEach((i, k) => {
-      if (dentro.getX(i) > 0.5) return
-      let v: [number, number, number] = [direcciones[k * 3] * sube[k], direcciones[k * 3 + 1] * sube[k], direcciones[k * 3 + 2] * sube[k]]
-      if (seMovio(i)) {
-        const r = leerEn(i)
-        if (r) v = subeEn(r)
+    for (let k = 0; k < n; k++) {
+      const i = candidatos[k]
+      if (sabana.deDentro[i]) continue
+      const r = seMovio(i) ? leerEn(i) : null
+      if (r) subeEn(r)
+      else {
+        subeX = direcciones[k * 3] * sube[k]
+        subeY = direcciones[k * 3 + 1] * sube[k]
+        subeZ = direcciones[k * 3 + 2] * sube[k]
       }
-      desplazamientos3.set([v[0] / escala, v[1] / escala, v[2] / escala], k * 3)
-      finalDe[k] = Math.hypot(v[0], v[1], v[2])
-    })
+      desplazamientos3[k * 3] = subeX / escala
+      desplazamientos3[k * 3 + 1] = subeY / escala
+      desplazamientos3[k * 3 + 2] = subeZ / escala
+      finalDe[k] = Math.sqrt(subeX * subeX + subeY * subeY + subeZ * subeZ)
+    }
     // La cara de dentro, con techo: sube lo suyo —más que la de fuera sobre el hueso, porque está más cerca de él y la
     // grasa se aplasta (D-331)— o lo de la de fuera que tiene encima, lo que sea más, pero nunca tanto que quede a menos
     // de la dermis de ella. Cada cara se tiende por su lado, y en la falda del bulto la de dentro, que parte de una cima
@@ -875,36 +1060,42 @@ function abultarUnaPiel(malla: THREE.Mesh, puntos: Float32Array, mmPorUnidad: nu
     // 4 mm por encima de la de fuera: una mancha gris de dos dedos, el «vidrio» que se veía a un lado del corte. Se probó
     // a pedirle a la de fuera lo que necesitaba la de dentro y tender las dos juntas: la de fuera se llenó de bultos de un
     // centímetro, uno por cada racimo de vértices que se subía de golpe.
-    deLaCaraDeDentro.forEach((k, m) => {
+    for (let m = 0; m < deLaCaraDeDentro.length; m++) {
+      const k = deLaCaraDeDentro[m]
       const c = colgadoDe[m]
       const i = candidatos[k]
-      if (!c) {
-        desplazamientos3.set([direcciones[k * 3] * (sube[k] / escala), direcciones[k * 3 + 1] * (sube[k] / escala), direcciones[k * 3 + 2] * (sube[k] / escala)], k * 3)
-        finalDe[k] = sube[k]
-        return
+      // Cuánto sube al final, por milímetro de la dirección que le toca.
+      let final = sube[k]
+      let ex = direcciones[k * 3], ey = direcciones[k * 3 + 1], ez = direcciones[k * 3 + 2]
+      if (c) {
+        subeEn(seMovio(i) ? (leerEn(i) ?? c) : c)
+        const encima = Math.sqrt(subeX * subeX + subeY * subeY + subeZ * subeZ)
+        const techo = encima + c.grosor - DERMIS_DE_LA_SABANA_MM
+        final = Math.max(0, Math.min(Math.max(sube[k], encima), techo))
+        // Hacia donde sube la de fuera que tiene encima; si esa no sube, por la suya, que es la misma de la sábana.
+        if (encima > 1e-6) {
+          ex = subeX / encima
+          ey = subeY / encima
+          ez = subeZ / encima
+        }
       }
-      const r = seMovio(i) ? (leerEn(i) ?? c) : c
-      const [x, y, z] = subeEn(r)
-      const encima = Math.hypot(x, y, z)
-      const techo = encima + c.grosor - DERMIS_DE_LA_SABANA_MM
-      const final = Math.max(0, Math.min(Math.max(sube[k], encima), techo))
-      // Hacia donde sube la de fuera que tiene encima; si esa no sube, por la suya, que es la misma de la sábana.
-      if (encima > 1e-6) desplazamientos3.set([(x / encima) * (final / escala), (y / encima) * (final / escala), (z / encima) * (final / escala)], k * 3)
-      else desplazamientos3.set([direcciones[k * 3] * (final / escala), direcciones[k * 3 + 1] * (final / escala), direcciones[k * 3 + 2] * (final / escala)], k * 3)
+      desplazamientos3[k * 3] = ex * (final / escala)
+      desplazamientos3[k * 3 + 1] = ey * (final / escala)
+      desplazamientos3[k * 3 + 2] = ez * (final / escala)
       finalDe[k] = final
-    })
-    for (const i of candidatos) candidatoDe[i] = -1
+    }
+    for (let k = 0; k < n; k++) candidatoDe[candidatos[k]] = -1
     if (cuenta) {
       cuenta.candidatos += n
-      cuenta.msDeLaCuenta += performance.now() - antes
+      cuenta.msDeLaCuenta += msDeLaCuenta
     }
     const lista: number[] = []
-    candidatos.forEach((i, k) => {
+    for (let k = 0; k < n; k++) {
       // Menos de una décima de milímetro no se ve, y cada vértice de más es una normal que rehacer.
-      if (finalDe[k] < 0.1) return
-      vertices.push(i)
+      if (finalDe[k] < 0.1) continue
+      vertices.push(candidatos[k])
       lista.push(desplazamientos3[k * 3], desplazamientos3[k * 3 + 1], desplazamientos3[k * 3 + 2])
-    })
+    }
     // La pared, con su labio: lo que sube el vértice de la piel que tiene al lado **ahora**, que es el de su labio de arriba
     // o el de abajo. Antes se quedaba quieta mientras la piel de al lado subía hasta 30 mm. Y no el más cercano en reposo:
     // ahí los dos labios están en el mismo sitio, y con la herida abierta la mitad de la pared tomaba lo que sube el labio
@@ -913,13 +1104,21 @@ function abultarUnaPiel(malla: THREE.Mesh, puntos: Float32Array, mmPorUnidad: nu
     if (deLaPared.length > 0) {
       const ladoAhora = CELDA_DE_LA_SABANA_MM / escala
       const claveAhora = (x: number, y: number, z: number) => x + 4096 * (y + 4096 * z)
+      // Solo importan las celdas que toca la pared o sus vecinas: repartir toda la piel del bulto costaba más que buscar.
+      const interesan = new Set<number>()
+      for (const i of deLaPared) {
+        const cx = Math.floor(ahora[i * 3] / ladoAhora), cy = Math.floor(ahora[i * 3 + 1] / ladoAhora), cz = Math.floor(ahora[i * 3 + 2] / ladoAhora)
+        for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) for (let dz = -1; dz <= 1; dz++) interesan.add(claveAhora(cx + dx, cy + dy, cz + dz))
+      }
       const celdasAhora = new Map<number, number[]>()
-      candidatos.forEach((i, k) => {
+      for (let k = 0; k < n; k++) {
+        const i = candidatos[k]
         const c = claveAhora(Math.floor(ahora[i * 3] / ladoAhora), Math.floor(ahora[i * 3 + 1] / ladoAhora), Math.floor(ahora[i * 3 + 2] / ladoAhora))
-        const lista = celdasAhora.get(c)
-        if (lista) lista.push(k)
+        if (!interesan.has(c)) continue
+        const enLaCelda = celdasAhora.get(c)
+        if (enLaCelda) enLaCelda.push(k)
         else celdasAhora.set(c, [k])
-      })
+      }
       for (const i of deLaPared) {
         const cx = Math.floor(ahora[i * 3] / ladoAhora), cy = Math.floor(ahora[i * 3 + 1] / ladoAhora), cz = Math.floor(ahora[i * 3 + 2] / ladoAhora)
         let mejor = -1
@@ -927,9 +1126,12 @@ function abultarUnaPiel(malla: THREE.Mesh, puntos: Float32Array, mmPorUnidad: nu
         for (let dx = -1; dx <= 1; dx++) {
           for (let dy = -1; dy <= 1; dy++) {
             for (let dz = -1; dz <= 1; dz++) {
-              for (const k of celdasAhora.get(claveAhora(cx + dx, cy + dy, cz + dz)) ?? []) {
+              const enLaCelda = celdasAhora.get(claveAhora(cx + dx, cy + dy, cz + dz))
+              if (!enLaCelda) continue
+              for (const k of enLaCelda) {
                 const j = candidatos[k]
-                const d = Math.hypot(ahora[j * 3] - ahora[i * 3], ahora[j * 3 + 1] - ahora[i * 3 + 1], ahora[j * 3 + 2] - ahora[i * 3 + 2])
+                const rx = ahora[j * 3] - ahora[i * 3], ry = ahora[j * 3 + 1] - ahora[i * 3 + 1], rz = ahora[j * 3 + 2] - ahora[i * 3 + 2]
+                const d = rx * rx + ry * ry + rz * rz
                 if (d < mejorD) {
                   mejorD = d
                   mejor = k
@@ -956,14 +1158,14 @@ function abultarUnaPiel(malla: THREE.Mesh, puntos: Float32Array, mmPorUnidad: nu
   const cortes = cadenaDeLaMalla(malla).map((h) => h.corte)
   const corte = cortes.at(-1)
   if (corte && vertices.length > 0 && corte.posiciones.length === base.length) {
-    const conBulto = Float32Array.from(base)
+    const conBulto = base.slice()
     vertices.forEach((i, k) => {
       conBulto[i * 3] += desplazamientos[k * 3]
       conBulto[i * 3 + 1] += desplazamientos[k * 3 + 1]
       conBulto[i * 3 + 2] += desplazamientos[k * 3 + 2]
     })
     if (enderezarPosiciones(cortes, conBulto)) {
-      vertices.length = 0
+      vertices = []
       const lista: number[] = []
       for (let i = 0; i < base.length / 3; i++) {
         const dx = conBulto[i * 3] - base[i * 3]
@@ -991,7 +1193,7 @@ function abultarUnaPiel(malla: THREE.Mesh, puntos: Float32Array, mmPorUnidad: nu
     atributo,
     version: atributo.version,
     versionDeLaBase: atributo.version,
-    base: Float32Array.from(atributo.array as Float32Array),
+    base: (atributo.array as Float32Array).slice(),
     normales: normalesBase,
     vertices: new Uint32Array(0),
     desplazamientos: new Float32Array(0),

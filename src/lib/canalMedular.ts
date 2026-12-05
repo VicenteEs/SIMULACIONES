@@ -25,6 +25,8 @@
  * Va sin three, como `aspectoAnatomico.ts`, para probarlo en node con mallas hechas a mano.
  */
 
+import { TablaDeTernas } from './tablaDeTernas'
+
 export interface OpcionesDelCanal {
   /**
    * Los ÍNDICES que se miran, como en `ejeDelHueso`: una pieza dentro de la malla fundida de su sistema. Por omisión,
@@ -74,18 +76,16 @@ export function triangulosDelCanal(
 
   // 1. Soldar: un número por posición, a la millonésima de la caja.
   const soldado = new Int32Array(vertices).fill(-1)
-  const porClave = new Map<string, number>()
-  let unicos = 0
+  const sitios = new TablaDeTernas(Math.min(vertices, triangulos * 3))
   const soldar = (v: number) => {
-    if (soldado[v] >= 0) return soldado[v]
-    const clave = `${Math.round((posiciones[v * 3] / diagonal) * 1e6)},${Math.round((posiciones[v * 3 + 1] / diagonal) * 1e6)},${Math.round((posiciones[v * 3 + 2] / diagonal) * 1e6)}`
-    let s = porClave.get(clave)
-    if (s === undefined) {
-      s = unicos++
-      porClave.set(clave, s)
+    if (soldado[v] < 0) {
+      soldado[v] = sitios.numerar(
+        Math.round((posiciones[v * 3] / diagonal) * 1e6),
+        Math.round((posiciones[v * 3 + 1] / diagonal) * 1e6),
+        Math.round((posiciones[v * 3 + 2] / diagonal) * 1e6),
+      )
     }
-    soldado[v] = s
-    return s
+    return soldado[v]
   }
 
   // 2 y 3. Juntar por vértice soldado, sin las tapas ni los triángulos sin área.
@@ -125,7 +125,7 @@ export function triangulosDelCanal(
     normalPorArea[3 * t + 1] = ny / 2
     normalPorArea[3 * t + 2] = nz / 2
     const sa = soldar(a), sb = soldar(b), sc = soldar(c)
-    while (padre.length < unicos) padre.push(padre.length)
+    while (padre.length < sitios.cuantas) padre.push(padre.length)
     unir(sa, sb)
     unir(sb, sc)
     verts[3 * t] = a

@@ -20,6 +20,7 @@ import {
   type Vec3,
 } from '@/lib/corteDeMalla'
 import { arrugasDeLaPiel, puntaDelHuso, topeDeLaRetraccionMm } from '@/lib/retraccionDelCorte'
+import { rehacerLasMedidas } from './medidasDeLaMalla'
 
 /**
  * La herida de una capa de partes blandas dentro de la escena (D-167).
@@ -530,9 +531,7 @@ export function cortarCapa(
     })
   }
   nueva.setIndex(new THREE.BufferAttribute(corte.indices, 1))
-  nueva.computeVertexNormals()
-  nueva.computeBoundingSphere()
-  nueva.computeBoundingBox()
+  rehacerLasMedidas(nueva)
 
   // El borde de la herida: dos líneas, una por labio, que siguen a los vértices.
   const segmentos = Math.max(0, corte.labios.mas.length - 1)
@@ -860,9 +859,7 @@ function recomponer(malla: THREE.Mesh) {
   const atributo = malla.geometry.getAttribute('position') as THREE.BufferAttribute
   ;(atributo.array as Float32Array).set(posiciones)
   atributo.needsUpdate = true
-  malla.geometry.computeVertexNormals()
-  malla.geometry.computeBoundingSphere()
-  malla.geometry.computeBoundingBox()
+  rehacerLasMedidas(malla.geometry)
   for (const h of cadena) actualizarBordes(h)
 }
 

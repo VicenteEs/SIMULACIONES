@@ -1,6 +1,7 @@
 import config from '@payload-config'
 import { getPayload } from 'payload'
 import { REST_GET, REST_OPTIONS } from '@payloadcms/next/routes'
+import { comprimirElModelo } from '@/lib/compresionDeModelos'
 import { conEtiqueta } from '@/lib/etiquetaDeArchivo'
 import { institucionPorSubdominio, subdominioDeLasCabeceras } from '@/lib/institucionesServidor'
 import { estaBloqueada } from '@/lib/instituciones'
@@ -50,7 +51,8 @@ import { estaBloqueada } from '@/lib/instituciones'
  * `url` que arma Payload apunta ahí. Cerrarla dejaría toda ficha sin
  * ilustraciones. Ejecuta `checkFileAccess`, así que sigue pidiendo sesión.
  * Lo que sale de ella lleva además su `ETag`, que Payload no pone, y contesta
- * 304 a quien ya tiene el archivo (D-394, `etiquetaDeArchivo.ts`).
+ * 304 a quien ya tiene el archivo (D-394, `etiquetaDeArchivo.ts`), y los modelos
+ * viajan comprimidos (D-486, `compresionDeModelos.ts`).
  *
  * Se comprobó antes de cerrar que el repositorio no usa nada más de esta API:
  * las únicas direcciones `/api/…` escritas a mano —`/api/salud`,
@@ -123,7 +125,7 @@ export async function GET(peticion: Request, contexto: Contexto): Promise<Respon
     return Response.json({ errors: [{ message: 'El plazo de esta institución terminó.' }] }, { status: 403 })
   }
   const [coleccion, , nombre] = slug as string[]
-  return conEtiqueta(peticion, await listaDeArchivos(peticion, contexto), coleccion, nombre)
+  return comprimirElModelo(peticion, await conEtiqueta(peticion, await listaDeArchivos(peticion, contexto), coleccion, nombre))
 }
 
 export async function OPTIONS(peticion: Request, contexto: Contexto): Promise<Response> {
