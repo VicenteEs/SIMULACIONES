@@ -2,6 +2,7 @@ import Link from 'next/link'
 import { LogoChessCore } from '@/components/LogoChessCore'
 import { AUTORIA } from '@/lib/autoria'
 import type { PaginaLeida } from '@/lib/mediosDeLaPagina'
+import { RUTA_DE_LA_PORTADA } from '@/lib/inicioEnMantenimiento'
 import { ruta } from '@/lib/rutas'
 import { Ancla } from './Ancla'
 import { CAPITULOS } from './capitulos'
@@ -29,7 +30,7 @@ export function PieDeVisitante({ pagina, enLaPortada = true }: { pagina: PaginaL
       <div className="p-contenedor">
         <div className="p-pie-rejilla">
           <div className="p-pie-marca">
-            <Link href="/" className="p-marca" aria-label="TraumaHub, inicio">
+            <Link href={RUTA_DE_LA_PORTADA} className="p-marca" aria-label="TraumaHub, inicio">
               <img src={ruta('/icon.png')} alt="" width={30} height={30} />
               <span>
                 TraumaHub

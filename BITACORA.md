@@ -16713,6 +16713,24 @@ El abultamiento (`abultamientoEnLaEscena.ts`) es la última capa de lo que mueve
 - (−) El caso se reconoce por su nombre. Si en producción se llama de otra forma, el interruptor no sale. Si la prueba gusta, pasa a ser un campo del caso, con su migración.
 - Los valores (7 mm de tope, los tiempos de ida y vuelta) son puestos a ojo: los tiene que mirar un traumatólogo.
 
+### D-490 · 2026-12-21 · vigente, por ahora · pedido del dueño · aparta la portada de P-007 E3 sin retirarla
+**El inicio sin sesión muestra «Página en mantenimiento», y la portada pública pasa a `/portada`.**
+
+*Lo que cambia.* En traumahub.cl y en ved, quien abre `/` sin haber entrado ve la marca, el aviso de mantenimiento y «Entrar». La portada de siempre está entera en `/portada`, con los mismos textos y fotos de «Medios de la página». `/entrar`, `/registro` y `/planes` siguen igual, y quien ya entró ve su inicio de siempre.
+
+*Cómo se deshace.* `INICIO_EN_MANTENIMIENTO` a `false` en `src/lib/inicioEnMantenimiento.ts`, y desplegar. Los enlaces de la portada y de `/planes` salen de `RUTA_DE_LA_PORTADA` y vuelven solos a `/`; `/portada` queda redirigiendo al inicio.
+
+*Por qué una constante y no una variable del `.env`.* Los dos servidores tienen que decir lo mismo y cada `.env` se edita a mano en el suyo.
+
+*Consecuencias.*
+- (+) No se borró nada, y volver es cambiar una palabra.
+- (+) Los metadatos de `/` no cambian a propósito: un `noindex` sacaría a traumahub.cl de los buscadores (D-474) y volver tarda semanas.
+- (−) `/` contesta 200 y no 503, que es lo que Google pide para un mantenimiento: una página de Next no elige su código. Si esto dura semanas, el buscador puede cambiar el extracto por el del aviso.
+- (−) `/portada` no lleva contraseña. Está cerrada a los buscadores, pero la abre quien tenga la dirección, y se llega a ella desde `/planes`, que sí sale en Google.
+- (−) Mientras dure, nadie llega al formulario de cotización desde el inicio, solo desde `/planes`.
+
+**El Dr. Cristóbal Cofré sale del equipo.** Era la única fila de la pestaña «Equipo» en los dos servidores, y se retiró de las dos bases el mismo día. Con eso deja también la pestaña interna `/equipo`, que ahora dice que todavía no hay nadie: las dos leen las mismas filas (D-277). Su foto deja de entregarse en público en ese momento (404), porque la ruta solo sirve la de quien está en el equipo; el archivo sigue en `medios`. La copia de la ficha y de la foto está en `backups/equipo-cristobal-20261221/`, fuera del repositorio. Lo que escribió o revisó en la plataforma no se tocó.
+
 ### O-014 · 2026-09-06 · alta · resuelta
 **Anotar el último acceso dejaba el inicio de sesión colgado varios minutos.**
 El gancho `afterLogin` escribía la fecha con `payload.update` sin pasarle el

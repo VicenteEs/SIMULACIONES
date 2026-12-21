@@ -20,11 +20,21 @@ test.describe('visitante sin sesión', () => {
   // La portada v2 (P-007 E3): el titular lo escribe el administrador en
   // «Medios de la página», así que no se busca por su texto sino por lo que
   // la página tiene que ofrecer siempre, entrar y cotizar.
+  //
+  // Se abre por `/portada`, que sirve con el inicio en mantenimiento y sin él:
+  // cuando se apaga, esa dirección manda a `/` (D-490).
   test('la portada invita a entrar y a cotizar, y no muestra contenido', async ({ page }) => {
-    await page.goto('/')
+    await page.goto('/portada')
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
     await expect(page.getByRole('link', { name: /^entrar$/i }).first()).toBeVisible()
     await expect(page.locator('form').filter({ has: page.getByLabel(/correo/i) })).toBeVisible()
+  })
+
+  test('el inicio deja entrar, esté o no en mantenimiento', async ({ page }) => {
+    await page.goto('/')
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
+    await page.getByRole('link', { name: /^entrar$/i }).first().click()
+    await expect(page).toHaveURL(/\/entrar$/)
   })
 
   test('los planes se ven sin sesión y llevan a cotizar', async ({ page }) => {

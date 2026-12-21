@@ -3,6 +3,7 @@
 import React, { useEffect, useId, useState } from 'react'
 import Link from 'next/link'
 import { Menu, X } from 'lucide-react'
+import { RUTA_DE_LA_PORTADA } from '@/lib/inicioEnMantenimiento'
 import { ruta } from '@/lib/rutas'
 import { Ancla } from './Ancla'
 
@@ -90,7 +91,7 @@ export function BarraDeVisitante({ textoCotizar, pagina = 'portada' }: { textoCo
   return (
     <header className="p-barra">
       <div className="p-barra-interior">
-        <Link href="/" className="p-marca" aria-label="TraumaHub, inicio">
+        <Link href={RUTA_DE_LA_PORTADA} className="p-marca" aria-label="TraumaHub, inicio">
           <img src={ruta('/icon.png')} alt="" width={30} height={30} />
           <span>
             TraumaHub

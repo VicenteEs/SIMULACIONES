@@ -7,8 +7,10 @@ import { modulosEnMantencion } from '@/lib/modulosEnMantencion'
 import { InsigniaMantencion } from '@/components/ui/InsigniaMantencion'
 import { cerradoPorMantencion, puedeVerModulo, type UsuarioSesion } from '@/access/reglas'
 import { COLUMNAS_PARA_SABERLO, dondeSeQuedo, type DondeSeQuedo } from '@/lib/dondeSeQuedo'
+import { EnMantenimiento } from '@/components/EnMantenimiento'
 import { PortadaPublica } from '@/components/portada/PortadaPublica'
 import { leerElEquipoPublico, leerLaPaginaPublica } from '@/components/portada/datos'
+import { INICIO_EN_MANTENIMIENTO } from '@/lib/inicioEnMantenimiento'
 import { ruta } from '@/lib/rutas'
 import { metadatosDeLaPagina } from '@/lib/buscadores'
 import { elServidorEstaAbierto } from '@/lib/buscadoresServidor'
@@ -26,6 +28,10 @@ export const dynamic = 'force-dynamic'
 /**
  * Título, descripción y, solo en `traumahub.cl`, la apertura a los buscadores
  * (D-474). Fuera de ese nombre hereda el `noindex` de la plantilla.
+ *
+ * Con el inicio en mantenimiento (D-490) no cambian, a propósito: un `noindex`
+ * sacaría a `traumahub.cl` de los resultados, y volver tarda semanas. Así el
+ * buscador conserva el título y la descripción de siempre.
  */
 export async function generateMetadata(): Promise<Metadata> {
   return metadatosDeLaPagina('/', await elServidorEstaAbierto())
@@ -104,7 +110,11 @@ export default async function Inicio() {
   // queda sin botón de entrar (D-156): quien no ha entrado se trata como un
   // residente. Las tarjetas de «Sobre nosotros», después de la de Chesscore,
   // son las de la pestaña «Equipo» (D-277).
+  //
+  // Mientras dure el mantenimiento del inicio, aquí sale solo su pantalla y la
+  // portada está en `/portada` (D-490).
   if (!usuario) {
+    if (INICIO_EN_MANTENIMIENTO) return <EnMantenimiento />
     const [pagina, equipo] = await Promise.all([leerLaPaginaPublica(), leerElEquipoPublico()])
     return <PortadaPublica pagina={pagina} equipo={equipo} enMantencion={enMantencion} />
   }

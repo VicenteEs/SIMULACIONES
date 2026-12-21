@@ -1,4 +1,5 @@
 import type React from 'react'
+import { RUTA_DE_LA_PORTADA } from '@/lib/inicioEnMantenimiento'
 import { ruta } from '@/lib/rutas'
 
 /**
@@ -15,11 +16,15 @@ import { ruta } from '@/lib/rutas'
  * entera es la que hace el navegador con el ancla de siempre, y esa baja bien.
  * Se pierde la navegación sin recarga entre dos páginas públicas, que aquí no
  * compra nada.
+ *
+ * La página es `RUTA_DE_LA_PORTADA` y no `/`: con el inicio en mantenimiento la
+ * portada vive en otra dirección (D-490), y `/#cotizar` llevaría a una pantalla
+ * sin formulario.
  */
 export function Ancla({
   id,
   enLaPortada,
   ...resto
 }: { id: string; enLaPortada: boolean } & Omit<React.AnchorHTMLAttributes<HTMLAnchorElement>, 'href'>) {
-  return <a href={enLaPortada ? `#${id}` : ruta(`/#${id}`)} {...resto} />
+  return <a href={enLaPortada ? `#${id}` : ruta(`${RUTA_DE_LA_PORTADA}#${id}`)} {...resto} />
 }
