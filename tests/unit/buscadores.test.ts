@@ -218,6 +218,9 @@ describe('la cabecera X-Robots-Tag de next.config.mjs', async () => {
     '/planes/otra-cosa',
     '/planesx',
     '/planes/2',
+    // Lo apartado mientras el inicio está en mantenimiento (D-490, D-491).
+    '/portada',
+    '/portada/planes',
     '/robots.txt',
     '/sitemap.xml',
   ])('%s sigue con noindex en traumahub.cl, exactamente una vez', (camino) => {

@@ -3,8 +3,8 @@ import { MallaDeNodos } from '@/components/MallaDeNodos'
 import { ruta } from '@/lib/rutas'
 
 /**
- * Lo que ve en `/` quien no ha entrado mientras el inicio está en
- * mantenimiento (D-490).
+ * Lo que ve en `/` y en `/planes` quien no ha entrado mientras el inicio está
+ * en mantenimiento (D-490, D-491).
  *
  * Usa las clases `.portada-publica` de `estilos.css`, las de la portada de una
  * sola pantalla que hubo antes de la de P-007: es la misma forma —la marca, una

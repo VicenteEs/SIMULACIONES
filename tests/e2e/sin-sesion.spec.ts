@@ -38,7 +38,7 @@ test.describe('visitante sin sesión', () => {
   })
 
   test('los planes se ven sin sesión y llevan a cotizar', async ({ page }) => {
-    await page.goto('/planes')
+    await page.goto('/portada/planes')
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
     await expect(page.getByRole('table')).toBeVisible()
   })

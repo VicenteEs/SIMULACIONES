@@ -5,7 +5,8 @@ import { createElement, type ReactElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 
 /**
- * El inicio en mantenimiento y la portada en su otra dirección (D-490).
+ * El inicio en mantenimiento, y la portada y los planes en su otra dirección
+ * (D-490, D-491).
  *
  * Se prueban las dos posiciones del interruptor, la de hoy y la de después: la
  * de después es la que nadie mira hasta el día en que se apaga, y ese día lo
@@ -20,6 +21,9 @@ vi.mock('@/lib/inicioEnMantenimiento', () => ({
   },
   get RUTA_DE_LA_PORTADA() {
     return estado.encendido ? '/portada' : '/'
+  },
+  get RUTA_DE_LOS_PLANES() {
+    return estado.encendido ? '/portada/planes' : '/planes'
   },
 }))
 vi.mock('@payload-config', () => ({ default: {} }))
@@ -40,7 +44,12 @@ vi.mock('next/navigation', () => ({
 
 const { default: Inicio, generateMetadata } = await import('@/app/(frontend)/page')
 const { default: Portada, metadata: metadatosDePortada } = await import('@/app/(frontend)/portada/page')
+const { default: Planes, generateMetadata: metadatosDePlanes } = await import('@/app/(frontend)/planes/page')
+const { default: PlanesApartados, metadata: metadatosDeApartados } = await import(
+  '@/app/(frontend)/portada/planes/page'
+)
 const { EnMantenimiento } = await import('@/components/EnMantenimiento')
+const { PaginaDePlanes } = await import('@/components/portada/PaginaDePlanes')
 const { PortadaPublica } = await import('@/components/portada/PortadaPublica')
 const { Ancla } = await import('@/components/portada/Ancla')
 
@@ -75,6 +84,24 @@ describe('qué ve en el inicio quien no ha entrado', () => {
   })
 })
 
+describe('los planes van con el inicio (D-491)', () => {
+  it('encendido, /planes avisa y los planes están en /portada/planes', async () => {
+    expect(await pintado(Planes)).toBe(EnMantenimiento)
+    expect(await pintado(PlanesApartados)).toBe(PaginaDePlanes)
+  })
+
+  it('apagado, los planes vuelven a su dirección y la otra manda allí', async () => {
+    estado.encendido = false
+    expect(await pintado(Planes)).toBe(PaginaDePlanes)
+    await expect(PlanesApartados()).rejects.toThrow('redirige a /planes')
+  })
+
+  it('a quien ya entró no se le enseña el aviso: va a su inicio', async () => {
+    estado.usuario = { id: 1 }
+    await expect(Planes()).rejects.toThrow('redirige a /')
+  })
+})
+
 describe('la pantalla de mantenimiento', () => {
   const html = renderToStaticMarkup(createElement(EnMantenimiento))
 
@@ -97,11 +124,14 @@ describe('la pantalla de mantenimiento', () => {
 describe('los buscadores', () => {
   it('el inicio no se sale de los resultados por estar en mantenimiento', async () => {
     expect((await generateMetadata()).robots).toEqual({ index: true, follow: true })
+    expect((await metadatosDePlanes()).robots).toEqual({ index: true, follow: true })
   })
 
-  it('la portada en su otra dirección no se abre: hereda el noindex de la plantilla', () => {
-    expect(metadatosDePortada.robots).toBeUndefined()
-    expect(metadatosDePortada.alternates).toBeUndefined()
+  it('lo apartado no se abre: hereda el noindex de la plantilla', () => {
+    for (const metadatos of [metadatosDePortada, metadatosDeApartados]) {
+      expect(metadatos.robots).toBeUndefined()
+      expect(metadatos.alternates).toBeUndefined()
+    }
   })
 })
 
@@ -114,13 +144,13 @@ describe('los enlaces a las secciones de la portada', () => {
     expect(desdePlanes()).toMatch(/href="[^"]*\/#cotizar"/)
   })
 
-  it('ningún componente de la portada enlaza al inicio con la dirección escrita a mano', () => {
+  it('ningún componente de la portada enlaza al inicio ni a los planes con la dirección escrita a mano', () => {
     // Funcionaría y no fallaría nada: el visitante que pulsa el logotipo saldría de la portada a la pantalla de
     // mantenimiento, y «Cotizar» lo dejaría en una página sin formulario.
     const carpeta = join(process.cwd(), 'src', 'components', 'portada')
     for (const archivo of readdirSync(carpeta).filter((a) => a.endsWith('.tsx'))) {
       const sinComentarios = readFileSync(join(carpeta, archivo), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '')
-      expect(sinComentarios, archivo).not.toMatch(/href="\/"|ruta\([`'"]\/#/)
+      expect(sinComentarios, archivo).not.toMatch(/href="\/(planes)?"|ruta\([`'"]\/#/)
     }
   })
 })

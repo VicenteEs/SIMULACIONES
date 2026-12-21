@@ -8,7 +8,8 @@ la pide la propia persona en `/registro`, y queda pendiente hasta que la revisen
 formulario «Cotizar» que llega a la pestaña *Cotizaciones* del panel, y las
 pantallas para entrar y pedir la cuenta (D-236); el contenido, nunca. Desde el
 2026-12-21, y por ahora, el inicio sin sesión dice «Página en mantenimiento» y
-la portada está en `/portada`; se deshace con una constante (D-490). Las fotos
+`/planes` también; las dos páginas están en `/portada` y `/portada/planes`, y se
+deshace con una constante (D-490, D-491). Las fotos
 y los textos de esas dos páginas se cambian desde *Medios de la página*, sin
 tocar código (D-235). El correo que manda la plataforma está en
 `docs/CORREO.md`.

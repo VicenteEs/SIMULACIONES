@@ -22,7 +22,7 @@ export const metadata: Metadata = metadatosDeLaPagina('/', false)
  * de siempre, con los mismos textos y fotos de «Medios de la página», en otra
  * dirección.
  *
- * Se ve igual con sesión que sin ella, como `/planes`. Cuando el mantenimiento
+ * Se ve igual con sesión que sin ella. Cuando el mantenimiento
  * termina, esta dirección manda a `/` en vez de desaparecer.
  */
 export default async function Portada() {

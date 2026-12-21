@@ -3,7 +3,7 @@
 import React, { useEffect, useId, useState } from 'react'
 import Link from 'next/link'
 import { Menu, X } from 'lucide-react'
-import { RUTA_DE_LA_PORTADA } from '@/lib/inicioEnMantenimiento'
+import { RUTA_DE_LA_PORTADA, RUTA_DE_LOS_PLANES } from '@/lib/inicioEnMantenimiento'
 import { ruta } from '@/lib/rutas'
 import { Ancla } from './Ancla'
 
@@ -77,7 +77,7 @@ export function BarraDeVisitante({ textoCotizar, pagina = 'portada' }: { textoCo
         </Ancla>
       ))}
       {/* `extra` va antes: trae su propio `aria-current`, que aquí no vale. */}
-      <Link href="/planes" {...extra('planes')} aria-current={pagina === 'planes' ? 'page' : undefined}>
+      <Link href={RUTA_DE_LOS_PLANES} {...extra('planes')} aria-current={pagina === 'planes' ? 'page' : undefined}>
         Planes
       </Link>
       {DESPUES_DE_PLANES.map((a) => (

@@ -2,7 +2,7 @@ import Link from 'next/link'
 import { LogoChessCore } from '@/components/LogoChessCore'
 import { AUTORIA } from '@/lib/autoria'
 import type { PaginaLeida } from '@/lib/mediosDeLaPagina'
-import { RUTA_DE_LA_PORTADA } from '@/lib/inicioEnMantenimiento'
+import { RUTA_DE_LA_PORTADA, RUTA_DE_LOS_PLANES } from '@/lib/inicioEnMantenimiento'
 import { ruta } from '@/lib/rutas'
 import { Ancla } from './Ancla'
 import { CAPITULOS } from './capitulos'
@@ -53,7 +53,7 @@ export function PieDeVisitante({ pagina, enLaPortada = true }: { pagina: PaginaL
                 </Ancla>
               </li>
               <li>
-                <Link href="/planes">Planes</Link>
+                <Link href={RUTA_DE_LOS_PLANES}>Planes</Link>
               </li>
               <li>
                 <Ancla id="nosotros" enLaPortada={enLaPortada}>
