@@ -23811,7 +23811,7 @@ En todas: lo clínico pasa por el traumatólogo antes de salir.
 
 ---
 
-### P-020 · 2026-12-05 · hecha (D-482 a D-489); sin desplegar
+### P-020 · 2026-12-05 · hecha y desplegada en ved y Contabo (D-482 a D-489); falta que el doctor lo repita
 
 #### De dónde sale
 
@@ -23852,7 +23852,9 @@ Los cortes salen iguales: la comparación vértice por vértice entre los dos c�
 
 #### Lo que queda
 
-- [ ] **Desplegar**, que es del dueño. Hasta entonces el doctor ve lo de antes. Esta vuelta no trae migraciones.
+- [x] **Desplegar.** *Hecho en `2a8c2b3`, a pedido del dueño («despliégalo en contabo y ved»), la noche del 2026-12-04 en Chile: ved hacia las 22:47 y Contabo hacia las 22:56. Árbol limpio y override igual a la plantilla en los dos, respaldo previo de la base (`base-20261204-224443` y `base-20261204-224809`), ensayo del caso sin errores, contenedor sano, `salud.sh` en orden (en ved, el «sin cifrar» de D-384), y `sala.glb` sin sesión sigue en 403.*
+- [ ] **Ver que el modelo llega comprimido a través de Cloudflare.** Solo se ve con sesión: en la red del navegador, el `.glb` de la pierna tiene que salir con `content-encoding` `br` o `gzip`.
+- [ ] **El tejido no se ve en los servidores.** Su único caso allí es «Fractura transversa de la tibia izquierda · pierna del atlas», que no es el de la prueba (D-489). El dueño decide si se enciende en ese.
 - [ ] **Que el doctor lo repita en su equipo.** Todo lo de arriba se midió en uno solo, frenado a propósito. Lo que no se midió es la distancia al servidor ni su disco (O-105).
 - [ ] **El corte en segundo plano**, si la pausa que queda al cortar la piel sigue molestando (D-483).
 - [ ] **El tejido**, que lo mire un traumatólogo: si se queda, si cede lo que debe, o si se quita (D-489).
