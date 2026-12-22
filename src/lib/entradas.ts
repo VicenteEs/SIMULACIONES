@@ -292,7 +292,7 @@ export const MINUTOS_QUE_MIRAN_LAS_REGLAS = Math.max(MINUTOS_ENTRE_PAISES, MINUT
  */
 export const HORAS_ENTRE_CORREOS_DE_ALERTA = 24
 
-// ------------------------------------------- en «Usuarios y permisos»
+// ------------------------------------------- en el panel
 
 /**
  * Cuánto vale una sesión sin cerrarse. Es el `tokenExpiration` de `Usuarios`, que
@@ -346,10 +346,4 @@ export interface EntradaDelPanel {
   pais: string | null
   cerroOtroEquipo: boolean
   fin: FinDeLaEntrada
-}
-
-/** Una alerta de la cuenta, del registro de acciones. */
-export interface AlertaDelPanel {
-  fecha: string
-  detalle: string
 }

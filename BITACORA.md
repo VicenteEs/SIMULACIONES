@@ -11676,7 +11676,7 @@ Comprobado después:
 - (−) El sitio de la mesa no viaja entre navegadores, y el autor del caso no lo fija.
 - (−) Si un navegador deja la petición de pantalla completa sin responder, como el panel de la app de escritorio, no pasa nada y no se dice nada: solo se avisa cuando la rechaza.
 
-### D-390 · 2026-11-16 · vigente · P-016 E3 · sigue a D-388
+### D-390 · 2026-11-16 · vigente · P-016 E3 · sigue a D-388 · el modal, superado por D-493: las entradas están en la página de cada cuenta
 **Las entradas de una cuenta se ven en «Usuarios y permisos»: «Entradas a la plataforma», en el menú de cada fila, enseña las últimas 50 con su equipo, su IP, su país y cómo terminó, y encima las alertas de la cuenta.**
 
 - **Por qué.** D-388 las dejaba solo en el correo de la alerta y en la exportación de los datos de la cuenta. Quien recibía «no parece de una sola persona» no tenía dónde mirar lo de antes y lo de después, ni las alertas que ya no mandaron correo porque ese día ya había salido uno.
@@ -12463,7 +12463,7 @@ Antes de escribir E5 se miró qué toca. El código pregunta por el rol de admin
 - (−) Ninguna pantalla pide hoy aceptar los términos; cómo se aceptan está por decidir.
 - (−) Una institución recibe los datos de sus cuentas de a uno. Un archivo por institución es trabajo nuevo, si lo pide.
 
-### D-408 · 2026-11-16 · vigente · P-016 E7 · lleva D-377 al código y cierra su «otra cosa»
+### D-408 · 2026-11-16 · vigente · P-016 E7 · lleva D-377 al código y cierra su «otra cosa» · la pestaña propia, superada por D-492: sus secciones viven en «Estado del servidor»
 **La pestaña «Monitoreo» del panel de TraumaHub: el servidor, las visitas por página y lo que ve Cloudflare. Cada parte llega por su lado, y fuera de la producción las tres dicen qué les falta.**
 
 Decisiones del dueño, el 2026-11-16:
@@ -16742,6 +16742,75 @@ El abultamiento (`abultamientoEnLaEscena.ts`) es la última capa de lo que mueve
 - (+) Desde las direcciones conocidas ya no se llega a ninguna de las dos páginas apartadas. Quien tenga el enlace a `/portada` o a `/portada/planes` las sigue abriendo.
 - (+) `/planes` pinta el aviso en vez de redirigir a `/`: con el `loading.tsx` de la plataforma, la redirección llega dentro de una página ya empezada y el buscador la lee como una mudanza definitiva.
 - (−) **Nadie de fuera puede cotizar mientras dure**: el formulario solo está en `/portada`. Queda el correo del pie del aviso.
+
+### D-492 · 2026-12-22 · vigente · pedido del dueño · supera en parte D-408 (Monitoreo deja de ser pestaña propia) · adónde llevan los nombres, superado por D-493: a la página de cada cuenta
+**El panel se reordena sin cambiar el aviso de privacidad: Seguimiento queda en tres pantallas, Monitoreo entra en Sistema y lo repetido se dice una sola vez.**
+
+*De dónde sale.* El dueño pidió revisar el panel entero, unir lo que se parece y mejorar la auditoría de lo que hace cada cuenta. La revisión está en `docs/propuestas/REVISION-DEL-PANEL-DE-ADMINISTRACION.md`: 20 entradas en el menú, unos 40 gráficos y 9 cosas repetidas. Su condición, al verla: nada que obligue a cambiar el aviso de privacidad. Eso deja fuera la fase F1 entera —anotar cada descarga, contar las peticiones de cada cuenta y las alertas nuevas—, porque pide una versión nueva del aviso y que todas las cuentas lo vuelvan a aceptar (D-292). Sigue en la propuesta, sin hacer.
+
+*Lo que cambia en el menú* (de 20 entradas a 17):
+- **Uso** (`/admin-panel/uso`) junta Estadísticas y Actividad, que miraban las mismas lecturas con cuentas distintas. El período de «Qué se lee» y el filtro de quién se combinan en la dirección.
+- **Auditoría de cuentas** es el Registro de antes, con el nombre de lo que es. La dirección sigue siendo `/admin-panel/registro`.
+- **Revisión del contenido** (`/admin-panel/revision-del-contenido`) es la «Auditoría» de antes. Auditaba la revisión de las fichas, no a las cuentas, y el nombre confundía justo con lo que el dueño quería hacer. Se lleva el tablero «Quién revisa qué», que vivía en Equipo; Equipo deja un aviso que lleva allí.
+- **Estado del servidor** es Sistema con las secciones de Monitoreo dentro (el servidor, las visitas y Cloudflare de D-408). Las dos pantallas miraban el mismo disco.
+- Las direcciones viejas redirigen con su consulta (`next.config.mjs`): `estadisticas` y `actividad` a `uso`, `auditoria` a `revision-del-contenido`, y `monitoreo` a `sistema`. Son temporales (307) a propósito: una 308 se queda guardada en el navegador, y si esto se deshace, los marcadores seguirían yendo a la dirección nueva.
+
+*Lo repetido, una sola vez.*
+- «Cuentas por rol» sale del Resumen, y «Qué puede hacer cada rol», de la Auditoría de cuentas. Las dos están en el lateral de Usuarios, que es donde se dan los roles.
+- «Fichas más leídas» queda solo en Uso, contada por personas distintas. La tabla de Actividad contaba otra cosa con el mismo título.
+- La cifra «Disco» de Monitoreo sale: repetía la tarjeta del disco de Sistema, ahora en la misma página.
+- **Dos palabras fijas.** *Aperturas* son las veces que se abrió una ficha; *lecturas*, las fichas distintas de cada persona en un mes. La tarjeta del Resumen se llama «Aperturas · 7 días», y en Uso la columna que decía «Fichas abiertas» con dos sentidos pasa a «Fichas distintas» y «Aperturas · 14 días».
+
+*Lo nuevo para auditar, con lo que ya se guarda.*
+- **«Entradas a la plataforma» en la Auditoría de cuentas**: las últimas 100 entradas de todas las cuentas, con equipo, país, IP, cómo terminó y la marca de la que cerró la sesión de otro equipo (`ultimasEntradas` en `entradasServidor.ts`). Antes se veían de una cuenta a la vez, desde el menú de Usuarios. Son las filas de D-374 y D-388, que el aviso ya declara con sus 3 meses, así que no cambia nada de lo que se guarda. La cuenta y las fechas del filtro valen para estas entradas y para el registro, y por eso el filtro sale de las secciones.
+- **«Entradas por día»** ocupa el sitio de «Minutos activos por día», que se va a Uso: el tiempo activo es uso, y entrar es lo que se audita.
+- **Cada nombre lleva a la auditoría de su cuenta** (`rutaDeLaCuentaEnElRegistro`): en la Auditoría de cuentas, en «Por persona» y «Últimas visitas» de Uso, y en «Ver su actividad» del menú de cada cuenta en Usuarios. Antes ningún nombre llevaba a ninguna parte.
+
+*Dos arreglos que vinieron con esto.*
+- **El menú marca por tramos de la dirección**, no por el principio del texto (`NavegacionAdmin.tsx`). Con el texto, «Por revisar» (`/admin-panel/revision`) se habría encendido también en `/admin-panel/revision-del-contenido`. De paso, Equipo ya no enciende Contenido a la vez.
+- **Los formularios de filtro llevan una clave con los filtros**, en la Auditoría de cuentas y en la Revisión del contenido. Los nombres son `<Link>` y no recargan la página, así que React deja el formulario montado y no vuelve a aplicar los `defaultValue`: la tabla salía filtrada por una cuenta con el selector diciendo «Todas». En la Revisión del contenido pasaba ya antes, con los nombres de los revisores y «Quitar filtros».
+
+*Consecuencias.*
+- (+) Para saber qué hizo una cuenta hay un solo sitio, y se llega desde su nombre en cualquier pantalla.
+- (+) Sin migración: no cambia el esquema ni lo que se guarda.
+- (−) **Se pierde el reparto por módulo de las fichas creadas cada mes.** Las Estadísticas de antes abrían con «Cuánto contenido hay y cómo crece», que repetía a Contenido: allí siguen «Fichas creadas por mes», con los cinco módulos juntos, y el total de cada módulo en su tarjeta. Lo que solo estaba en Estadísticas eran esas barras apiladas por módulo, con el período elegido.
+- (−) **Uso es una página larga.** Las secciones se pliegan (`Plegar todo`), y «Qué se lee» carga aparte para no frenar lo de arriba.
+- (−) La tabla de entradas se queda en las 100 últimas del filtro; para más atrás, hay que acotar las fechas. Dice cuántas hay en total.
+- (−) Lo que de verdad faltaba para auditar —qué se descarga y cuántas peticiones hace cada cuenta— sigue sin verse hasta que el dueño decida cambiar el aviso.
+
+*Comprobado* en una base desechable con seis cuentas sembradas: las cuatro pantallas, las cuatro redirecciones (con su consulta), los enlaces de los nombres, el menú y la vista de teléfono. Pruebas: rutas puestas al día, `minutosPorDia` en `tableroDeActividad.test.ts` y un caso de integración en `entradas.test.ts` para las dos lecturas nuevas (integración 410/410). Las secciones de Monitoreo no tienen datos fuera de la producción: en local solo se vio que dicen qué les falta.
+
+### D-493 · 2026-12-22 · vigente · pedido del dueño · F2 de la revisión del panel · supera en parte D-492 (adónde llevan los nombres) y D-390 (el modal de entradas)
+**Cada cuenta tiene su página: quién es, sus permisos y lo que hizo en el último mes, día por día, sin guardar nada nuevo.**
+
+*De dónde sale.* Es la F2 de `docs/propuestas/REVISION-DEL-PANEL-DE-ADMINISTRACION.md`, la primera de lo que quedaba que no toca el aviso de privacidad, que era la condición del dueño en D-492. Él la aprobó así. Lo de una persona seguía repartido en cuatro sitios: su fila de Usuarios, el modal «Entradas a la plataforma», su fila y su filtro en Auditoría de cuentas, y su fila en Uso. Para la cuenta 4, el 21 de diciembre, hubo que abrirlos todos y cruzar las horas a mano.
+
+*Lo que hay en la página* (`/admin-panel/usuarios/<id>`):
+- **La cabecera**: nombre, correo, rol y estado, con «Todo su registro» (Auditoría de cuentas filtrada por ella, para lo que pasa de 30 días) y «Descargar sus datos» (D-293).
+- **Cuatro cifras de 30 días**: tiempo activo, sesiones, aperturas y acciones. Se cuentan con las reglas de Auditoría de cuentas y de Uso (`claseDelActo` y `haceDias` salen de `registroPanel.ts`; `resumirLecturas`, `minutosPorDia` y `mapaDeUso`, de `tableroDeActividad.ts`), para que la misma cuenta dé el mismo número aquí y en su fila. «Sesiones» y no «Entradas»: cada inicio de sesión deja las dos, pero las sesiones del registro son la columna de la fila, y cuentan también la entrada como soporte.
+- **Un aviso si alguna entrada disparó la alerta de cuenta compartida**, de los 12 meses del registro: una alerta de hace dos meses sigue siendo la razón de mirar la cuenta.
+- **«La cuenta»**: rol, módulos que ve y edita, profesión y etapa, procedencia, alta y cómo se creó, último acceso, notas y qué versión del aviso aceptó. Se enseña, no se toca. Si es anterior a la vigente, lo dice: la cuenta lo verá otra vez al entrar.
+- **«Cuándo usa la plataforma»** (el mapa de calor de Uso, solo con esta cuenta) y **«Minutos activos por día»**.
+- **«Día por día»**: las entradas (equipo, país, IP, cómo terminó y cuánto duró si se anotó el cierre) y los actos del registro en una sola línea por día, con las alertas en ámbar (`diaPorDia`). El inicio y el cierre de sesión del registro no se repiten cuando hay entradas: la entrada ya es ese inicio. Sí salen si las entradas no se pudieron leer, para que la línea no parezca la de alguien que nunca entró. Se corta en 300 sucesos y dice cuántos había.
+- **«Lo que abrió»**: sus filas de `actividad`, con el título de la ficha, el módulo y si la marcó como leída.
+
+*Lo que se une.*
+- **El modal «Entradas a la plataforma» de Usuarios se retira**, y con él la acción `entradasDeUnaCuenta` y la lectura `entradasDeLaCuenta`. Sus entradas están en la página, junto a lo demás. Sus pruebas pasan a la lectura nueva: `entradas.test.ts` mira las mismas cinco entradas, cómo terminó cada una, la hora de cierre y las dos alertas.
+- **Los nombres llevan a la página** (`rutaDeLaCuenta`): en Usuarios (el nombre de cada fila y «Ver su actividad»), en Auditoría de cuentas y en Uso. Desde D-492 llevaban a Auditoría de cuentas filtrada, que sigue a un clic desde la página. Los revisores de Revisión del contenido siguen filtrando su propia tabla, y la página de un editor o administrador enlaza allí lo que revisó.
+- Para no copiar en dos sitios, salen de sus páginas: los rótulos de Auditoría de cuentas (`registro/rotulos.ts`), `rotuloDeFicha` (a `titulosDeFichas.ts`) e `InsigniaDeModulo` (a su archivo). Las entradas de la auditoría llevan ahora su hora de cierre (`cerradaEn`).
+- **La fecha de las tablas de auditoría pasa a 24 horas**: con «p. m.» la hora no cabía en su columna, y al final de una frase quedaba «p. m..».
+
+*La guardia.* `exigirPanel('admin')`, como Auditoría de cuentas, y fijada aparte en `panelPorRol.test.ts`. El administrador de una institución ve solo las cuentas de su lugar. `leerLaCuenta` pregunta primero por la cuenta con el Payload recortado (D-401): la de otro lugar sale como si no existiera, y la página da su 404 propio (`usuarios/[id]/not-found.tsx`), que no dice cuál de los casos fue. Si la lectura empezara por las entradas o el registro, saldrían vacías y la página diría «nunca entró» de alguien que no es de aquí. Lo vigila `panelDelLugar.test.ts`.
+
+*Consecuencias.*
+- (+) Para auditar a una persona hay una página, y se llega desde su nombre en cualquier tabla.
+- (+) Sin migración y sin tocar el aviso: lee las mismas tablas que ya se leían.
+- (−) Treinta días y no más. Lo anterior está en Auditoría de cuentas, con las fechas: las entradas duran tres meses y el registro, doce.
+- (−) Lee un registro de 60 días por cuenta (los 30 de antes son para la flecha de las aperturas). Con un residente que lee mucho son cientos de filas, una vez por visita a la página.
+- (−) Los sucesos sin título (lecturas anotadas antes de que el registro guardara el título) salen solo con su módulo.
+- (−) Lo que de verdad falta para auditar —qué descarga y cuántas peticiones hace cada cuenta— sigue fuera, como en D-492.
+
+*Comprobado* en una base desechable con seis cuentas sembradas: la página de una residente con alertas y notas, la de una editora (módulos que edita y su enlace a Revisión del contenido), una cuenta con un aviso anterior, una que no existe y una dirección que no es número (404 propio), los nombres de Usuarios, Uso y Auditoría de cuentas, «Ver su actividad» y la vista de teléfono. Pruebas: `actividadDeLaCuenta.test.ts` (los recuentos, la línea y su orden), el caso de entradas pasado a la página y el del lugar. Integración: 408 de 411 en la corrida completa. Las 3 que fallan son de `barreraDeInstitucion`, que pasa sola: su ayudante `nombres` traduce los números de fila con un solo mapa para cuentas, fichas y entradas, y cuando una cuenta y una ficha tienen el mismo número, confunde una con la otra según el orden en que corran los archivos. No es de este cambio.
 
 ### O-014 · 2026-09-06 · alta · resuelta
 **Anotar el último acceso dejaba el inicio de sesión colgado varios minutos.**

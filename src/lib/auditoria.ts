@@ -3,7 +3,7 @@
  *
  * Pura a propósito: entran las revisiones, las sesiones de tiempo y las cuentas
  * tal como las devuelve la base, y salen las tablas y los recuentos que pintan
- * la pantalla «Auditoría» y que llenan la planilla. Las dos tienen que decir
+ * la pantalla «Revisión del contenido» (antes «Auditoría», D-492) y que llenan la planilla. Las dos tienen que decir
  * exactamente lo mismo —quien descarga la planilla para filtrarla está
  * comprobando la pantalla—, y la forma de que no se separen es que salgan de
  * la misma función. Se prueba sin base.

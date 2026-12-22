@@ -71,9 +71,9 @@ hacen perder.
 | Estructuras anatómicas: llenar fichas y subir planillas (sección 7b) | — | sí | sí |
 | Cargar las piezas del atlas en el listado de estructuras | — | — | sí |
 | Eliminar comentarios | — | — | sí |
-| Estadísticas y actividad de lectura | — | — | sí |
+| Uso, auditoría de cuentas y revisión del contenido | — | — | sí |
 | Cuentas, solicitudes y permisos | — | — | sí |
-| Difusión por correo, respaldos, sistema | — | — | sí |
+| Difusión por correo, respaldos, estado del servidor | — | — | sí |
 | Poner un módulo en mantención (sección 14) | — | — | sí |
 | Administrar el equipo que sale en la pestaña «Equipo» (sección 14c) | — | — | sí |
 
@@ -103,7 +103,7 @@ Barra lateral, grupo **«Trabajo»** (editores y administradores):
 
 | Pantalla | Para qué |
 |---|---|
-| «Resumen» | El estado de todo de un vistazo. Arriba, cuatro cifras con hacia dónde van: cuentas activas, fichas publicadas, fichas por revisar y lecturas de los últimos 7 días. Debajo, las lecturas por día del último mes (residentes y equipo por separado), las cuentas por rol, el contenido de cada módulo según su estado, **«Para hoy»** —lo que espera una acción suya, con un enlace a donde se atiende— y lo último que hizo el equipo. El editor ve solo lo suyo: contenido, cola y comentarios de sus módulos; en «Por revisar», la nota dice cuántas están sin asignar, que la barra lateral suma a las suyas. |
+| «Resumen» | El estado de todo de un vistazo. Arriba, cuatro cifras con hacia dónde van: cuentas activas, fichas publicadas, fichas por revisar y aperturas de los últimos 7 días (las veces que se abrió una ficha). Debajo, las aperturas por día del último mes (residentes y equipo por separado), el contenido de cada módulo según su estado, **«Para hoy»** —lo que espera una acción suya, con un enlace a donde se atiende— y lo último que hizo el equipo. El editor ve solo lo suyo: contenido, cola y comentarios de sus módulos; en «Por revisar», la nota dice cuántas están sin asignar, que la barra lateral suma a las suyas. |
 | «Por revisar» | Las fichas en revisión de sus módulos: lo devuelto primero, después lo asignado a usted. Arriba, cuántas hay en cola, cuánto tardan de media en validarse, las validadas de la semana y las devueltas; debajo, las entradas y salidas de la cola por semana y la cola por módulo. Sección 5, «Fichas en revisión». |
 | «Contenido» | Donde se escribe. Una tarjeta por módulo con sus fichas y qué parte está publicada, el **«Material de apoyo»**, las fichas creadas por mes y las editadas hace poco. Dentro de un módulo, las pestañas Todas, Publicadas, Validadas, Por revisar y Borradores filtran la lista de un clic. |
 | «Taller anatómico» | Armar preparaciones del atlas 3D para ponerlas en las fichas. |
@@ -111,14 +111,16 @@ Barra lateral, grupo **«Trabajo»** (editores y administradores):
 | «Estructuras» | La ficha de cada pieza del atlas (nombre latino, origen, inserción, inervación…), con su avance total y por región (pulse una región para ver solo sus piezas) y la planilla de Excel por región. Sección 7b. |
 
 Grupos **«Seguimiento»** y **«Administración»** (solo administradores):
-«Estadísticas», «Actividad», «Registro», «Auditoría», «Usuarios y permisos»,
+«Uso», «Auditoría de cuentas», «Revisión del contenido», «Usuarios y permisos»,
 «Cotizaciones», «Equipo», «Medios de la página», «Difusión», «Respaldos» y
-«Sistema». Van en las secciones 9 a 14e.
+«Estado del servidor». Van en las secciones 9 a 14e. Las pestañas que se unieron
+en diciembre de 2026 —«Estadísticas», «Actividad», «Registro», «Auditoría» y
+«Monitoreo»— cambiaron de nombre; sus direcciones guardadas llevan a la nueva.
 
 **La barra lateral se pliega.** Un botón bajo el logotipo la deja en una columna angosta con solo el libro del logotipo sobre su recuadro blanco y un icono
   por pestaña (el nombre sale al pasar el ratón); se recuerda en el navegador. Plegada se esconden las notas del revisor de la barra.
 
-> **Un guion «—» no es un cero.** En «Resumen», «Estadísticas» y «Actividad»,
+> **Un guion «—» no es un cero.** En «Resumen», «Uso» y «Auditoría de cuentas»,
 > un guion significa que ese dato no se pudo consultar en ese momento. Recargue
 > antes de sacar conclusiones. Una tarjeta con el borde ámbar y «No se pudo
 > leer…» dice lo mismo de un gráfico.
@@ -1496,10 +1498,11 @@ sorpresas al publicar.
 La plataforma es cerrada: nadie ve nada sin una cuenta **activada por un
 administrador**.
 
-En pantalla ancha, «Usuarios y permisos» trae a la derecha las cuentas por rol
-(las mismas cifras y colores que el Resumen), las altas por mes y «Qué puede cada
-rol», en palabras. En la tabla, los números de módulo, en su color, dicen qué ve
-o edita cada cuenta.
+En pantalla ancha, «Usuarios y permisos» trae a la derecha las cuentas por rol,
+las altas por mes y «Qué puede cada rol», en palabras: es el único sitio del panel
+donde están. En la tabla, los números de módulo, en su color, dicen qué ve o edita
+cada cuenta. El nombre de cada cuenta, o «Ver su actividad» en su menú, abre **su
+página**: quién es, qué permisos tiene y qué hizo en el último mes (sección 13).
 
 ### Solicitudes
 
@@ -1583,7 +1586,7 @@ servicio, no para correo frecuente: no hay forma de darse de baja.
 
 ---
 
-## 11. Respaldos y sistema
+## 11. Respaldos y estado del servidor
 
 - **«Respaldos»**: cada noche se guardan solos la base de datos y los archivos
   subidos, y se conservan 30 días. «Respaldar ahora» hace uno al momento:
@@ -1597,19 +1600,24 @@ servicio, no para correo frecuente: no hay forma de darse de baja.
   del último mes. **Un respaldo mucho más chico que los anteriores es lo que hay
   que mirar**: puede ser uno que se cortó.
 - Restaurar no se hace desde el panel: se pide al desarrollador.
-- **«Sistema»**: arriba, cuántas comprobaciones están bien y cuáles revisar, con
+- **«Estado del servidor»**: arriba, cuántas comprobaciones están bien y cuáles revisar, con
   «Volver a comprobar»; el espacio libre del disco (en ámbar desde el 90 %
   ocupado) y lo que ocupa cada parte: la base, los archivos subidos, el atlas y
   los respaldos. Debajo, la lista de comprobaciones —base, respaldo reciente,
   correo, disco—. Si algo se comporta raro, mire aquí primero y mande una captura.
+  Más abajo, en el servidor de producción, cómo va la máquina (CPU, memoria y
+  contenedores), las visitas por página y lo que ve Cloudflare; fuera de la
+  producción, esas tres secciones dicen qué les falta. Hasta diciembre de 2026
+  eran una pestaña aparte, «Monitoreo».
 
 ---
 
-## 12. Auditoría de la revisión
+## 12. Revisión del contenido
 
-**«Auditoría»** (Seguimiento) es para saber si las fichas en revisión se revisan
-de verdad. Arriba, filtros por módulo, lote, revisor y estado, que valen para
-todo lo de abajo.
+**«Revisión del contenido»** (Seguimiento; hasta diciembre de 2026 se llamó
+«Auditoría») es para saber si las fichas en revisión se revisan de verdad. Arriba,
+filtros por módulo, lote, revisor y estado, que valen para todo lo de abajo salvo
+«Quién revisa qué».
 
 - **Cifras:** las validadas (y si alguna se publicó sin validar), las listas
   para publicar —su enlace deja la tabla solo con ellas—, la edición media con
@@ -1622,6 +1630,10 @@ todo lo de abajo.
 - **Revisores:** lo asignado, lo que falta, lo validado (las fichas cuya firma
   las completó), cuántas llevan su firma, lo señalado, lo que se le devolvió, su
   tiempo y su ritmo. El nombre filtra la página por esa persona.
+- **Quién revisa qué:** una tarjeta por editor con sus módulos, sus validadas y
+  sus pendientes; la **carga de revisión** (lo asignado sin terminar, según lleve
+  más o menos de siete días en cola) y la **cobertura por módulo**, que avisa si
+  un módulo depende de una sola persona. Antes estaba en «Equipo».
 - **Fichas:** cada una con su porcentaje editado, los minutos y el ritmo de quien
   la validó y las secciones que revisó; las señaladas van primero y en rojo, con
   el porqué. Se ordena pulsando el título de una columna. Un **buscador por escritura** sobre la tabla filtra por nombre, módulo, libro, capítulo o persona asignada (varias palabras, en cualquier
@@ -1641,39 +1653,77 @@ personas.
 
 ---
 
-## 13. Estadísticas y actividad
+## 13. Uso y auditoría de cuentas
 
-«Estadísticas» muestra cuánto contenido hay, qué se lee más y dónde se comenta.
-«Actividad», quién abrió qué y su paso por el simulador.
+«Uso» junta lo que hasta diciembre de 2026 eran «Estadísticas» y «Actividad»:
+qué se lee, quién abrió qué, cuándo se estudia y el paso por el simulador.
+«Auditoría de cuentas», que se llamaba «Registro», es para saber qué hizo cada
+cuenta: cuándo entró, desde dónde y qué tocó.
 
-**¿De quién son las lecturas?** Las dos pantallas traen arriba «Lecturas de»:
-*Todos*, *Solo residentes* o *Solo el equipo* (administradores y editores). Sin
-esa separación, el equipo que prueba la plataforma contaba como si fuera un
-residente. Junto al filtro está cuántas lecturas hay de cada lado, y en «Actividad»
-las cuentas del equipo llevan una marca «Equipo» junto al nombre. Se separa por el
-rol de la cuenta, no por la vista «como residente» que un administrador pueda estar
+**¿De quién son las lecturas?** «Uso» trae arriba «Lecturas de»: *Todos*, *Solo
+residentes* o *Solo el equipo* (administradores y editores). Sin esa separación,
+el equipo que prueba la plataforma contaba como si fuera un residente. Junto al
+filtro está cuántas lecturas hay de cada lado, y en las tablas las cuentas del
+equipo llevan una marca «Equipo» junto al nombre. Se separa por el rol de la
+cuenta, no por la vista «como residente» que un administrador pueda estar
 mirando.
 
+**Dos palabras fijas.** Las **aperturas** son las veces que se abrió una ficha:
+abrir la misma dos veces cuenta dos. Las **lecturas** son las fichas distintas
+que cada persona abrió en un mes, de modo que una ficha abierta en septiembre y
+otra vez en octubre cuenta en los dos meses. Marcarla como leída se cuenta
+aparte, con su fecha.
+
 **Los números son completos.** Los recuentos leen todas las filas, no las más
-recientes: ya no se cortan a las mil o dos mil últimas. «Lecturas por mes» cuenta,
-por mes, las fichas distintas que cada persona abrió, de modo que una ficha abierta
-en septiembre y otra vez en octubre cuenta en los dos meses. En «Resumen», las
-«marcadas como leídas» de «Lectura de los últimos 7 días» son las de esa semana,
-no las de siempre.
+recientes: ya no se cortan a las mil o dos mil últimas.
 
-**El período de «Estadísticas»**: 3, 6 o 12 meses, arriba (6 por omisión).
-Cambia lo que se cuenta, no solo el dibujo, y se conserva al cambiar «Lecturas
-de». Las fichas abiertas son **aperturas**: abrir una ficha. Marcarla como leída
-se cuenta aparte.
+**«Qué se lee»** tiene su período: 3, 6 o 12 meses (6 por omisión). Cambia lo
+que se cuenta, no solo el dibujo, y se conserva al cambiar «Lecturas de». Ahí
+están las lecturas por mes, las de cada módulo y las fichas más leídas.
 
-**«Cuándo se estudia»**, en «Actividad», es un mapa de las últimas cuatro
-semanas: cada casilla es un día y una hora, más oscura cuanto más tiempo tuvo
-alguien la plataforma a la vista. **«Dónde se equivocan más»** son los pasos del
-simulador con más complicaciones.
+**«Cuándo se estudia»** es un mapa de las últimas cuatro semanas: cada casilla
+es un día y una hora, más oscura cuanto más tiempo tuvo alguien la plataforma a
+la vista. Al lado, los **minutos activos por día** de las dos últimas semanas,
+con el sábado y el domingo más claros. **«Dónde se equivocan más»**, dentro de
+«Simulador quirúrgico», son los pasos del simulador con más complicaciones.
 
-**«Registro»** trae arriba las cuentas activas, el tiempo activo y las acciones
-de hoy; debajo, los minutos activos de cada uno de los últimos 14 días y, en
-dona, qué se hace, sin contar lo que hace el propio sistema.
+**«Auditoría de cuentas»** trae arriba las cuentas activas, el tiempo activo y
+las acciones de hoy; debajo, las **entradas por día** de los últimos 14 días y,
+en dona, qué se hace, sin contar lo que hace el propio sistema. Después, la
+tabla de cuentas con sus permisos y su tiempo, y los filtros —cuenta, acción,
+módulo y fechas— para lo que sigue:
+
+- **«Entradas a la plataforma»**: las últimas 100 entradas, con el equipo, el
+  país, la dirección IP y cómo terminó cada una. La que cerró la sesión de otro
+  equipo va marcada: la cuenta se usaba en dos sitios a la vez.
+- **El registro de acciones**: qué hizo cada cuenta, con su hora.
+
+La cuenta y las fechas filtran las dos; la acción y el módulo, solo el registro.
+
+### La página de cada cuenta
+
+**Pulse el nombre de una cuenta** —en «Usuarios y permisos», en «Uso» o aquí— y
+se abre su página, con todo lo suyo junto. Es lo primero que conviene mirar
+cuando llega una alerta de cuenta compartida.
+
+- **Arriba**, el tiempo activo, las sesiones, las veces que abrió una ficha y sus
+  acciones de los últimos 30 días. Son los mismos números que su fila en esta
+  pantalla. Si alguna de sus entradas disparó la alerta de cuenta compartida, lo
+  dice un aviso, con la fecha de la última.
+- **«La cuenta»**: rol, módulos, profesión y etapa, procedencia, alta, último
+  acceso, notas y la versión del aviso de privacidad que aceptó.
+- **Cuándo usa la plataforma**, en el mismo mapa de calor de «Uso», y sus
+  minutos activos por día.
+- **«Día por día»**: sus entradas (equipo, país, IP, cómo terminó y cuánto duró)
+  y lo que hizo, en una sola línea por día y con las alertas en ámbar.
+- **«Lo que abrió»**: las fichas que abrió, con su última visita y si las marcó
+  como leídas.
+
+La página mira 30 días. Para lo anterior, «Todo su registro» abre esta pantalla
+con la cuenta elegida: las entradas se guardan tres meses y el registro, doce.
+«Descargar sus datos» baja todo lo que la plataforma guarda de la cuenta, para
+responder a quien lo pide. Un administrador de institución solo abre las páginas
+de las cuentas de su institución.
 
 **El puntaje del simulador no es una calificación.** Sirve para ver qué gesto se
 le atraviesa a la gente, no para evaluar a nadie, y el panel lo dice en la misma
@@ -1716,7 +1766,7 @@ Para comprobarlo antes de avisar a nadie, use «Ver como residente» (sección 8
 el módulo sale como «Próximamente» en la barra y en la portada, igual que para
 un residente.
 
-Cada cambio queda en «Registro» (en el panel), con quién lo hizo y a qué hora.
+Cada cambio queda en «Auditoría de cuentas» (en el panel), con quién lo hizo y a qué hora.
 
 ---
 
@@ -1767,12 +1817,10 @@ abrirla escribiendo la dirección.
 Los cambios se ven al recargar la pestaña. Quitar a alguien es «Eliminar» en su
 ficha; no se puede deshacer.
 
-Antes de la lista de colaboradores, la pantalla abre con **el trabajo de
-revisión del equipo**: una tarjeta por editor con sus módulos, sus validadas y
-sus pendientes; la **carga de revisión** (lo asignado sin terminar, según lleve
-más o menos de siete días en cola); y la **cobertura por módulo**, que avisa si
-un módulo depende de una sola persona. Los colaboradores de la página pública no
-son cuentas: aparecer ahí no da acceso a nada.
+El trabajo de revisión de los editores —sus módulos, la carga y la cobertura—
+está en «Revisión del contenido» (sección 12), y esta pantalla lleva allí con un
+aviso. Los colaboradores de la página pública no son cuentas: aparecer ahí no da
+acceso a nada.
 
 ---
 
@@ -1850,7 +1898,7 @@ mire el número de la pestaña.
 | «Publicar» no deja y hay una pestaña con «!» | Falta un campo obligatorio en esa pestaña. |
 | «Esta ficha está en revisión: márquela como Lista para publicar…» | Las fichas en revisión las publica un administrador. Sección 5, «Fichas en revisión». |
 | «Según lo registrado, la revisión de esta ficha parece rápida» | El aviso dice por qué. Si la revisó de verdad, puede marcarla igual; quedará señalada. |
-| «Respaldar ahora» falla, o «Sistema» marca la herramienta de respaldo | El aviso dice qué permiso falta en la carpeta de respaldos. Avise al desarrollador. |
+| «Respaldar ahora» falla, o «Estado del servidor» marca la herramienta de respaldo | El aviso dice qué permiso falta en la carpeta de respaldos. Avise al desarrollador. |
 | El archivo se rechaza al subir | Formato o peso: 50 MB imagen y video, 20 MB modelos, video solo MP4 o WEBM. |
 | La planilla de estructuras «no es una planilla de Excel» | Tiene que ser un `.xlsx`. Si es un `.xls` o un `.csv`, ábralo en Excel y guárdelo como «Libro de Excel (.xlsx)». |
 | «Lo que se iba a escribir cambió desde la vista previa» | Alguien tocó esas fichas mientras usted miraba. No se escribió nada: pulse «Ver de nuevo». |

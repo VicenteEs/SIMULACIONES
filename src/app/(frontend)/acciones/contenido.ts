@@ -847,7 +847,7 @@ export async function guardarDocumento(
           await anotarGuardadoEnLaSesion(payload, sesionDeRevision, usuarioId)
         })
         revalidatePath('/admin-panel/revision')
-        revalidatePath('/admin-panel/auditoria')
+        revalidatePath('/admin-panel/revision-del-contenido')
       }
     }
 
@@ -926,7 +926,7 @@ export async function cambiarPublicacion(
         }),
       )
       revalidatePath('/admin-panel/revision')
-      revalidatePath('/admin-panel/auditoria')
+      revalidatePath('/admin-panel/revision-del-contenido')
     }
     revalidatePath(rutaDeLista(esquema.slug))
     return { marca: marcaDe(cambiado) }
@@ -1058,7 +1058,7 @@ export async function duplicarDocumento(
         throw new Error('No se pudo duplicar: la copia de una ficha en revisión tiene que entrar en revisión, y eso falló.')
       }
       revalidatePath('/admin-panel/revision')
-      revalidatePath('/admin-panel/auditoria')
+      revalidatePath('/admin-panel/revision-del-contenido')
     }
 
     revalidatePath(rutaDeLista(esquema.slug))

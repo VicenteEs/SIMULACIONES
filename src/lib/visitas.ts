@@ -1,5 +1,5 @@
 /**
- * Las cifras de Umami para la pestaña «Monitoreo» (P-016 E7, D-408).
+ * Las cifras de Umami para «Estado del servidor» (antes «Monitoreo»; P-016 E7, D-408, D-492).
  *
  * Puro: lee las respuestas de la API de Umami y las deja como las pinta la
  * pestaña. Las consultas están en `visitasServidor.ts`.

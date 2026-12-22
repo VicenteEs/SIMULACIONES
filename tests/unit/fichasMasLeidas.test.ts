@@ -8,7 +8,7 @@ import {
   fichasConMasLecturas,
   modulosConTitulosIlegibles,
   rotularFichasLeidas,
-} from '@/app/(frontend)/admin-panel/estadisticas/fichasMasLeidas'
+} from '@/app/(frontend)/admin-panel/uso/fichasMasLeidas'
 import {
   claveDeFicha,
   leerTitulosDeFichas,
@@ -242,9 +242,9 @@ describe('cómo se rotulan', () => {
   })
 })
 
-describe('la página de estadísticas lo usa', () => {
+describe('la sección «Qué se lee» de Uso lo usa', () => {
   const codigo = readFileSync(
-    join(process.cwd(), 'src', 'app', '(frontend)', 'admin-panel', 'estadisticas', 'page.tsx'),
+    join(process.cwd(), 'src', 'app', '(frontend)', 'admin-panel', 'uso', 'SeccionDeLectura.tsx'),
     'utf8',
   )
     .replace(/\/\*[\s\S]*?\*\//g, ' ')

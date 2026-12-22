@@ -123,3 +123,31 @@ export async function leerTitulosDeFichas(
 
   return estados
 }
+
+/**
+ * Cómo se nombra una ficha en las tablas del panel, con lo que dice su estado.
+ *
+ * El número de fila solo aparece cuando no hay título que poner, y entonces va
+ * con la razón delante —borrada, sin título, no se pudo leer— para que no
+ * parezca un rótulo sino lo que es. Son los mismos cuatro casos que rotula
+ * «Fichas más leídas» en `SeccionDeLectura` (`rotularFichasLeidas`), con la
+ * misma redacción, para que una ficha no se llame de dos maneras.
+ *
+ * Vivía dentro de la página de Uso; aquí desde que la usa también la página de
+ * cada cuenta (D-493).
+ *
+ * `eliminada` llega de fuera porque la tabla del simulador habla de casos y las
+ * otras de fichas, y en español el participio concuerda.
+ */
+export function rotuloDeFicha(estado: EstadoDeFicha, documentoId: string, eliminada: string): string {
+  switch (estado.tipo) {
+    case 'titulo':
+      return estado.titulo
+    case 'sinTitulo':
+      return `Sin título · #${documentoId}`
+    case 'eliminada':
+      return `${eliminada} · #${documentoId}`
+    case 'ilegible':
+      return `Título no disponible · #${documentoId}`
+  }
+}

@@ -3,7 +3,8 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 
 /**
- * Vigilancia de los títulos y del listado en la pantalla de actividad.
+ * Vigilancia de los títulos y del listado en la pantalla de Uso, que fue
+ * Actividad hasta D-492.
  *
  * Mismo método que `comentariosDelPanel.test.ts`: el entorno es `node`, sin
  * jsdom, así que la página de servidor no se monta y se mira el archivo.
@@ -23,7 +24,7 @@ import { join } from 'node:path'
  */
 
 const RAIZ = process.cwd()
-const PAGINA = join(RAIZ, 'src', 'app', '(frontend)', 'admin-panel', 'actividad', 'page.tsx')
+const PAGINA = join(RAIZ, 'src', 'app', '(frontend)', 'admin-panel', 'uso', 'page.tsx')
 
 /**
  * El archivo sin comentarios y en una sola línea.
@@ -51,11 +52,18 @@ describe('los títulos de las fichas en actividad', () => {
     // Sin el aviso, veinte «Título no disponible» no dicen que fue una sola
     // consulta la que falló.
     expect(pagina).toContain('No se pudieron leer los títulos de')
-    expect(pagina).toContain('Título no disponible · #')
+    // El rótulo de cada fila salió a `titulosDeFichas.ts` en D-493, al usarlo
+    // también la página de cada cuenta: la página tiene que seguir pasando por él.
+    expect(pagina).toContain('rotuloDeFicha(estado,')
+    expect(leer(join(RAIZ, 'src', 'app', '(frontend)', 'admin-panel', 'titulosDeFichas.ts'))).toContain(
+      'Título no disponible · #',
+    )
   })
 
   it('no ofrece enlaces a una ficha que se sabe borrada', () => {
-    expect(pagina).toContain("estado.tipo !== 'eliminada'")
+    // Lo vigilaba la tabla «Fichas más leídas», que salió en D-492 por repetir
+    // la de «Qué se lee»; queda «Últimas visitas», que la nombra sin enlace.
+    expect(pagina).toMatch(/estado\.tipo === 'eliminada' \? \( <span/)
   })
 })
 

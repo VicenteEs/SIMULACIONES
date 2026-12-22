@@ -1,12 +1,12 @@
+import { Suspense } from 'react'
 import Link from 'next/link'
-import { BookOpen, BookOpenCheck, Check, ExternalLink, Pencil, Scissors, Users } from 'lucide-react'
+import { BookOpen, BookOpenCheck, Check, ChevronDown, Scissors, Users } from 'lucide-react'
 import { exigirPanel } from '@/app/(frontend)/admin-panel/acceso'
 import { CabeceraDePagina } from '@/components/admin/CabeceraDePagina'
-import { BarrasHorizontales, MapaDeCalor, Minigrafico, NoSePudoLeer, SinDatos, type Punto } from '@/components/admin/Graficos'
+import { BarrasHorizontales, BarrasVerticales, MapaDeCalor, Minigrafico, NoSePudoLeer, type Punto } from '@/components/admin/Graficos'
 import { PlegarTodo } from '@/components/admin/PlegarTodo'
 import { Cifra } from '@/components/admin/tablero/Cifra'
 import { TarjetaDeGrafico } from '@/components/admin/tablero/TarjetaDeGrafico'
-import { IDENTIDAD_DE_MODULO } from '@/components/ui/modulos'
 import { SeccionPlegable } from '@/components/ui/SeccionPlegable'
 import { Vacio } from '@/components/ui/Vacio'
 import { NOMBRE_DEL_DESENLACE } from '@/lib/progresoDelSimulador'
@@ -15,26 +15,34 @@ import { cifra, variacion } from '@/lib/graficos'
 import { iniciales } from '@/lib/iniciales'
 import { leerTodas } from '@/lib/leerTodas'
 import { etiquetaDeRolEnRegistro } from '@/lib/permisos'
+import { rutaDeLaCuenta } from '@/lib/registro'
 import { QUIEN_EN_PALABRAS, entraEnLoPedido, esDelEquipo, filasDeQuien, quienDeLaConsulta, type QuienLee } from '@/lib/seguimiento'
 import { diasEntre, leerFecha, ultimosDias } from '@/lib/series'
 import {
   DIAS_DE_LA_SEMANA,
+  diaDeLaSemana,
   franjaConMasUso,
   franjaEnPalabras,
   mapaDeUso,
+  minutosPorDia,
   parteEntreSemana,
   resumirLecturas,
 } from '@/lib/tableroDeActividad'
 import { clientePayload, resumenDeActividad } from '../datos'
-import { NOMBRE_DE_MODULO, rutaPublica } from '../modulos'
+import { NOMBRE_DE_MODULO } from '../modulos'
+import { InsigniaDeModulo } from '../InsigniaDeModulo'
 import {
   claveDeFicha,
   leerTitulosDeFichas,
+  rotuloDeFicha,
   type EstadoDeFicha,
   type ReferenciaDeFicha,
 } from '../titulosDeFichas'
+import { PERIODO_POR_OMISION, periodoDeLaConsulta } from './periodo'
+import { SeccionDeLectura } from './SeccionDeLectura'
 import '../seguimiento.css'
-import './actividad.css'
+import '../secciones.css'
+import './uso.css'
 
 export const dynamic = 'force-dynamic'
 
@@ -58,49 +66,6 @@ const TITULO_DE_LOS_ACTIVOS: Record<QuienLee, string> = {
 const porcentaje = (parte: number, total: number) => (total === 0 ? 0 : Math.round((parte / total) * 100))
 
 /**
- * Cómo se nombra una ficha en las tablas de esta página.
- *
- * El número de fila solo aparece cuando no hay título que poner, y entonces va
- * con la razón delante —borrada, sin título, no se pudo leer— para que no
- * parezca un rótulo sino lo que es. Son los mismos cuatro casos que rotula
- * «Fichas más leídas» en estadísticas (`rotularFichasLeidas`), con la misma
- * redacción, para que una ficha no se llame de dos maneras según la pantalla.
- *
- * `eliminada` llega de fuera porque la tabla del simulador habla de casos y las
- * otras de fichas, y en español el participio concuerda.
- */
-function rotuloDeFicha(estado: EstadoDeFicha, documentoId: string, eliminada: string): string {
-  switch (estado.tipo) {
-    case 'titulo':
-      return estado.titulo
-    case 'sinTitulo':
-      return `Sin título · #${documentoId}`
-    case 'eliminada':
-      return `${eliminada} · #${documentoId}`
-    case 'ilegible':
-      return `Título no disponible · #${documentoId}`
-  }
-}
-
-/**
- * La insignia del módulo, con su color: en «Fichas más leídas» y «Últimas
- * visitas» se reconoce de un vistazo de qué módulo es cada fila, como en el
- * resto de la plataforma. Un módulo que ya no existe sale neutro.
- */
-function InsigniaDeModulo({ coleccion }: { coleccion: string }) {
-  const identidad = IDENTIDAD_DE_MODULO[coleccion]
-  const nombre = NOMBRE_DE_MODULO[coleccion] ?? coleccion
-  if (!identidad) return <span className="insignia insignia-neutra">{nombre}</span>
-  const Icono = identidad.icono
-  return (
-    <span className={`insignia insignia-acento seguimiento-modulo ${identidad.clase}`}>
-      <Icono aria-hidden size={12} />
-      {nombre}
-    </span>
-  )
-}
-
-/**
  * «Equipo» junto al nombre de quien es administrador o editor, para que se vea a primera vista quién es residente y quién
  * prueba la plataforma (D-175). El residente no lleva marca: es el caso normal, y marcarlo llenaría la tabla.
  */
@@ -110,6 +75,23 @@ function InsigniaDeRol({ rol }: { rol: string }) {
     <span className="insignia insignia-neutra seguimiento-rol" title={rol === 'admin' ? 'Administrador' : 'Editor'}>
       Equipo
     </span>
+  )
+}
+
+/**
+ * El sitio de «Qué se lee» mientras llega: el mismo titular que tendrá, con su
+ * flecha, para que la página no salte al pintarse y quien mira sepa qué falta.
+ * Un `<div>` y no un `<details>`: no hay nada que abrir todavía.
+ */
+function SeccionCargando({ titulo }: { titulo: string }) {
+  return (
+    <div className="plegable" aria-busy="true">
+      <div className="plegable-cabecera">
+        <ChevronDown aria-hidden size={18} className="plegable-flecha" />
+        <span className="plegable-titulo">{titulo}</span>
+        <span className="plegable-resumen">cargando…</span>
+      </div>
+    </div>
   )
 }
 
@@ -147,38 +129,40 @@ interface PorPersona {
 }
 
 /**
- * Actividad de lectura y recorridos del simulador.
+ * Uso de la plataforma: quién la usa, cuándo, qué lee y dónde se atasca en el
+ * simulador.
  *
- * Responde a tres preguntas distintas y las presenta por separado, porque
- * mezclarlas no informa de nada: quién está usando la plataforma (una fila por
- * persona), qué se está leyendo (una fila por ficha) y dónde se atasca la gente
- * en pabellón (una fila por paso del guion). Las dos primeras dicen si el
- * material llega a alguien y qué contenido vale la pena ampliar; la tercera, qué
- * gesto hay que explicar mejor.
+ * Desde D-492 es una sola pestaña con lo que eran dos, Estadísticas y
+ * Actividad. Las dos contaban lecturas, cada una a su manera, y las dos tenían
+ * una «Fichas más leídas» que podía ordenar distinto las mismas fichas. Ahora
+ * hay un solo sitio y dos palabras fijas: **aperturas** son las veces que se
+ * abrió una ficha, y **lecturas**, las fichas distintas que cada persona abrió
+ * en un mes (D-175). Del Registro llegó «Minutos activos por día», que es uso y
+ * no auditoría; el registro de cada cuenta sigue en Auditoría de cuentas, y
+ * cada nombre de esta pantalla lleva allí.
  *
- * No es vigilancia del residente: son visitas a fichas de estudio, sin tiempos
- * ni recorridos. Sirve para decidir dónde poner el esfuerzo de redacción. Y el
- * puntaje del simulador no es una nota —lo calcula el navegador y el servidor no
- * lo puede recalcular—, así que se enseña dicho en la propia pantalla.
+ * Arriba, el tablero de los últimos 30 días (P-007 E5, D-238): cuatro cifras,
+ * cuándo se estudia y cuánto. Debajo, plegables y con memoria como pidió el
+ * dueño: qué se lee, en 3, 6 o 12 meses (`SeccionDeLectura`); el simulador,
+ * con los pasos donde más se daña; una fila por persona, y las últimas visitas.
+ * Todo respeta «Lecturas de»: con «solo residentes», el mapa de calor es el de
+ * los residentes y no el de quien prueba la plataforma.
  *
- * Encima de las tablas, el tablero de Penpot (P-007 E5, D-238): cuatro cifras
- * de los últimos 30 días, cuándo se estudia y en qué paso del simulador se
- * equivoca la gente. Todo respeta «Lecturas de»: con «solo residentes», el
- * mapa de calor es el de los residentes y no el de quien prueba la plataforma.
- * Las tablas siguen plegables y con memoria, como pidió el dueño; el tablero
- * no, porque es lo que se viene a mirar.
- *
- * Los tiempos del mapa son por día y hora sumados entre todas las cuentas, no
- * de nadie en particular: dicen a qué hora conviene mandar un aviso, no a qué
- * hora estudia cada residente.
+ * El puntaje del simulador no es una nota —lo calcula el navegador y el
+ * servidor no lo puede recalcular—, así que se enseña dicho en la propia
+ * pantalla. Y los tiempos del mapa y de los minutos son sumados entre todas las
+ * cuentas, no de nadie en particular: dicen a qué hora conviene mandar un
+ * aviso, no a qué hora estudia cada residente.
  */
-export default async function PaginaActividad({
+export default async function PaginaDeUso({
   searchParams,
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>
 }) {
   await exigirPanel('admin')
-  const quien = quienDeLaConsulta((await searchParams).quien)
+  const consulta = await searchParams
+  const quien = quienDeLaConsulta(consulta.quien)
+  const periodo = periodoDeLaConsulta(consulta.periodo)
 
   const payload = await clientePayload()
 
@@ -194,13 +178,13 @@ export default async function PaginaActividad({
   // eliminada», y que las tarjetas del resumen dejaron de cometer con
   // `ilegible`.
   //
-  // Todas las filas y no las mil más recientes (D-175): con el tope, «Por persona» y «Fichas más leídas» eran un recuento de
-  // las últimas mil filas presentado como el total. La cuenta de cada fila se pide aparte y una sola vez —nombre, correo y
+  // Todas las filas y no las mil más recientes (D-175): con el tope, «Por persona» era un recuento de las últimas mil
+  // filas presentado como el total. La cuenta de cada fila se pide aparte y una sola vez —nombre, correo y
   // rol—, en vez de poblarla fila por fila, y de ella sale también la separación entre el equipo y los residentes.
   //
   // El tablero lee dos tablas más, cada una con su `null` si falla, por lo mismo que el listado: las lecturas del
   // registro de acciones —sesenta días, para comparar los últimos treinta con los anteriores— y el tiempo activo de las
-  // cuatro últimas semanas, que es el del mapa de calor.
+  // cuatro últimas semanas, que es el del mapa de calor y, con sus `segundos`, el de los minutos por día.
   const desdeLecturas = (leerFecha(ultimosDias(2 * DIAS_DEL_PERIODO)[0].clave) ?? new Date(0)).toISOString()
   const desdeElMapa = ultimosDias(DIAS_DEL_MAPA)[0].clave
   const [listado, cuentas, resumen, eventos, tiempos] = await Promise.all([
@@ -228,9 +212,9 @@ export default async function PaginaActividad({
     leerTodas(payload, {
       coleccion: 'tiempo-activo',
       where: { dia: { greater_than_equal: desdeElMapa } },
-      select: { usuario: true, dia: true, porHora: true },
+      select: { usuario: true, dia: true, segundos: true, porHora: true },
     }).catch((error) => {
-      console.error('[panel] no se pudo leer el tiempo activo de la actividad:', error)
+      console.error('[panel] no se pudo leer el tiempo activo de Uso:', error)
       return null
     }),
   ])
@@ -261,6 +245,22 @@ export default async function PaginaActividad({
   const mapa = tiempos ? mapaDeUso(deQuien(tiempos.docs)) : null
   const franja = mapa ? franjaConMasUso(mapa) : null
   const entreSemana = mapa ? parteEntreSemana(mapa) : null
+  // «Minutos activos por día», que vino del Registro (D-492): las dos últimas semanas, del lado que se mira. Cada barra
+  // lleva el número del día debajo y el día entero en su globo, como allí.
+  const diasDibujados = ultimosDias(DIAS_DIBUJADOS)
+  const minutos = tiempos ? minutosPorDia(deQuien(tiempos.docs), diasDibujados) : null
+  const barrasDeMinutos: Punto[] | null = minutos
+    ? diasDibujados.map((d, i) => {
+        const dia = diaDeLaSemana(d.clave)
+        return {
+          etiqueta: String(leerFecha(d.clave)?.getDate() ?? ''),
+          detalle: `${dia === null ? '' : `${DIAS_DE_LA_SEMANA[dia]} `}${d.detalle}`,
+          valor: minutos[i],
+        }
+      })
+    : null
+  // Dónde cae el primer sábado de las barras, de 1 a 7, para que `seguimiento.css` aclare los fines de semana.
+  const primerSabado = diasDibujados.findIndex((d) => diaDeLaSemana(d.clave) === 5) + 1
   // «De 39 con cuenta»: las cuentas habilitadas del lado que se mira. Las personas activas se cuentan dentro de ellas, para
   // que el porcentaje no pase de cien con lecturas de una cuenta que después se desactivó.
   const conCuenta =
@@ -328,30 +328,14 @@ export default async function PaginaActividad({
           .filter((p): p is { nombre: string; dias: number } => p.dias !== null && p.dias > DIAS_SIN_LEER)
           .sort((a, b) => b.dias - a.dias)
 
-  // Una fila por ficha, ordenada por número de lectores.
-  const porFicha = new Map<string, { coleccion: string; documentoId: string; lectores: number; completadas: number }>()
-  for (const r of registros) {
-    const clave = `${r.coleccion}/${r.documentoId}`
-    const actual = porFicha.get(clave) ?? {
-      coleccion: r.coleccion,
-      documentoId: r.documentoId,
-      lectores: 0,
-      completadas: 0,
-    }
-    actual.lectores += 1
-    if (r.completado) actual.completadas += 1
-    porFicha.set(clave, actual)
-  }
-  const fichas = [...porFicha.values()].sort((a, b) => b.lectores - a.lectores).slice(0, 20)
   const ultimas = registros.slice(0, 30)
 
-  // Las dos tablas de fichas nombraban cada una con el identificador de fila de
-  // la base —«#3», «#17», «#41»—, en la página cuyo único propósito es
-  // responder qué se está leyendo: para saber cuál era la ficha más leída del
-  // semestre había que abrirlas de una en una.
+  // Las tablas de fichas nombraban cada una con el identificador de fila de la
+  // base —«#3», «#17», «#41»—, en la página cuyo único propósito es responder
+  // qué se está leyendo.
   //
   // Los títulos los busca `leerTitulosDeFichas`, la misma que usan
-  // «Fichas más leídas» de estadísticas y la bandeja de comentarios. Aquí se
+  // «Fichas más leídas» de `SeccionDeLectura` y la bandeja de comentarios. Aquí se
   // hacía con un `findByID` por ficha y un `catch` vacío, y ese `catch` era el
   // defecto: `findByID` lanza igual con la ficha borrada que con la base sin
   // responder, así que una tabla caída pintaba las cincuenta filas como «Ficha
@@ -367,7 +351,7 @@ export default async function PaginaActividad({
     if (coleccion === '' || documentoId === '') return
     porResolver.set(claveDeFicha(coleccion, documentoId), { coleccion, documentoId })
   }
-  for (const f of [...fichas, ...ultimas]) pedir(f.coleccion, f.documentoId)
+  for (const f of ultimas) pedir(f.coleccion, f.documentoId)
   // Los casos donde alguien se atascó entran en el mismo barrido: casi siempre
   // ya están —un caso que se juega se visita—, y el mapa los deduplica solo. Sin
   // esto, la tabla de abajo nombraría la cirugía con el número de fila, que es
@@ -407,7 +391,7 @@ export default async function PaginaActividad({
   return (
     <div>
       <CabeceraDePagina
-        titulo="Actividad"
+        titulo="Uso"
         // Sin listado no hay recuento que dar: «0 registros» sería la misma
         // respuesta falsa que el aviso de abajo existe para no dar.
         subtitulo={
@@ -423,10 +407,12 @@ export default async function PaginaActividad({
       />
 
       {/* El filtro va aunque no se haya podido leer el listado: el tablero de abajo sale de otras tablas y también lo
-          respeta. Lo que se calla es la nota, que cuenta filas del listado. */}
+          respeta. Lo que se calla es la nota, que cuenta filas del listado. Conserva el periodo de «Qué se lee», como
+          los enlaces del periodo conservan el «quién». */}
       <FiltroDeQuien
         actual={quien}
-        ruta="/admin-panel/actividad"
+        ruta="/admin-panel/uso"
+        parametros={periodo === PERIODO_POR_OMISION ? {} : { periodo: String(periodo) }}
         nota={listado ? `${todasLasFilas.length - delEquipo} de residentes · ${delEquipo} del equipo` : undefined}
       />
 
@@ -471,8 +457,10 @@ export default async function PaginaActividad({
                 : 'abrieron alguna ficha en los últimos 30 días'
           }
         />
+        {/* «Aperturas» y no «Fichas abiertas», que es como se llamaba también la columna de «Por persona» con otra
+            cuenta —fichas distintas desde siempre—: dos números con el mismo nombre en la misma pantalla (D-492). */}
         <Cifra
-          titulo="Fichas abiertas"
+          titulo="Aperturas"
           icono={BookOpen}
           tono="info"
           ilegible={lecturas === null}
@@ -482,8 +470,8 @@ export default async function PaginaActividad({
             return v === null ? null : { valor: v, respecto: 'que los 30 días anteriores' }
           })()}
           serie={lecturas?.aperturasPorDia}
-          descripcionDeLaSerie="Fichas abiertas cada día de las últimas dos semanas."
-          nota={lecturas ? 'aperturas en los últimos 30 días' : 'no se pudo leer el registro de lecturas'}
+          descripcionDeLaSerie="Veces que se abrió una ficha cada día de las últimas dos semanas."
+          nota={lecturas ? 'veces que se abrió una ficha en 30 días' : 'no se pudo leer el registro de lecturas'}
         />
         <Cifra
           titulo="Marcadas como leídas"
@@ -552,31 +540,37 @@ export default async function PaginaActividad({
           )}
         </TarjetaDeGrafico>
 
+        {/* Vino del Registro (D-492): cuánto se usa es uso, y allí quedaba entre las cuentas y sus permisos. «Dónde se
+            equivocan más», que ocupaba este sitio, pasó a la sección del simulador, junto a su tabla. */}
         <TarjetaDeGrafico
-          titulo="Dónde se equivocan más"
-          bajada="Simulador quirúrgico · gestos que dañaron, por paso del guion"
-          ilegible={simulador.ilegible}
-          className="actividad-atascos"
+          titulo="Minutos activos por día"
+          bajada={`Sumados entre las cuentas · últimas 2 semanas · más claros, el sábado y el domingo${
+            vista === 'todos' ? '' : ` · ${QUIEN_EN_PALABRAS[vista]}`
+          }`}
+          ilegible={barrasDeMinutos === null}
         >
-          {simulador.ilegible ? (
-            <NoSePudoLeer que="los recorridos del simulador" />
-          ) : pasosConMasDano.length === 0 ? (
-            <SinDatos
-              texto={
-                simulador.casos === 0
-                  ? 'Todavía nadie ha recorrido un caso del simulador.'
-                  : 'Ningún paso ha dado complicaciones todavía.'
-              }
-            />
+          {barrasDeMinutos === null ? (
+            <NoSePudoLeer que="el tiempo activo" />
           ) : (
-            <BarrasHorizontales
-              titulo="Pasos del simulador con más gestos que dañaron"
-              datos={pasosConMasDano}
-              formato={(v) => `${cifra(v)} ${v === 1 ? 'vez' : 'veces'}`}
-            />
+            <div className={`barras-de-dos-semanas sabado-${primerSabado}`}>
+              <BarrasVerticales
+                titulo="Minutos activos por día, sumados entre las cuentas, en las últimas dos semanas"
+                datos={barrasDeMinutos}
+                altura={250}
+              />
+            </div>
           )}
         </TarjetaDeGrafico>
       </div>
+
+      {/* Las secciones, plegables y con memoria (pedido del dueño): quien solo mira el simulador no baja por encima de
+          una fila por residente. «Qué se lee» va dentro de un `Suspense` porque lee hasta doce meses del registro: el
+          tablero de arriba sale sin esperarla. */}
+      <PlegarTodo />
+
+      <Suspense fallback={<SeccionCargando titulo="Qué se lee" />}>
+        <SeccionDeLectura quien={quien} periodo={periodo} />
+      </Suspense>
 
       {listado === null ? null : registros.length === 0 ? (
         <Vacio icono={BookOpen} titulo="Todavía nadie ha abierto una ficha.">
@@ -584,11 +578,6 @@ export default async function PaginaActividad({
         </Vacio>
       ) : (
         <>
-          {/* Cuatro tablas apiladas, plegables y con memoria (pedido del
-              dueño): quien solo mira el simulador no baja por encima de una
-              fila por residente. */}
-          <PlegarTodo />
-
           <SeccionPlegable
             clave="actividad.personas"
             titulo="Por persona"
@@ -600,17 +589,17 @@ export default async function PaginaActividad({
                   <tr>
                     <th>Persona</th>
                     <th>Rol</th>
-                    <th>Fichas abiertas</th>
+                    <th>Fichas distintas</th>
                     <th>Marcadas como leídas</th>
-                    <th>Últimos {DIAS_DIBUJADOS} días</th>
+                    <th>Aperturas · {DIAS_DIBUJADOS} días</th>
                     <th>Última visita</th>
                   </tr>
                 </thead>
                 <tbody>
                   {personas.map((p) => {
                     const leidas = porcentaje(p.completadas, p.visitadas)
-                    // Las aperturas de cada día, del registro de acciones. «Fichas abiertas» son las distintas de
-                    // siempre, de `actividad`; la línea dice si ese número sigue creciendo o se paró.
+                    // Las aperturas de cada día, del registro de acciones. «Fichas distintas» son las de siempre, de
+                    // `actividad`; la línea dice si ese número sigue creciendo o se paró.
                     const serie = lecturas?.aperturasDe.get(p.usuarioId)
                     const enLaQuincena = serie?.reduce((t, v) => t + v, 0) ?? 0
                     return (
@@ -621,7 +610,16 @@ export default async function PaginaActividad({
                               {iniciales(p.nombre)}
                             </span>
                             <div>
-                              <div className="admin-table-user-name">{p.nombre}</div>
+                              {/* El nombre lleva a lo que hizo la cuenta, en Auditoría de cuentas (D-492): antes, lo
+                                  de una persona estaba en cuatro pantallas y ningún nombre llevaba a ninguna. Una
+                                  cuenta borrada no tiene registro al que ir. */}
+                              <div className="admin-table-user-name">
+                                {infoDe.has(p.usuarioId) ? (
+                                  <Link href={rutaDeLaCuenta(p.usuarioId)}>{p.nombre}</Link>
+                                ) : (
+                                  p.nombre
+                                )}
+                              </div>
                               <div className="admin-table-user-email">{p.correo}</div>
                             </div>
                           </div>
@@ -726,6 +724,22 @@ export default async function PaginaActividad({
                   {simulador.complicaciones === 1 ? '' : 's'} que dañaron
                 </p>
 
+                {/* Estaba arriba, en el tablero; aquí queda junto a la tabla que lo detalla (D-492), y el tablero
+                    deja su sitio al tiempo activo, que es de toda la plataforma y no solo del simulador. */}
+                {pasosConMasDano.length > 0 ? (
+                  <TarjetaDeGrafico
+                    titulo="Dónde se equivocan más"
+                    bajada="Gestos que dañaron, por paso del guion: los cinco pasos con más"
+                    className="actividad-atascos"
+                  >
+                    <BarrasHorizontales
+                      titulo="Pasos del simulador con más gestos que dañaron"
+                      datos={pasosConMasDano}
+                      formato={(v) => `${cifra(v)} ${v === 1 ? 'vez' : 'veces'}`}
+                    />
+                  </TarjetaDeGrafico>
+                ) : null}
+
                 {atascos.length === 0 ? (
                   <p className="seguimiento-nota">
                     Ningún paso ha dado complicaciones todavía.
@@ -795,79 +809,6 @@ export default async function PaginaActividad({
           </SeccionPlegable>
 
           <SeccionPlegable
-            clave="actividad.mas-leidas"
-            titulo="Fichas más leídas"
-            resumen={`${fichas.length} ficha${fichas.length === 1 ? '' : 's'}`}
-          >
-            <div className="admin-table-container">
-              <table className="admin-table">
-                <thead>
-                  <tr>
-                    <th>Ficha</th>
-                    <th>Módulo</th>
-                    <th>Lectores</th>
-                    <th>La dieron por leída</th>
-                    <th />
-                  </tr>
-                </thead>
-                <tbody>
-                  {fichas.map((f) => {
-                    const clave = claveDeFicha(f.coleccion, f.documentoId)
-                    const estado = estadoDe(f.coleccion, f.documentoId)
-                    const rotulo = rotuloDeFicha(estado, f.documentoId, 'Ficha eliminada')
-                    return (
-                      <tr key={clave}>
-                        <th scope="row" className="admin-table-user-name">
-                          {rotulo}
-                          {estado.tipo === 'titulo' ? (
-                            <div className="admin-table-user-email">#{f.documentoId}</div>
-                          ) : null}
-                        </th>
-                        <td>
-                          <InsigniaDeModulo coleccion={f.coleccion} />
-                        </td>
-                        <td className="u-num">{f.lectores}</td>
-                        <td className="u-num">{f.completadas}</td>
-                        <td>
-                          {/* Solo se quita lo que se sabe que no lleva a nada: a
-                              una ficha borrada los dos enlaces acababan en un
-                              404, el del panel y el público. La que no se pudo
-                              leer los conserva, porque lo probable es que siga
-                              ahí y abrirla es la forma de comprobarlo. Y
-                              «Editar» va primero y al editor porque es donde se
-                              actúa sobre lo que se acaba de leer, y ese funciona
-                              esté publicada o retirada; el botón de antes solo
-                              servía si seguía publicada. */}
-                          {estado.tipo !== 'eliminada' ? (
-                            <div className="admin-acciones">
-                              <Link
-                                href={`/admin-panel/contenido/${f.coleccion}/${f.documentoId}`}
-                                className="admin-btn admin-btn-sm admin-btn-secondary"
-                                aria-label={`Editar «${rotulo}»`}
-                              >
-                                <Pencil aria-hidden size={14} />
-                                Editar
-                              </Link>
-                              <Link
-                                href={rutaPublica(f.coleccion, f.documentoId)}
-                                className="admin-btn admin-btn-sm admin-btn-secondary"
-                                aria-label={`Ver «${rotulo}» en el sitio público`}
-                              >
-                                <ExternalLink aria-hidden size={14} />
-                                Ver
-                              </Link>
-                            </div>
-                          ) : null}
-                        </td>
-                      </tr>
-                    )
-                  })}
-                </tbody>
-              </table>
-            </div>
-          </SeccionPlegable>
-
-          <SeccionPlegable
             clave="actividad.ultimas"
             titulo="Últimas visitas"
             resumen={`${ultimas.length} visita${ultimas.length === 1 ? '' : 's'}`}
@@ -891,7 +832,11 @@ export default async function PaginaActividad({
                       <tr key={r.id}>
                         <td>
                           <div className="admin-table-user-name">
-                            {r.usuarioNombre}
+                            {infoDe.has(r.usuarioId) ? (
+                              <Link href={rutaDeLaCuenta(r.usuarioId)}>{r.usuarioNombre}</Link>
+                            ) : (
+                              r.usuarioNombre
+                            )}
                             <InsigniaDeRol rol={r.rol} />
                           </div>
                           <div className="admin-table-user-email">{r.usuarioCorreo}</div>

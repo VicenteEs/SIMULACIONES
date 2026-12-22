@@ -338,7 +338,7 @@ export function RevisionEnElEditor({
               Editada un <strong>{revision.medida.porcentaje.toLocaleString('es-CL')} %</strong> respecto
               del original ({revision.medida.palabrasOriginales.toLocaleString('es-CL')} →{' '}
               {revision.medida.palabrasActuales.toLocaleString('es-CL')} palabras).{' '}
-              <Link href="/admin-panel/auditoria">Ver la auditoría</Link>
+              <Link href="/admin-panel/revision-del-contenido">Ver la revisión del contenido</Link>
             </p>
           ) : null}
           <div className="admin-acciones">

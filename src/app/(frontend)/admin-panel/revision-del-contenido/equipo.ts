@@ -5,8 +5,9 @@ import { diasEntre } from '@/lib/series'
 import { MODULOS } from '../modulos'
 
 /**
- * El tablero de «Equipo» (P-007 E5, D-238): quién revisa qué, cuánta revisión
- * tiene encima cada uno y qué módulos se quedan sin nadie si falta una persona.
+ * «Quién revisa qué» (P-007 E5, D-238), en Revisión del contenido desde D-492
+ * —antes era el tablero de «Equipo»—: quién revisa qué, cuánta revisión tiene
+ * encima cada uno y qué módulos se quedan sin nadie si falta una persona.
  *
  * Sale de dos tablas que ya existen. De `usuarios`, quién es del equipo y qué
  * módulos puede editar —con `puedeEditarModulo`, la misma regla que gobierna la
@@ -15,7 +16,8 @@ import { MODULOS } from '../modulos'
  * (`listaPor` con su `listaEn`). Las dos cifras se cuentan como en la
  * auditoría (`armarAuditoria`): validadas, las que firmó y siguen firmadas;
  * pendientes, las asignadas que no están validadas ni publicadas. Contadas de
- * otra manera, «Equipo» y «Auditoría» dirían dos números de la misma persona.
+ * otra manera, esta sección y la de revisores, en la misma pantalla, dirían dos
+ * números de la misma persona.
  *
  * **Lo que no se cuenta, y por qué.** Penpot pone bajo cada nombre un cargo y
  * una especialidad («Jefe de programa · Rodilla») y un estado «En pausa». La

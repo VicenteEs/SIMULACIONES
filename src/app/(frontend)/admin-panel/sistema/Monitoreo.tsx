@@ -14,22 +14,17 @@ import {
   TriangleAlert,
   Users,
 } from 'lucide-react'
-import { exigirPanelCentral } from '@/app/(frontend)/admin-panel/acceso'
-import { CabeceraDePagina } from '@/components/admin/CabeceraDePagina'
 import { BarrasHorizontales, BarrasVerticales, Lineas, SinDatos } from '@/components/admin/Graficos'
-import { PlegarTodo } from '@/components/admin/PlegarTodo'
 import { Cifra, type Cambio } from '@/components/admin/tablero/Cifra'
 import { TarjetaDeGrafico } from '@/components/admin/tablero/TarjetaDeGrafico'
 import { SeccionPlegable } from '@/components/ui/SeccionPlegable'
 import { cifra } from '@/lib/graficos'
 import { claseDeInsignia } from '@/lib/tonosDeEstado'
 import { tamanoLegible } from '@/lib/respaldos'
-import { UMBRAL_DE_USO } from '@/lib/espacioEnDisco'
 import { configuracionDelContador } from '@/lib/contador'
 import { configuracionDeCloudflare, contarPor, nombreDeLaAccion, nombreDelOrigen, DIAS_DE_SEGURIDAD, DIAS_DE_TRAFICO } from '@/lib/cloudflare'
 import { seguridadDeCloudflare, traficoDeCloudflare, type Resultado } from '@/lib/cloudflareServidor'
 import {
-  discoOcupado,
   fotoAtrasada,
   memoriaOcupada,
   minutosDesde,
@@ -47,24 +42,28 @@ import {
   lugarDelSitio,
   nombreDelEquipo,
   nombreDelPais,
-  periodoDeVisitas,
   periodoEnPalabras,
   serieCompleta,
   type PeriodoDeVisitas,
 } from '@/lib/visitas'
 import { visitasDelPeriodo, type VisitasDelPeriodo } from '@/lib/visitasServidor'
-import '../seguimiento.css'
-import '../estadisticas/estadisticas.css'
+import '../secciones.css'
 import './monitoreo.css'
-
-export const dynamic = 'force-dynamic'
 
 /**
  * El monitoreo de la producción (P-016 E7, D-377 y D-408): el estado del
  * servidor, las visitas por página y lo que ve Cloudflare.
  *
+ * Fue una pestaña propia, «Monitoreo», hasta D-492; ahora son tres secciones de
+ * Estado del servidor, debajo de las comprobaciones. Las dos pestañas
+ * respondían a la misma pregunta —¿está bien el servidor?— y miraban el mismo
+ * disco, cada una con su cifra. La cifra de disco de aquí salió: la de
+ * `page.tsx` se lee en cualquier entorno y dice además qué ocupa la
+ * plataforma.
+ *
  * Solo para el administrador de TraumaHub: es el servidor de todas las
- * instituciones, y las visitas de cada una salen aquí juntas.
+ * instituciones, y las visitas de cada una salen aquí juntas. La guardia la
+ * pone la página que lo pinta (`exigirPanelCentral`), no este componente.
  *
  * Cada parte se lee por su lado y falla por su lado. Las tres dependen de
  * algo de fuera de la aplicación —un cron del anfitrión, un contenedor, una
@@ -82,13 +81,7 @@ const porcentajeDe = (parte: number, total: number) => (total > 0 ? Math.round((
 const cambioRelativo = (actual: number, anterior: number | undefined, respecto: string): Cambio | null =>
   anterior && anterior > 0 ? { valor: Math.round((100 * (actual - anterior)) / anterior), unidad: '%', buenoSiSube: true, respecto } : null
 
-export default async function PaginaDeMonitoreo({
-  searchParams,
-}: {
-  searchParams: Promise<Record<string, string | string[] | undefined>>
-}) {
-  await exigirPanelCentral('admin')
-  const periodo = periodoDeVisitas((await searchParams).periodo)
+export async function SeccionesDeMonitoreo({ periodo }: { periodo: PeriodoDeVisitas }) {
   const ahora = new Date()
   const contador = configuracionDelContador()
   const cloudflare = configuracionDeCloudflare()
@@ -107,9 +100,9 @@ export default async function PaginaDeMonitoreo({
   ])
 
   return (
+    // `.estadisticas` pinta las secciones como titulares, con las tarjetas blancas debajo (`secciones.css`): es un
+    // tablero, y las secciones de las comprobaciones, encima, son tablas en su caja.
     <div className="estadisticas monitoreo">
-      <CabeceraDePagina titulo="Monitoreo" subtitulo="El servidor de producción, las visitas por página y lo que ve Cloudflare" />
-      <PlegarTodo />
       <SeccionDelServidor estado={estado} ahora={ahora} />
       <SeccionDeVisitas visitas={visitas} periodo={periodo} intervalo={intervalo} />
       <SeccionDeCloudflare trafico={trafico} seguridad={seguridad} />
@@ -152,8 +145,6 @@ function SeccionDelServidor({ estado, ahora }: { estado: EstadoLeido; ahora: Dat
 function FotoDelServidorEnPantalla({ foto, historial, ahora }: { foto: FotoDelServidor; historial: Muestra[]; ahora: Date }) {
   const atrasada = fotoAtrasada(foto, ahora)
   const memoria = foto.memoria ? memoriaOcupada(foto.memoria) : null
-  const disco = foto.discos[0] ?? null
-  const discoPct = disco ? discoOcupado(disco) : null
   const desde = new Date(ahora.getTime() - 24 * 3_600_000)
   // Los tramos sin muestra se saltan: el gráfico de líneas une los puntos que
   // recibe, y un cero inventado diría que el servidor estuvo ocioso.
@@ -180,7 +171,8 @@ function FotoDelServidorEnPantalla({ foto, historial, ahora }: { foto: FotoDelSe
         </div>
       ) : null}
 
-      <div className="tablero-cifras">
+      {/* Sin «Disco» desde D-492: la tarjeta «Espacio en disco», arriba en la misma pantalla, da el mismo disco. */}
+      <div className="tablero-cifras tablero-cifras-3">
         <Cifra
           titulo="Procesador"
           icono={Cpu}
@@ -206,13 +198,6 @@ function FotoDelServidorEnPantalla({ foto, historial, ahora }: { foto: FotoDelSe
                 }`
               : 'sin dato'
           }
-        />
-        <Cifra
-          titulo="Disco"
-          icono={HardDrive}
-          tono={discoPct !== null && discoPct >= UMBRAL_DE_USO ? 'atencion' : 'ok'}
-          valor={discoPct === null ? '—' : `${cifra(discoPct, 1)} %`}
-          nota={disco ? `quedan ${tamanoLegible(disco.libre)} de ${tamanoLegible(disco.total)}` : 'sin dato'}
         />
         <Cifra
           titulo="Encendido"
@@ -290,7 +275,7 @@ function FotoDelServidorEnPantalla({ foto, historial, ahora }: { foto: FotoDelSe
 // ---------------------------------------------------------------- visitas
 
 const rutaDelPeriodo = (p: PeriodoDeVisitas) =>
-  p === PERIODO_DE_VISITAS_POR_OMISION ? '/admin-panel/monitoreo' : `/admin-panel/monitoreo?periodo=${p}`
+  p === PERIODO_DE_VISITAS_POR_OMISION ? '/admin-panel/sistema' : `/admin-panel/sistema?periodo=${p}`
 
 function SelectorDePeriodo({ actual }: { actual: PeriodoDeVisitas }) {
   return (

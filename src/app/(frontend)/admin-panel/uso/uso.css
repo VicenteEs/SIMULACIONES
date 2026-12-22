@@ -1,10 +1,10 @@
 /* ==========================================================================
-   La pestaña Actividad (`admin-panel/actividad/page.tsx`), con el tablero de
-   Penpot (P-007 E5, D-238).
+   La pestaña Uso (`admin-panel/uso/page.tsx`), que fue Actividad hasta
+   D-492, con el tablero de Penpot (P-007 E5, D-238).
 
-   Hoja propia porque estas piezas solo existen aquí; lo de las cuatro
-   pantallas de seguimiento está en `seguimiento.css`, que se comparte con
-   Estadísticas y no se toca desde una sola de ellas. Todo con tokens.
+   Hoja propia porque estas piezas solo existen aquí; lo de las pantallas de
+   seguimiento está en `seguimiento.css`, que se comparte y no se toca desde
+   una sola de ellas. Todo con tokens.
    ========================================================================== */
 
 /* Las horas del mapa de calor, en una línea: cada rótulo vive en la casilla de
@@ -63,3 +63,8 @@
 
 /* Quién lleva días sin abrir una ficha, debajo de la tabla. */
 .actividad-aviso { margin: var(--e-4) 0 0; }
+
+/* El periodo de «Qué se lee», encima de sus gráficos: dentro de la sección y
+   no en la cabecera de la página, porque solo mueve lo de esa sección; el
+   tablero de arriba es siempre de 30 días. */
+.uso-periodo { margin-bottom: var(--e-4); }

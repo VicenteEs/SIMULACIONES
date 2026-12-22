@@ -136,10 +136,26 @@ export interface ResumenDelRegistro {
   segundosHoy: number
 }
 
-const haceDias = (n: number, desde = new Date()): string => {
+/** El día local de hace `n` días, «AAAA-MM-DD». `haceDias(29)` es el primero de los treinta últimos, hoy incluido. */
+export const haceDias = (n: number, desde = new Date()): string => {
   const f = new Date(desde)
   f.setDate(f.getDate() - n)
   return diaLocal(f)
+}
+
+/**
+ * Cómo cuenta un acto en «Sesiones» y «Acciones» de cada cuenta: entrar —también
+ * como soporte en una institución— es una sesión, salir no cuenta (la sesión ya
+ * contó al empezar), y todo lo demás es una acción, lecturas incluidas.
+ *
+ * Aparte porque lo cuentan dos pantallas: la tabla de Auditoría de cuentas y la
+ * página de cada cuenta (D-493). Con la regla copiada en las dos, el mismo
+ * residente podía tener dos números de sesiones según dónde se mirara.
+ */
+export function claseDelActo(accion: unknown): 'sesion' | 'cierre' | 'accion' {
+  if (accion === 'sesion-iniciada' || accion === 'entrada-como-soporte') return 'sesion'
+  if (accion === 'sesion-cerrada') return 'cierre'
+  return 'accion'
 }
 
 export async function leerResumenDeCuentas(payload: Payload, ahora: Date = new Date()): Promise<ResumenDelRegistro> {
@@ -211,12 +227,8 @@ export async function leerResumenDeCuentas(payload: Payload, ahora: Date = new D
     const usuario = acto.usuario
     if (usuario === null || usuario === undefined) continue
     const id = String(typeof usuario === 'object' ? (usuario as Registro).id : usuario)
-    const cuenta =
-      acto.accion === 'sesion-iniciada' || acto.accion === 'entrada-como-soporte'
-        ? sesionesPorCuenta
-        : acto.accion === 'sesion-cerrada'
-          ? null
-          : accionesPorCuenta
+    const clase = claseDelActo(acto.accion)
+    const cuenta = clase === 'sesion' ? sesionesPorCuenta : clase === 'accion' ? accionesPorCuenta : null
     if (cuenta) cuenta.set(id, (cuenta.get(id) ?? 0) + 1)
   }
 

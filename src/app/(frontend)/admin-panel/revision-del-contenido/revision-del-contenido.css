@@ -1,6 +1,7 @@
 /* ==========================================================================
-   La pestaña Auditoría (`admin-panel/auditoria/page.tsx`), con el tablero de
-   Penpot (P-007 E5, D-238).
+   La pestaña Revisión del contenido (`admin-panel/revision-del-contenido/
+   page.tsx`), que se llamó «Auditoría» hasta D-492, con el tablero de Penpot
+   (P-007 E5, D-238).
 
    Las `.auditoria-*` de antes (filtros, tabla de fichas, números en rojo)
    siguen en `panel.css`, que comparten todas las pestañas; aquí va solo lo que
@@ -95,3 +96,50 @@
 /* Quien valida por encima de las 250 palabras por minuto, bajo la tabla. */
 .auditoria-aviso-ritmo { display: flex; align-items: flex-start; gap: var(--e-2); margin: 0; }
 .auditoria-aviso-ritmo > svg { flex: none; margin-top: 3px; color: var(--alerta); }
+
+/* ---------- «Quién revisa qué» ----------
+   Vino de `contenido.css` con el tablero, que hasta D-492 estaba en «Equipo».
+   Las clases conservan el nombre `equipo-`: son del equipo de revisión. */
+
+.equipo-personas {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: var(--e-4);
+  margin: 0 0 var(--e-5);
+  padding: 0;
+  list-style: none;
+}
+.equipo-persona { display: flex; flex-direction: column; gap: var(--e-2); }
+.equipo-persona-cabeza { display: flex; align-items: center; gap: var(--e-3); }
+.equipo-iniciales {
+  display: inline-grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: var(--r-full);
+  background: var(--marca-tenue);
+  color: var(--marca);
+  font-size: var(--t-sm);
+  font-weight: 700;
+}
+.equipo-persona-nombre { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; min-width: 0; }
+.equipo-persona-nombre strong { color: var(--tinta); overflow-wrap: anywhere; }
+.equipo-persona-detalle { font-size: var(--t-sm); color: var(--mudo); }
+.equipo-modulos { display: flex; flex-wrap: wrap; gap: var(--e-1); margin: 0; padding: 0; list-style: none; }
+.equipo-modulo { background: var(--acento-tenue, var(--marca-tenue)); color: var(--acento, var(--marca)); border-color: transparent; }
+.equipo-cifras { display: flex; gap: var(--e-6); margin: auto 0 0; padding-top: var(--e-2); }
+.equipo-cifras > div { display: flex; flex-direction: column-reverse; }
+.equipo-cifras dt { font-size: var(--t-sm); color: var(--mudo); }
+.equipo-cifras dd { margin: 0; font-size: var(--t-lg); font-weight: 700; color: var(--tinta); font-variant-numeric: tabular-nums; }
+
+/* En media fila, «Biblioteca de patologías» cabe al lado de su barra en un
+   escritorio y no en un teléfono: ahí el nombre va encima, como en «Por
+   revisar». */
+@media (max-width: 640px) {
+  .equipo-cobertura .grafico-fila { grid-template-columns: minmax(0, 1fr) auto; row-gap: var(--e-1); }
+  .equipo-cobertura .grafico-fila-barra { grid-column: 1 / -1; grid-row: 2; }
+}
+.equipo-aviso { margin: 0; }
+.equipo-aviso p { margin: 0; }
+.equipo-aviso p + p { margin-top: var(--e-1); }

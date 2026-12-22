@@ -1,8 +1,8 @@
 import { claveDeDia, leerFecha, ultimosDias } from '@/lib/series'
 
 /**
- * Las cuentas del tablero de la pestaña Actividad: cuándo se usa la plataforma
- * y cuánto se lee (P-007 E5, D-238).
+ * Las cuentas del tablero de la pestaña Uso, que fue Actividad hasta D-492:
+ * cuándo se usa la plataforma y cuánto se lee (P-007 E5, D-238).
  *
  * Puras, como `seguimiento.ts`: la página lee la base, separa las filas por
  * quién lee (`filasDeQuien`) y aquí solo se cuenta. Así lo que decide qué es
@@ -95,6 +95,31 @@ export function parteEntreSemana(mapa: readonly (readonly number[])[]): number |
   const total = mapa.reduce((t, horas) => t + suma(horas), 0)
   if (total === 0) return null
   return mapa.slice(0, 5).reduce((t, horas) => t + suma(horas), 0) / total
+}
+
+/**
+ * Los minutos activos de cada día de `dias`, sumados entre las filas que se
+ * pasan, redondeados al minuto.
+ *
+ * Es la misma cuenta que `tiempoPorCasilla` hace para el Registro, de donde
+ * vino el gráfico (D-492), pero sobre las filas que la página ya separó por
+ * quién lee: en Uso, «solo residentes» tiene que dejar fuera los minutos del
+ * equipo, y `tiempoPorCasilla` suma todas las cuentas. Cuenta también los de
+ * cuentas ya borradas, como allí: el rato de uso ocurrió.
+ */
+export function minutosPorDia(
+  filas: readonly { dia?: unknown; segundos?: unknown }[],
+  dias: readonly { clave: string }[],
+): number[] {
+  const indice = new Map(dias.map((d, i) => [d.clave, i]))
+  const segundos = dias.map(() => 0)
+  for (const fila of filas) {
+    const i = typeof fila.dia === 'string' ? indice.get(fila.dia) : undefined
+    const valor = typeof fila.segundos === 'number' ? fila.segundos : Number.NaN
+    if (i === undefined || !Number.isFinite(valor) || valor <= 0) continue
+    segundos[i] += valor
+  }
+  return segundos.map((s) => Math.round(s / 60))
 }
 
 // ------------------------------------------------------------- las lecturas

@@ -34,7 +34,7 @@ import {
   type ResultadoDeValidar,
 } from '@/lib/revisionServidor'
 
-const RUTAS = ['/admin-panel', '/admin-panel/revision', '/admin-panel/auditoria']
+const RUTAS = ['/admin-panel', '/admin-panel/revision', '/admin-panel/revision-del-contenido']
 
 const revalidar = (coleccion?: string, id?: string) => {
   for (const ruta of RUTAS) revalidatePath(ruta)

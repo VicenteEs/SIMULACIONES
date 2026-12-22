@@ -4,7 +4,6 @@ import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import type { ComponentProps, MouseEvent, ReactNode } from 'react'
 import {
-  Activity,
   Archive,
   ArrowLeft,
   Bone,
@@ -14,7 +13,6 @@ import {
   ExternalLink,
   FileSearch,
   FileText,
-  Gauge,
   Images,
   Inbox,
   LayoutDashboard,
@@ -128,8 +126,7 @@ const ICONOS: Record<string, LucideIcon> = {
   atlas: Bone,
   comentarios: MessageSquare,
   estructuras: ListTree,
-  estadisticas: ChartLine,
-  actividad: Activity,
+  uso: ChartLine,
   registro: ScrollText,
   auditoria: FileSearch,
   usuarios: Users,
@@ -139,7 +136,6 @@ const ICONOS: Record<string, LucideIcon> = {
   mediosPagina: Images,
   difusion: Megaphone,
   respaldos: Archive,
-  monitoreo: Gauge,
   sistema: Settings,
   externo: ExternalLink,
   volver: ArrowLeft,
@@ -155,11 +151,15 @@ export function IconoDeMenu({ nombre }: { nombre: string }) {
  *
  * Si otra entrada de la barra es un prefijo más largo de la misma ruta, gana ella: «Equipo» cuelga de
  * `/admin-panel/contenido/equipo` y sin esto «Contenido» se quedaba marcada también, con dos pestañas activas a la vez.
+ *
+ * El prefijo es por tramos de la ruta, no por letras: desde D-492 existe `/admin-panel/revision-del-contenido`, que
+ * empieza por las mismas letras que `/admin-panel/revision` («Por revisar») sin colgar de ella.
  */
 const estaActiva = (ruta: string, actual: string, todas: readonly string[] = []) => {
   if (ruta === '/admin-panel') return actual === ruta
-  if (!actual.startsWith(ruta)) return false
-  return !todas.some((otra) => otra.length > ruta.length && otra.startsWith(ruta) && actual.startsWith(otra))
+  const dentroDe = (r: string) => actual === r || actual.startsWith(`${r}/`)
+  if (!dentroDe(ruta)) return false
+  return !todas.some((otra) => otra.length > ruta.length && otra.startsWith(`${ruta}/`) && dentroDe(otra))
 }
 
 export function NavegacionAdmin({ secciones }: { secciones: SeccionDeMenu[] }) {

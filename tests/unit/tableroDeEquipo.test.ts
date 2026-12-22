@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from 'vitest'
 import type { Payload } from 'payload'
-import { armarEquipo, leerEquipo } from '@/app/(frontend)/admin-panel/contenido/equipo'
+import { armarEquipo, leerEquipo } from '@/app/(frontend)/admin-panel/revision-del-contenido/equipo'
 
 /**
  * El tablero de «Equipo» (P-007 E5, D-238).

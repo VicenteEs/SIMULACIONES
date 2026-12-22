@@ -2,7 +2,7 @@
  * La lectura de la auditoría: revisiones, sesiones y cuentas, de una vez
  * (D-142).
  *
- * La comparten la pantalla «Auditoría» y la planilla que se descarga desde
+ * La comparten la pantalla «Revisión del contenido» (antes «Auditoría») y la planilla que se descarga desde
  * ella, para que las dos digan lo mismo (`armarAuditoria`). Sin la versión
  * original de cada ficha, que es lo que más pesa y lo único que aquí no hace
  * falta. Con techo: diez mil revisiones y cincuenta mil sesiones son años de

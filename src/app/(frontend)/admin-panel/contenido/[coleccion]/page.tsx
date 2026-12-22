@@ -1,3 +1,4 @@
+import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { exigirPanelPara } from '@/app/(frontend)/admin-panel/acceso'
 import { esColeccionEditable, esquemaDe } from '@/admin/esquema'
@@ -5,7 +6,6 @@ import { TablaDocumentos } from '@/components/admin/TablaDocumentos'
 import { clientePayload } from '../../datos'
 import { MODULOS } from '../../modulos'
 import { conteoDelModulo, cuentasDeLasVistas, lecturasPorFicha } from '../tablero'
-import { TableroDeEquipo } from './TableroDeEquipo'
 import '../contenido.css'
 
 export const dynamic = 'force-dynamic'
@@ -19,9 +19,12 @@ export const dynamic = 'force-dynamic'
  * Lo que la tabla no puede pedir sola lo trae la página (P-007 E5, D-238): en
  * los cinco módulos, cuántas fichas hay en cada estado —las cuentas de las
  * pestañas— y, para el administrador, cuántas veces se abrió cada una en los
- * últimos treinta días. En «Equipo», el tablero de quién revisa qué, que no es
- * de esta colección sino de las cuentas y la cola: la barra lateral lleva a
- * «Equipo» aquí, y es la pantalla donde se pregunta por las personas.
+ * últimos treinta días.
+ *
+ * «Equipo» es solo la página pública: hasta D-492 llevaba encima el tablero de
+ * quién revisa qué, que no es de esta colección sino de las cuentas y la cola,
+ * y ahora es una sección de Revisión del contenido. Queda un aviso que lleva
+ * allí, para quien venga a buscarlo donde estaba.
  */
 export default async function PaginaDeColeccion({
   params,
@@ -37,15 +40,18 @@ export default async function PaginaDeColeccion({
   const esquema = esquemaDe(coleccion)
 
   // `equipo` es solo del administrador (`soloAdmin`), y `exigirPanelPara` ya
-  // echó a cualquier otra cuenta: el tablero no vuelve a preguntar.
+  // echó a cualquier otra cuenta.
   if (coleccion === 'equipo') {
     return (
       <TablaDocumentos
         esquema={esquema}
         esAdmin={esAdmin}
-        subtitulo="Quién revisa qué, cuánta revisión tiene encima cada uno y quiénes aparecen en la página pública"
+        subtitulo="Las personas que aparecen en «Equipo» del sitio, con su foto, su cargo y una descripción breve. No son cuentas: aparecer aquí no da acceso a nada."
       >
-        <TableroDeEquipo />
+        <p className="admin-aviso admin-aviso-info">
+          Quién revisa qué y cuánta revisión tiene encima cada editor está en{' '}
+          <Link href="/admin-panel/revision-del-contenido">Revisión del contenido</Link>.
+        </p>
       </TablaDocumentos>
     )
   }

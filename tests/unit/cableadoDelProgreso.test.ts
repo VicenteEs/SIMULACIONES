@@ -48,7 +48,8 @@ const PAGINA_DEL_CASO = codigoDe('src', 'app', '(frontend)', 'simulador', '[id]'
 const LECTURAS = codigoDe('src', 'lib', 'lecturas.ts')
 const PORTADA = codigoDe('src', 'app', '(frontend)', 'page.tsx')
 const DATOS = codigoDe('src', 'app', '(frontend)', 'admin-panel', 'datos.ts')
-const PANEL_ACTIVIDAD = codigoDe('src', 'app', '(frontend)', 'admin-panel', 'actividad', 'page.tsx')
+// Uso, que fue Actividad hasta D-492: la sección del simulador sigue ahí.
+const PANEL_ACTIVIDAD = codigoDe('src', 'app', '(frontend)', 'admin-panel', 'uso', 'page.tsx')
 
 /** Cuántas veces aparece un trozo de texto. */
 const veces = (codigo: string, trozo: string): number => codigo.split(trozo).length - 1

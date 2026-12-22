@@ -1,18 +1,19 @@
 import { claveDeMes, lecturasPorMes, type QuienLee } from '@/lib/seguimiento'
 
 /**
- * El periodo que miran las estadísticas, y las cuentas de lectura que cambian
- * con él (P-007 E5, D-238).
+ * El periodo de «Qué se lee», la sección de la pestaña Uso que mira meses, y
+ * las cuentas de lectura que cambian con él (P-007 E5, D-238; en Uso desde
+ * D-492, cuando Estadísticas y Actividad pasaron a ser una sola pestaña).
  *
  * El periodo va en la dirección (`?periodo=`), como el «quién lee» de D-175:
  * cambia lo que se pide a la base y no solo lo que se enseña, y un enlace
- * copiado abre la misma pantalla. Lo que depende de él es todo lo que tiene
- * fecha —las fichas creadas, las lecturas, las más leídas—; lo que es una foto
- * de hoy —cuántas fichas hay, cuántas cuentas— no cambia al moverlo, y su
- * bajada lo dice.
+ * copiado abre la misma pantalla. Mueve solo lo que tiene fecha en meses —las
+ * lecturas por mes y por módulo, las más leídas—. El tablero de arriba de Uso
+ * mira siempre los últimos 30 días: es la foto de ahora, y un selector que
+ * moviera las dos cosas a la vez dejaba sin decir cuál de ellas había cambiado.
  *
- * Separado de `page.tsx` porque esa página abre Payload: estas cuentas se
- * prueban sin base, en `tests/unit/periodoDeEstadisticas.test.ts`.
+ * Separado de `SeccionDeLectura.tsx` porque esa sección abre Payload: estas
+ * cuentas se prueban sin base, en `tests/unit/periodoDeEstadisticas.test.ts`.
  */
 
 export const PERIODOS = [3, 6, 12] as const
@@ -29,14 +30,14 @@ export function periodoDeLaConsulta(valor: unknown): Periodo {
 
 /**
  * La dirección de la pantalla con un periodo y un «quién», sin los valores por
- * omisión: la de siempre sigue siendo `/admin-panel/estadisticas` a secas.
+ * omisión: la de siempre sigue siendo `/admin-panel/uso` a secas.
  */
-export function rutaDeEstadisticas(periodo: Periodo, quien: QuienLee): string {
+export function rutaDeUso(periodo: Periodo, quien: QuienLee): string {
   const consulta = new URLSearchParams()
   if (periodo !== PERIODO_POR_OMISION) consulta.set('periodo', String(periodo))
   if (quien !== 'todos') consulta.set('quien', quien)
   const texto = consulta.toString()
-  return `/admin-panel/estadisticas${texto ? `?${texto}` : ''}`
+  return `/admin-panel/uso${texto ? `?${texto}` : ''}`
 }
 
 const idDe = (valor: unknown): string | null => {

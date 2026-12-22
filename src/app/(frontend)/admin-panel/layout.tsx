@@ -164,13 +164,15 @@ export default async function AdminLayout({ children }: { children: React.ReactN
   if (esAdmin) {
     secciones.push({
       titulo: 'Seguimiento',
+      // Tres preguntas, una pestaña cada una (D-492): cómo se usa la plataforma, qué hace cada cuenta y cómo va la
+      // revisión de las fichas. Eran cuatro —Estadísticas, Actividad, Registro y Auditoría— y dos contaban lo mismo;
+      // «Auditoría», además, auditaba la revisión y no a las cuentas. Las rutas viejas reenvían (`next.config.mjs`).
       entradas: [
-        { ruta: '/admin-panel/estadisticas', etiqueta: 'Estadísticas', icono: 'estadisticas' },
-        { ruta: '/admin-panel/actividad', etiqueta: 'Actividad', icono: 'actividad' },
-        { ruta: '/admin-panel/registro', etiqueta: 'Registro', icono: 'registro' },
+        { ruta: '/admin-panel/uso', etiqueta: 'Uso', icono: 'uso' },
+        { ruta: '/admin-panel/registro', etiqueta: 'Auditoría de cuentas', icono: 'registro' },
         {
-          ruta: '/admin-panel/auditoria',
-          etiqueta: 'Auditoría',
+          ruta: '/admin-panel/revision-del-contenido',
+          etiqueta: 'Revisión del contenido',
           icono: 'auditoria',
           aviso: listas || undefined,
         },
@@ -207,11 +209,11 @@ export default async function AdminLayout({ children }: { children: React.ReactN
               { ruta: '/admin-panel/medios-pagina', etiqueta: 'Medios de la página', icono: 'mediosPagina' },
               { ruta: '/admin-panel/difusion', etiqueta: 'Difusión', icono: 'difusion' },
               { ruta: '/admin-panel/respaldos', etiqueta: 'Respaldos', icono: 'respaldos' },
-              // El servidor, las visitas y Cloudflare (P-016 E7, D-408). En
-              // todos los servidores, aunque solo la producción tenga con qué
-              // llenarla: en ved dice qué le falta, y eso también sirve.
-              { ruta: '/admin-panel/monitoreo', etiqueta: 'Monitoreo', icono: 'monitoreo' },
-              { ruta: '/admin-panel/sistema', etiqueta: 'Sistema', icono: 'sistema' },
+              // Las comprobaciones, el servidor, las visitas y Cloudflare
+              // (P-016 E7, D-408): «Sistema» y «Monitoreo» en una desde D-492.
+              // En todos los servidores, aunque solo la producción tenga con qué
+              // llenar el monitoreo: en ved dice qué le falta, y eso también sirve.
+              { ruta: '/admin-panel/sistema', etiqueta: 'Estado del servidor', icono: 'sistema' },
             ]
           : []),
       ],

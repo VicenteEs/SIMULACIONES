@@ -1,5 +1,5 @@
 import Link from 'next/link'
-import { ArrowLeft, ArrowRight, Check, Download, Minus, ScrollText, Timer, Users } from 'lucide-react'
+import { ArrowLeft, ArrowRight, Download, LogIn, ScrollText, Timer, TriangleAlert, Users } from 'lucide-react'
 import { CabeceraDePagina } from '@/components/admin/CabeceraDePagina'
 import { BarrasVerticales, Dona, NoSePudoLeer, type Punto } from '@/components/admin/Graficos'
 import { PlegarTodo } from '@/components/admin/PlegarTodo'
@@ -8,11 +8,20 @@ import { TarjetaDeGrafico } from '@/components/admin/tablero/TarjetaDeGrafico'
 import { SeccionPlegable } from '@/components/ui/SeccionPlegable'
 import { Vacio } from '@/components/ui/Vacio'
 import { exigirPanel } from '@/app/(frontend)/admin-panel/acceso'
+import { ETIQUETAS_DEL_FIN, nombreDelPais } from '@/lib/entradas'
+import { entradasPorDia, ultimasEntradas } from '@/lib/entradasServidor'
 import { cifra } from '@/lib/graficos'
 import { iniciales } from '@/lib/iniciales'
 import { leerTodas } from '@/lib/leerTodas'
-import { capacidadesPorRol, etiquetaDeRolEnRegistro, ROLES } from '@/lib/permisos'
-import { ACCIONES_DEL_REGISTRO, accionDelRegistroEnPalabras, duracionCorta, quienEnElRegistro } from '@/lib/registro'
+import { etiquetaDeRolEnRegistro } from '@/lib/permisos'
+import {
+  ACCIONES_DEL_REGISTRO,
+  CUENTA_ELIMINADA,
+  accionDelRegistroEnPalabras,
+  duracionCorta,
+  quienEnElRegistro,
+  rutaDeLaCuenta,
+} from '@/lib/registro'
 import {
   TIPOS_DE_ACCION,
   leerRegistro,
@@ -27,31 +36,40 @@ import { ruta } from '@/lib/rutas'
 import { leerFecha, ultimosDias } from '@/lib/series'
 import { DIAS_DE_LA_SEMANA, diaDeLaSemana } from '@/lib/tableroDeActividad'
 import { clientePayload } from '../datos'
-import { MODULOS, NOMBRE_DE_MODULO } from '../modulos'
+import { MODULOS } from '../modulos'
+import { FIN_EN_LA_TABLA, INSIGNIA_DEL_ROL, fechaHora, modulosEnPalabras, sitioEnPalabras } from './rotulos'
+import '../seguimiento.css'
 import './registro.css'
 
 export const dynamic = 'force-dynamic'
 
 /**
- * El registro de lo que hace cada cuenta (D-145).
+ * Auditoría de cuentas: qué hace cada cuenta, cuándo entra y desde dónde
+ * (D-145, D-492).
  *
  * Lo pidió el dueño: «el registro de todos los usuarios, qué hacen y cuándo,
- * con todos los permisos y roles, y calcular un tiempo de actividad». Cuatro
- * bloques, de lo que se mira primero a lo que se busca: los números del día, las
- * cuentas con sus permisos y su tiempo, lo que cada rol puede hacer, y el
- * registro acto por acto con filtros. Todo sale de las mismas lecturas que la
- * planilla de Excel (`registroPanel.ts`).
+ * con todos los permisos y roles, y calcular un tiempo de actividad». La
+ * carpeta sigue llamándose `registro` para no romper los enlaces guardados;
+ * el menú y el título dicen «Auditoría de cuentas» desde D-492, porque
+ * «Auditoría» era la revisión del contenido y quien buscaba auditar a las
+ * cuentas entraba allí.
  *
- * Desde el tablero de Penpot (P-007 E5, D-238), los números del día llevan su
- * línea de las dos últimas semanas, y debajo van los minutos activos por día
- * —el `tiempoPorDia` que `leerResumenDeCuentas` ya traía para la planilla y la
- * pantalla no usaba— y en qué se va el tiempo de las cuentas. Las tablas siguen
- * plegables y con memoria, con sus filtros, su paginación y su planilla.
+ * De lo que se mira primero a lo que se busca: los números del día, las
+ * entradas por día y en qué se va el tiempo, las cuentas con sus permisos y su
+ * tiempo, las entradas a la plataforma de todas las cuentas y el registro acto
+ * por acto. Los filtros de cuenta y fechas valen para las dos últimas: con
+ * `?usuario=` delante, que es adonde llevan los nombres de Uso y de Usuarios,
+ * esta pantalla es la ficha de lo que hizo una cuenta. Todo sale de lo que ya
+ * se guardaba y declara el aviso; D-492 no anota nada nuevo.
+ *
+ * Salieron en D-492 «Qué puede hacer cada rol», que repetía el lateral de
+ * Usuarios —donde se dan los permisos—, y «Minutos activos por día», que es uso
+ * y pasó a Uso. En su sitio, «Entradas por día».
  *
  * Solo el administrador: dice qué hace cada persona.
  */
 
-/** Lo que dibujan las líneas de las cifras y las barras de minutos: dos semanas, como en Penpot. */
+/** Lo que dibujan las líneas de las cifras y las barras de entradas: dos semanas, como en Penpot. */
 const DIAS_DIBUJADOS = 14
 
 /** El color de cada tipo de «Qué se hace», de la paleta: el del módulo cuando lo hay. */
@@ -64,40 +82,11 @@ const COLOR_DEL_TIPO: Record<TipoDeAccion, string> = {
   administrar: 'var(--mod-3)',
 }
 
-/** La insignia del rol en la tabla de cuentas, con el color que tiene en Penpot. */
-const INSIGNIA_DEL_ROL: Record<string, string> = {
-  admin: 'insignia insignia-acento registro-rol-admin',
-  editor: 'insignia insignia-ok',
-  lector: 'insignia insignia-info',
-}
-
 const primero = (valor: string | string[] | undefined): string | undefined => {
   const v = Array.isArray(valor) ? valor[0] : valor
   return typeof v === 'string' && v.trim() !== '' ? v.trim().slice(0, 100) : undefined
 }
 
-const fechaHora = (valor?: string | null) =>
-  valor
-    ? new Date(valor).toLocaleString('es-CL', {
-        day: '2-digit',
-        month: 'short',
-        year: 'numeric',
-        hour: '2-digit',
-        minute: '2-digit',
-        second: '2-digit',
-      })
-    : '—'
-
-/** Lo que se anota además de los cinco módulos. */
-const NOMBRE_DEL_SITIO: Record<string, string> = {
-  usuarios: 'Cuentas',
-  medios: 'Medios',
-  ingesta: 'Ingesta de libros',
-  segmentos: 'Segmentos',
-}
-
-const modulosEnPalabras = (lista: string[]) =>
-  lista.length === 0 ? 'todos' : lista.map((m) => NOMBRE_DE_MODULO[m] ?? m).join(', ')
 
 export default async function PaginaDelRegistro({
   searchParams,
@@ -122,9 +111,13 @@ export default async function PaginaDelRegistro({
   // Los actos de las dos semanas, aparte y con su propio `null`: sin ellos faltan la línea de «Acciones hoy» y «Qué se
   // hace», pero las cuentas y el registro se leyeron bien y no hay por qué tirar la pantalla entera.
   let actos: Record<string, unknown>[] | null = null
+  // Las entradas, también aparte y con su `null`, por lo mismo: una tabla `entradas` que no responde deja sin su
+  // sección y sin «Entradas por día», no sin el registro.
+  let entradas: Awaited<ReturnType<typeof ultimasEntradas>> | null = null
+  let entradasDeCadaDia: number[] | null = null
   try {
     const payload = await clientePayload()
-    ;[resumen, registro, actos] = await Promise.all([
+    ;[resumen, registro, actos, entradas, entradasDeCadaDia] = await Promise.all([
       leerResumenDeCuentas(payload),
       leerRegistro(payload, filtros, pagina),
       leerTodas(payload, {
@@ -138,6 +131,14 @@ export default async function PaginaDelRegistro({
           return null
         },
       ),
+      ultimasEntradas(payload, filtros).catch((error: unknown) => {
+        console.error('[panel] no se pudieron leer las entradas a la plataforma:', error)
+        return null
+      }),
+      entradasPorDia(payload, dias).catch((error: unknown) => {
+        console.error('[panel] no se pudieron contar las entradas de las dos últimas semanas:', error)
+        return null
+      }),
     ])
   } catch (error) {
     console.error('[panel] no se pudo leer el registro de acciones:', error)
@@ -146,7 +147,7 @@ export default async function PaginaDelRegistro({
   if (!resumen || !registro) {
     return (
       <div>
-        <CabeceraDePagina titulo="Registro de acciones" />
+        <CabeceraDePagina titulo="Auditoría de cuentas" />
         <div className="admin-aviso admin-aviso-error">
           <strong>La base no respondió al registro.</strong>
           Lo corriente es un despliegue sin su migración (las tablas «registro_de_acciones» y
@@ -166,23 +167,27 @@ export default async function PaginaDelRegistro({
   // --- el tablero -----------------------------------------------------------
   const tiempo = tiempoPorCasilla(resumen.tiempoPorDia, dias, new Set(resumen.cuentas.map((c) => c.id)))
   const deLosActos = actos ? resumirActos(actos, dias) : null
-  const minutosPorDia: Punto[] = dias.map((d, i) => {
-    const dia = diaDeLaSemana(d.clave)
-    return {
-      etiqueta: String(leerFecha(d.clave)?.getDate() ?? ''),
-      detalle: `${dia === null ? '' : `${DIAS_DE_LA_SEMANA[dia]} `}${d.detalle}`,
-      valor: tiempo.minutos[i],
-    }
-  })
-  // Dónde cae el primer sábado de las barras, de 1 a 7: con eso `registro.css` aclara los fines de semana (ver allí
-  // por qué así y no con una opción del gráfico).
+  const barrasDeEntradas: Punto[] | null = entradasDeCadaDia
+    ? dias.map((d, i) => {
+        const dia = diaDeLaSemana(d.clave)
+        return {
+          etiqueta: String(leerFecha(d.clave)?.getDate() ?? ''),
+          detalle: `${dia === null ? '' : `${DIAS_DE_LA_SEMANA[dia]} `}${d.detalle}`,
+          valor: entradasDeCadaDia[i],
+        }
+      })
+    : null
+  // Dónde cae el primer sábado de las barras, de 1 a 7: con eso `seguimiento.css` aclara los fines de semana (ver
+  // allí por qué así y no con una opción del gráfico).
   const primerSabado = dias.findIndex((d) => diaDeLaSemana(d.clave) === 5) + 1
+  const nombreDe = new Map(resumen.cuentas.map((c) => [c.id, c]))
+  const entradasConAlerta = entradas?.entradas.filter((e) => e.cerroOtroEquipo).length ?? 0
 
   return (
     <div>
       <CabeceraDePagina
-        titulo="Registro de acciones"
-        subtitulo="Qué hace cada cuenta, cuándo y con qué permisos. El tiempo de actividad cuenta solo mientras la plataforma está a la vista y alguien la toca: sin tocar nada durante 90 s, deja de contar."
+        titulo="Auditoría de cuentas"
+        subtitulo="Qué hace cada cuenta, cuándo entra, desde dónde y con qué permisos. El tiempo de actividad cuenta solo mientras la plataforma está a la vista y alguien la toca: sin tocar nada durante 90 s, deja de contar."
         acciones={
           <a className="admin-btn admin-btn-primary" href={ruta('/api/registro/planilla')} download>
             <Download aria-hidden size={16} />
@@ -224,19 +229,27 @@ export default async function PaginaDelRegistro({
       </div>
 
       <div className="tablero-fila">
+        {/* Las entradas y no los minutos, que se mudaron a Uso (D-492): aquí se viene a ver quién entra, y un día con
+            muchas más entradas que minutos es una cuenta que se turna entre equipos o alguien probando contraseñas
+            que sí acertó. */}
         <TarjetaDeGrafico
-          titulo="Minutos activos por día"
-          bajada="Todas las cuentas · últimas 2 semanas · más claros, el sábado y el domingo"
+          titulo="Entradas por día"
+          bajada="Inicios de sesión de todas las cuentas · últimas 2 semanas · más claros, el sábado y el domingo"
+          ilegible={barrasDeEntradas === null}
         >
-          <div className={`registro-minutos registro-sabado-${primerSabado}`}>
-            <BarrasVerticales
-              titulo="Minutos activos por día, sumados entre todas las cuentas, en las últimas dos semanas"
-              datos={minutosPorDia}
-              // Más alto que el de serie: la dona de al lado, con su leyenda debajo, mide casi el doble, y la
-              // fila quedaba con un hueco bajo las barras.
-              altura={250}
-            />
-          </div>
+          {barrasDeEntradas === null ? (
+            <NoSePudoLeer que="las entradas" />
+          ) : (
+            <div className={`barras-de-dos-semanas sabado-${primerSabado}`}>
+              <BarrasVerticales
+                titulo="Inicios de sesión por día, de todas las cuentas, en las últimas dos semanas"
+                datos={barrasDeEntradas}
+                // Más alto que el de serie: la dona de al lado, con su leyenda debajo, mide casi el doble, y la
+                // fila quedaba con un hueco bajo las barras.
+                altura={250}
+              />
+            </div>
+          )}
         </TarjetaDeGrafico>
 
         <TarjetaDeGrafico
@@ -293,7 +306,10 @@ export default async function PaginaDelRegistro({
                       {iniciales(c.nombre)}
                     </span>
                     <div>
-                      <strong>{c.nombre}</strong>
+                      {/* El nombre filtra la página por la cuenta: sus entradas y sus actos, juntos. */}
+                      <strong>
+                        <Link href={rutaDeLaCuenta(c.id)}>{c.nombre}</Link>
+                      </strong>
                       <br />
                       <span className="admin-card-note">{c.correo}</span>
                       {!c.activo ? (
@@ -331,44 +347,17 @@ export default async function PaginaDelRegistro({
       </p>
       </SeccionPlegable>
 
-      <SeccionPlegable clave="registro.roles" titulo="Qué puede hacer cada rol" resumen={`${capacidadesPorRol().length} permisos`}>
-      <div className="admin-table-container">
-        <table className="admin-table">
-          <thead>
-            <tr>
-              <th>Permiso</th>
-              {ROLES.map((r) => (
-                <th key={r.value}>{r.label}</th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {capacidadesPorRol().map((c) => (
-              <tr key={c.clave}>
-                <td>{c.etiqueta}</td>
-                <td>
-                  {c.admin ? <Check aria-label="Sí" size={16} className="icono-si" /> : <Minus aria-label="No" size={16} className="icono-no" />}
-                </td>
-                <td>
-                  {c.editor ? <Check aria-label="Sí" size={16} className="icono-si" /> : <Minus aria-label="No" size={16} className="icono-no" />}
-                </td>
-                <td>
-                  {c.lector ? <Check aria-label="Sí" size={16} className="icono-si" /> : <Minus aria-label="No" size={16} className="icono-no" />}
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-
-      </SeccionPlegable>
-
-      <SeccionPlegable
-        clave="registro.actos"
-        titulo="Registro, acto por acto"
-        resumen={`${registro.total} acto${registro.total === 1 ? '' : 's'}`}
+      {/* Los filtros, fuera de las secciones y encima de las dos que filtran: antes vivían dentro del registro, y
+          desde que las entradas también los siguen (D-492) dentro de una sola parecían ser solo de ella.
+          La clave, por los nombres que ahora llevan aquí mismo con `?usuario=`: son `<Link>` y no recargan, React
+          conserva el formulario montado y un `defaultValue` no se vuelve a aplicar, así que la tabla salía filtrada
+          a una cuenta con el selector diciendo «Todas». Con la clave de los filtros, el formulario nace de nuevo. */}
+      <form
+        key={JSON.stringify(filtros)}
+        className="admin-filters"
+        method="get"
+        aria-label="Filtrar las entradas y el registro"
       >
-      <form className="admin-filters" method="get">
         <div className="admin-filter-group">
           <label className="admin-filter-label" htmlFor="registro-usuario">Cuenta</label>
           <select id="registro-usuario" name="usuario" className="admin-select" defaultValue={filtros.usuario ?? ''}>
@@ -414,7 +403,104 @@ export default async function PaginaDelRegistro({
           </Link>
         ) : null}
       </form>
+      <p className="admin-card-note">
+        La cuenta y las fechas filtran las entradas y el registro; la acción y el módulo, solo el registro.
+      </p>
 
+      <SeccionPlegable
+        clave="registro.entradas"
+        titulo="Entradas a la plataforma"
+        resumen={
+          entradas === null
+            ? undefined
+            : `${entradas.total} entrada${entradas.total === 1 ? '' : 's'}${
+                entradasConAlerta > 0 ? ` · ${entradasConAlerta} cerraron otro equipo` : ''
+              }`
+        }
+      >
+        {entradas === null ? (
+          <div className="admin-aviso admin-aviso-atencion" role="status">
+            <strong>No se pudieron leer las entradas.</strong> Esto no significa que nadie haya entrado: la consulta
+            falló. Lo corriente es que falte la tabla «entradas» —un despliegue sin su migración—; el detalle queda en el
+            registro del servidor.
+          </div>
+        ) : entradas.entradas.length === 0 ? (
+          <Vacio icono={LogIn} titulo={hayFiltro ? 'Ninguna entrada coincide con el filtro.' : 'Todavía no hay entradas.'}>
+            {hayFiltro
+              ? 'Las entradas se guardan tres meses: una más antigua ya no está.'
+              : 'Cada inicio de sesión queda aquí, con su equipo, su país y su dirección.'}
+          </Vacio>
+        ) : (
+          <>
+            <div className="admin-table-container">
+              <table className="admin-table">
+                <thead>
+                  <tr>
+                    <th>Cuándo</th>
+                    <th>Cuenta</th>
+                    <th>Equipo</th>
+                    <th>País</th>
+                    <th>Dirección IP</th>
+                    <th>Cómo terminó</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {entradas.entradas.map((e) => {
+                    const cuenta = e.usuarioId ? nombreDe.get(e.usuarioId) : undefined
+                    return (
+                      <tr key={e.id}>
+                        <td>{fechaHora(e.fecha)}</td>
+                        <td>
+                          {cuenta ? (
+                            <Link href={rutaDeLaCuenta(cuenta.id)}>{cuenta.nombre}</Link>
+                          ) : (
+                            CUENTA_ELIMINADA
+                          )}
+                          {cuenta ? (
+                            <>
+                              <br />
+                              <span className="admin-card-note">{cuenta.correo}</span>
+                            </>
+                          ) : null}
+                        </td>
+                        <td>
+                          {e.equipo ?? '—'}
+                          {/* Lo mismo que cuentan las alertas (`motivosDeAlerta`): esta entrada echó a otro equipo, no a
+                              una sesión vieja del mismo. */}
+                          {e.cerroOtroEquipo ? (
+                            <>
+                              <br />
+                              <span className="insignia insignia-atencion">
+                                <TriangleAlert aria-hidden size={12} />
+                                Cerró la sesión de otro equipo
+                              </span>
+                            </>
+                          ) : null}
+                        </td>
+                        <td>{e.pais ? nombreDelPais(e.pais) : '—'}</td>
+                        <td>{e.ip ?? '—'}</td>
+                        <td title={ETIQUETAS_DEL_FIN[e.fin]}>{FIN_EN_LA_TABLA[e.fin]}</td>
+                      </tr>
+                    )
+                  })}
+                </tbody>
+              </table>
+            </div>
+            <p className="admin-card-note">
+              {entradas.total > entradas.entradas.length
+                ? `Las ${entradas.entradas.length} más recientes de ${entradas.total}; con la cuenta o las fechas se ven las demás. `
+                : ''}
+              Las entradas se guardan tres meses. Las alertas que dispararon quedan en el registro, doce.
+            </p>
+          </>
+        )}
+      </SeccionPlegable>
+
+      <SeccionPlegable
+        clave="registro.actos"
+        titulo="Registro, acto por acto"
+        resumen={`${registro.total} acto${registro.total === 1 ? '' : 's'}`}
+      >
       {registro.filas.length === 0 ? (
         <Vacio
           icono={ScrollText}
@@ -467,7 +553,7 @@ export default async function PaginaDelRegistro({
                   <td>{f.rol ? etiquetaDeRolEnRegistro(f.rol) : '—'}</td>
                   <td>{accionDelRegistroEnPalabras(f.accion)}</td>
                   <td>
-                    {f.coleccion ? NOMBRE_DEL_SITIO[f.coleccion] ?? NOMBRE_DE_MODULO[f.coleccion] ?? f.coleccion : '—'}
+                    {sitioEnPalabras(f.coleccion)}
                     {f.titulo ? (
                       <>
                         <br />

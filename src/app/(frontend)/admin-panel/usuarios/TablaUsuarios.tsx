@@ -1,17 +1,18 @@
 'use client'
 
 import { useEffect, useMemo, useOptimistic, useRef, useState, useTransition, type ReactNode } from 'react'
+import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import {
   CheckCircle2,
   CircleSlash,
   Copy,
   Download,
-  History,
   Hourglass,
   KeyRound,
   Pencil,
   RefreshCw,
+  ScrollText,
   SearchX,
   ShieldCheck,
   Trash2,
@@ -20,6 +21,7 @@ import {
   UserX,
 } from 'lucide-react'
 import { MODULOS } from '../modulos'
+import { rutaDeLaCuenta } from '@/lib/registro'
 import { CabeceraDePagina } from '@/components/admin/CabeceraDePagina'
 import { PlegarTodo } from '@/components/admin/PlegarTodo'
 import { Modal } from '@/components/ui/Modal'
@@ -39,7 +41,6 @@ import {
   resolverSolicitud,
 } from '@/app/(frontend)/acciones/admin'
 import { SolicitudesPendientes } from './SolicitudesPendientes'
-import { EntradasDeLaCuenta } from './EntradasDeLaCuenta'
 import { PROFESIONES, etiquetaDeProfesion, type Profesion } from '@/lib/firmas'
 import { ruta } from '@/lib/rutas'
 import './solicitudes.css'
@@ -304,7 +305,6 @@ export function TablaUsuarios({
   const [creando, setCreando] = useState(false)
   const [editando, setEditando] = useState<UsuarioDelPanel | null>(null)
   const [permisos, setPermisos] = useState<UsuarioDelPanel | null>(null)
-  const [entradas, setEntradas] = useState<UsuarioDelPanel | null>(null)
 
   /**
    * El rol elegido se ve mientras la acción viaja.
@@ -484,7 +484,7 @@ export function TablaUsuarios({
   const regionDeAvisos = useRef<HTMLDivElement>(null)
   const hayModalAbierto = useRef(false)
   useEffect(() => {
-    hayModalAbierto.current = creando || editando !== null || permisos !== null || entradas !== null
+    hayModalAbierto.current = creando || editando !== null || permisos !== null
   })
   useEffect(() => {
     if (!aviso || aviso.tipo === 'ok' || hayModalAbierto.current) return
@@ -739,7 +739,8 @@ export function TablaUsuarios({
                           «Editar» y el menú de cada fila a la cuenta que tocan. */}
                       <th scope="row" className="usuarios-cuenta">
                         <div className="admin-table-user-name usuarios-nombre">
-                          {u.nombre || '—'}
+                          {/* A su página, como el nombre en Uso y en Auditoría de cuentas (D-493). */}
+                          <Link href={rutaDeLaCuenta(u.id)}>{u.nombre || u.email}</Link>
                           {esUnoMismo ? <span className={claseDeInsignia('neutra')}>usted</span> : null}
                         </div>
                         <div className="admin-table-user-email">{u.email}</div>
@@ -906,12 +907,13 @@ export function TablaUsuarios({
                                 },
                               },
                               {
-                                // Para mirar qué pasó cuando llega una alerta
-                                // de entrada (D-390). Solo lee: no la frena
-                                // que la fila esté trabajando.
-                                etiqueta: 'Entradas a la plataforma',
-                                icono: History,
-                                alElegir: () => setEntradas(u),
+                                // Su página (D-493): sus entradas, que eran el
+                                // modal «Entradas a la plataforma» (D-390), con
+                                // sus actos, su tiempo y lo que abrió. Solo lee:
+                                // no la frena que la fila esté trabajando.
+                                etiqueta: 'Ver su actividad',
+                                icono: ScrollText,
+                                alElegir: () => router.push(rutaDeLaCuenta(u.id)),
                               },
                               {
                                 /*
@@ -1082,8 +1084,6 @@ export function TablaUsuarios({
           }
         />
       ) : null}
-
-      {entradas ? <EntradasDeLaCuenta cuenta={entradas} onCerrar={() => setEntradas(null)} /> : null}
 
       {editando ? (
         <ModalEditar

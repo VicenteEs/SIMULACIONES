@@ -146,6 +146,28 @@ describe.skipIf(payload === null)('una sesión por cuenta', () => {
     expect(String(segunda.sesion)).toMatch(/^[0-9a-f]{64}$/)
   })
 
+  it('Auditoría de cuentas lee las mismas entradas, con de quién son y cómo terminaron (D-492)', async () => {
+    // La lista de todas las cuentas, filtrada a esta: la del teléfono sigue
+    // abierta —su sesión está en la cuenta— y la del pabellón la cerró la otra.
+    // Que diga «abierta» prueba que pregunta a las sesiones de la cuenta, y no
+    // solo a la fecha: por la fecha, las dos estarían dentro de las ocho horas.
+    const { ultimasEntradas, entradasPorDia } = await import('@/lib/entradasServidor')
+    const { ultimosDias } = await import('@/lib/series')
+    const { entradas: leidas, total } = await ultimasEntradas(base, { usuario: String(cuentaId) })
+    expect(total).toBe(2)
+    expect(leidas.map((e) => [e.usuarioId, e.equipo, e.fin])).toEqual([
+      [String(cuentaId), TELEFONO.equipo, 'abierta'],
+      [String(cuentaId), PABELLON.equipo, 'otra-entrada'],
+    ])
+    // Sin la huella de la sesión: fuera del gancho no sirve para nada más.
+    expect(Object.keys(leidas[0])).not.toContain('sesion')
+
+    // «Entradas por día» cuenta las de todas las cuentas: las dos de hoy están.
+    const porDia = await entradasPorDia(base, ultimosDias(2))
+    expect(porDia).toHaveLength(2)
+    expect(porDia[1]).toBeGreaterThanOrEqual(2)
+  })
+
   it('el equipo que se quedó sin sesión sabe por qué, en la plantilla y en las acciones', async () => {
     const { motivoDelCierre } = await import('@/lib/entradasServidor')
     expect(await motivoDelCierre(base, pabellon)).toBe('otra-entrada')
@@ -213,18 +235,16 @@ describe.skipIf(payload === null)('una sesión por cuenta', () => {
     correo.activo = false
   })
 
-  it('el administrador las ve en «Usuarios y permisos», y un editor no', async () => {
-    const { entradasDeUnaCuenta } = await import('@/app/(frontend)/acciones/admin')
-
-    // Desde la sesión de la propia cuenta, que es de editor.
-    peticion.cabeceras = cabecerasCon(telefono)
-    expect((await entradasDeUnaCuenta(cuentaId)).exito).toBe(false)
-
-    const { token } = await base.login({ collection: 'usuarios', data: { email: administrador, password } })
-    peticion.cabeceras = cabecerasCon(token as string)
-    const respuesta = await entradasDeUnaCuenta(cuentaId)
-    if (!respuesta.exito || !respuesta.datos) throw new Error(respuesta.exito ? 'sin datos' : respuesta.mensaje)
-    const { entradas: vistas, total, alertas: suyas } = respuesta.datos
+  it('la página de la cuenta las enseña, con cómo terminó cada una y sus alertas (D-493)', async () => {
+    // Era el modal «Entradas a la plataforma» de Usuarios, con su acción; desde
+    // D-493 son la página de la cuenta, que lee con `leerLaCuenta`. Que un
+    // editor no la abra lo dice su guardia, `exigirPanel('admin')`, que vigila
+    // `panelPorRol.test.ts`; que una institución no lea las de otra, el
+    // recorte del lugar, en `panelDelLugar.test.ts`.
+    const { leerLaCuenta, diaPorDia, actoDeLaCuenta } = await import('@/lib/actividadDeLaCuenta')
+    const cuenta = await leerLaCuenta(base, String(cuentaId))
+    if (!cuenta?.entradas || !cuenta.alertas || !cuenta.registro) throw new Error('sin datos de la cuenta')
+    const { entradas: vistas, total } = cuenta.entradas
 
     // Las cinco de arriba, la más reciente primero.
     expect(total).toBe(5)
@@ -236,12 +256,20 @@ describe.skipIf(payload === null)('una sesión por cuenta', () => {
       ['Chrome en Windows', 'CL', 'otra-entrada'],
     ])
     expect(vistas.map((e) => e.cerroOtroEquipo)).toEqual([false, true, true, true, false])
+    // La que sigue abierta no tiene cierre; las que cerró la siguiente, sí: con él se dice cuánto duraron.
+    expect(vistas.map((e) => e.cerradaEn !== null)).toEqual([false, true, true, true, true])
     // Sin la huella de la sesión: con ella se pregunta a la cuenta, y no sale de ahí.
     expect(vistas.every((e) => !('sesion' in e))).toBe(true)
-    // Las dos alertas, la del país primero.
-    expect(suyas).toHaveLength(2)
-    expect(suyas[0].detalle).toMatch(/^Entró desde Perú /)
-    expect(suyas[1].detalle).toMatch(/^En la última hora se entró 3 veces/)
+
+    // Las dos alertas, y la más reciente es la del país.
+    expect(cuenta.alertas.total).toBe(2)
+    const delPais = (await alertas()).at(-1)
+    expect(cuenta.alertas.ultima).toBe(new Date(String(delPais?.fecha)).toISOString())
+    // Y en «Día por día», entre las entradas, con su motivo en palabras.
+    const { dias } = diaPorDia(vistas, cuenta.registro.map(actoDeLaCuenta))
+    const sospechas = dias.flatMap((d) => d.sucesos).filter((s) => s.tipo === 'acto' && s.acto.accion === 'entrada-sospechosa')
+    expect(sospechas).toHaveLength(2)
+    expect(sospechas[0].tipo === 'acto' && sospechas[0].acto.detalle).toMatch(/^Entró desde Perú /)
   })
 
   it('salir deja la entrada cerrada por «salió»', async () => {

@@ -280,7 +280,7 @@ aquí.
 | `src/lib/firmas.ts` | Las dos firmas de una ficha: quién puede firmar, qué falta y la huella del texto firmado (puro) |
 | `src/components/admin/useSeguimientoDeRevision.ts` | El medidor del editor: tiempo abierto y activo, y por qué pestaña |
 | `src/app/(frontend)/admin-panel/revision/` | «Por revisar», la cola de quien revisa |
-| `src/app/(frontend)/admin-panel/auditoria/` | «Auditoría», solo administrador: gráficos, tablas y la planilla |
+| `src/app/(frontend)/admin-panel/revision-del-contenido/` | «Revisión del contenido» (antes «Auditoría», D-492), solo administrador: gráficos, tablas, quién revisa qué y la planilla |
 | `src/lib/planilla.ts` | La planilla de Excel, escrita a mano (D-143) |
 | `src/lib/leerPlanilla.ts` | Su lector: lee un `.xlsx` subido, con la suma de control del ZIP comprobada (D-179) |
 

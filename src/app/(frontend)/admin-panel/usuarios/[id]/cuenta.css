@@ -1,0 +1,68 @@
+/* ==========================================================================
+   La página de una cuenta (`usuarios/[id]/page.tsx`, D-493).
+
+   Hoja propia porque estas piezas solo existen aquí: el mapa de calor y las
+   barras de dos semanas vienen de `uso.css` y `seguimiento.css`, que la página
+   importa tal cual para que se vean igual que en Uso. Todo con tokens.
+   ========================================================================== */
+
+/* El correo, el rol y el estado bajo el nombre, en una fila que se parte en el
+   teléfono: tres datos cortos que se leen juntos. */
+.cuenta-subtitulo { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--e-2); }
+
+/* «La cuenta»: rótulo a la izquierda y valor a la derecha. No `admin-datos`,
+   que es para datos técnicos —letra de máquina y palabras partidas por
+   cualquier letra— y deja un correo o una procedencia ilegibles. */
+.cuenta-datos {
+  display: grid;
+  grid-template-columns: minmax(9rem, max-content) minmax(0, 1fr);
+  gap: var(--e-2) var(--e-4);
+  margin: 0 0 var(--e-3);
+  font-size: var(--t-sm);
+}
+.cuenta-datos dt { color: var(--pizarra); font-weight: 500; }
+.cuenta-datos dd { margin: 0; color: var(--tinta); overflow-wrap: anywhere; }
+/* Las notas las escribe un administrador con saltos de línea: se respetan. */
+.cuenta-notas { white-space: pre-line; }
+
+/* «Día por día»: un titular por día y, debajo, sus sucesos con la hora en una
+   columna fija, para que la vista baje por las horas sin buscarlas. */
+.cuenta-dias { margin: 0; padding: 0; list-style: none; display: grid; gap: var(--e-5); }
+.cuenta-dia-titulo {
+  margin: 0 0 var(--e-2);
+  font-size: var(--t-sm);
+  font-weight: 650;
+  color: var(--pizarra);
+}
+/* «lunes 22 de diciembre»: la primera en mayúscula, como un titular. */
+.cuenta-dia-titulo::first-letter { text-transform: uppercase; }
+.cuenta-sucesos { margin: 0; padding: 0; list-style: none; border-left: 2px solid var(--linea); }
+.cuenta-suceso {
+  display: grid;
+  /* Columnas fijas y no al ancho de cada fila: cada suceso es su propia rejilla, y con `max-content` el detalle
+     empezaba en otro sitio en cada línea. */
+  grid-template-columns: 4.5rem 15rem minmax(0, 1fr);
+  gap: var(--e-3);
+  align-items: baseline;
+  padding: 6px 0 6px var(--e-3);
+  font-size: var(--t-sm);
+}
+.cuenta-suceso + .cuenta-suceso { border-top: 1px solid var(--linea); }
+.cuenta-suceso-hora { font-family: var(--mono); color: var(--pizarra); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.cuenta-suceso-que { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; color: var(--tinta); }
+.cuenta-suceso-detalle { color: var(--pizarra); overflow-wrap: anywhere; }
+.cuenta-suceso-detalle .insignia { margin-left: var(--e-2); }
+/* Las entradas, con el color de la marca en el borde: son las que parten cada
+   tramo de la línea, y se tienen que encontrar de un vistazo. */
+.cuenta-suceso-entrada { margin-left: -2px; border-left: 2px solid var(--marca); }
+.cuenta-suceso-entrada .cuenta-suceso-que { color: var(--marca); }
+/* La alerta de cuenta compartida, en ámbar y con su icono: el color no es lo
+   único que la distingue. */
+.cuenta-suceso-alerta { color: var(--ambar); }
+
+@media (max-width: 640px) {
+  .cuenta-datos { grid-template-columns: minmax(0, 1fr); gap: 2px; }
+  .cuenta-datos dd { margin-bottom: var(--e-2); }
+  .cuenta-suceso { grid-template-columns: 4.5rem minmax(0, 1fr); }
+  .cuenta-suceso-detalle { grid-column: 2; }
+}

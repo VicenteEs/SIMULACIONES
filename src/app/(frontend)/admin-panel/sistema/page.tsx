@@ -1,7 +1,7 @@
 import { connect as abrirSocket, type Socket } from 'node:net'
 import { resolve } from 'node:path'
 import { connect as abrirSocketCifrado } from 'node:tls'
-import type { ReactNode } from 'react'
+import { Suspense, type ReactNode } from 'react'
 import Link from 'next/link'
 import { exigirPanelCentral } from '@/app/(frontend)/admin-panel/acceso'
 import { tamanoLegible, type Respaldo } from '@/lib/respaldos'
@@ -20,6 +20,8 @@ import { DIRECTORIO_DEL_ATLAS } from '@/lib/catalogoDelAtlas'
 import { BotonCorreoDePrueba } from './BotonCorreoDePrueba'
 import { BotonVolverAComprobar } from './BotonVolverAComprobar'
 import { pesoDeCarpeta, type PesoDeCarpeta } from './espacio'
+import { SeccionesDeMonitoreo } from './Monitoreo'
+import { periodoDeVisitas } from '@/lib/visitas'
 import './sistema.css'
 import { Activity, Archive, CircleCheck, ExternalLink, TriangleAlert } from 'lucide-react'
 import { CabeceraDePagina } from '@/components/admin/CabeceraDePagina'
@@ -32,13 +34,25 @@ import { claseDeInsignia } from '@/lib/tonosDeEstado'
 export const dynamic = 'force-dynamic'
 
 /**
- * Estado del sistema.
+ * Estado del servidor: «Sistema» y «Monitoreo» en una sola pestaña desde D-492.
  *
  * Es la página que se abre cuando algo va mal, así que está escrita para
- * responder rápido a «¿qué está roto?»: base, correo, respaldos y espacio. No
- * muestra secretos —ni la contraseña de la base ni el token de sesión—, solo si
- * están puestos, porque un panel que imprime credenciales las filtra a la
- * primera captura de pantalla compartida.
+ * responder rápido a «¿qué está roto?»: arriba el veredicto y el disco, después
+ * las comprobaciones —base, correo, respaldos y espacio—, el servidor de
+ * producción con su procesador y sus contenedores, las visitas, lo que ve
+ * Cloudflare y el entorno. Eran dos pestañas que respondían a la misma
+ * pregunta, y cada una tenía su cifra del mismo disco: quien buscaba por qué
+ * iba lenta la plataforma no sabía en cuál mirar. La carpeta sigue siendo
+ * `sistema` para no romper los enlaces guardados; `/admin-panel/monitoreo`
+ * reenvía aquí (`next.config.mjs`).
+ *
+ * Lo del monitoreo depende de cosas de fuera de la aplicación —un cron del
+ * anfitrión, Umami, la API de Cloudflare— y llega aparte, en un `Suspense`:
+ * una API lenta no hace esperar al veredicto, que es lo que se viene a buscar.
+ *
+ * No muestra secretos —ni la contraseña de la base ni el token de sesión—,
+ * solo si están puestos, porque un panel que imprime credenciales las filtra a
+ * la primera captura de pantalla compartida.
  */
 
 interface Diagnostico {
@@ -173,8 +187,13 @@ async function correoResponde(host: string, puerto: number): Promise<Diagnostico
   })
 }
 
-export default async function PaginaSistema() {
+export default async function PaginaDelEstadoDelServidor({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>
+}) {
   await exigirPanelCentral('admin')
+  const periodoDeLasVisitas = periodoDeVisitas((await searchParams).periodo)
 
   let base: Diagnostico = { ok: false, detalle: 'sin respuesta' }
   let versionBase = 'desconocida'
@@ -414,8 +433,8 @@ export default async function PaginaSistema() {
   return (
     <div>
       <CabeceraDePagina
-        titulo="Sistema"
-        subtitulo={`Si la plataforma está sana y dónde corre · ${usuarios} cuenta${usuarios === 1 ? '' : 's'} registradas`}
+        titulo="Estado del servidor"
+        subtitulo={`Si la plataforma está sana, cómo va el servidor, quién la visita y dónde corre · ${usuarios} cuenta${usuarios === 1 ? '' : 's'} registradas`}
         acciones={
           <>
             <a
@@ -575,6 +594,10 @@ export default async function PaginaSistema() {
         </table>
       </div>
       </SeccionPlegable>
+
+      <Suspense fallback={<p className="admin-card-note">Leyendo el servidor, las visitas y Cloudflare…</p>}>
+        <SeccionesDeMonitoreo periodo={periodoDeLasVisitas} />
+      </Suspense>
 
       <SeccionPlegable clave="sistema.entorno" titulo="Entorno" resumen="9 datos">
         {/* En baldosas, como en Penpot: es lo que se copia para pedir ayuda,

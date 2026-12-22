@@ -1,3 +1,4 @@
+import { Suspense } from 'react'
 import Link from 'next/link'
 import { CheckCheck, ClipboardList, Download, Flag, PenLine, Send } from 'lucide-react'
 import { exigirPanel } from '@/app/(frontend)/admin-panel/acceso'
@@ -35,21 +36,29 @@ import { TONO_DE_REVISION, colorDeTono } from '@/lib/tonosDeEstado'
 import { clientePayload } from '../datos'
 import { MODULOS } from '../modulos'
 import { TablaDeAuditoria } from './TablaDeAuditoria'
+import { TableroDeEquipo } from './TableroDeEquipo'
 import '../seguimiento.css'
-import './auditoria.css'
+import './revision-del-contenido.css'
 
 export const dynamic = 'force-dynamic'
 
 /**
- * Auditoría de la revisión del contenido (D-142), con el tablero de Penpot
- * (P-007 E5, D-238).
+ * Revisión del contenido (D-142), con el tablero de Penpot (P-007 E5, D-238).
+ *
+ * Se llamó «Auditoría» hasta D-492, y el nombre confundía: auditaba la
+ * revisión de las fichas, no a las cuentas, y quien buscaba qué había hecho una
+ * persona entraba aquí. Lo de las cuentas es ahora «Auditoría de cuentas» (la
+ * carpeta `registro`). La planilla sigue en `/api/auditoria/planilla` y las
+ * funciones en `lib/auditoria.ts`: lo que miden sigue siendo una auditoría de
+ * la revisión, y renombrarlas no cambiaba nada de lo que se ve.
  *
  * Es la pantalla que pidió el dueño para «controlar a los traumatólogos y que
  * revisen de verdad el contenido»: cuánto se editó cada ficha respecto de como
  * la entregó el modelo de lenguaje, cuánto tiempo de revisión activa le dedicó
  * quien la dio por buena y a qué ritmo, y qué validaciones parecen hechas sin
- * leer. Arriba los filtros, que valen para todo lo de abajo; después las cuatro
- * cifras que se miran primero, los gráficos, los revisores y las fichas. Todo
+ * leer. Arriba los filtros, que valen para todo lo de abajo salvo «Quién revisa
+ * qué»; después las cuatro cifras que se miran primero, los gráficos, los
+ * revisores, su carga —que vino de «Equipo» en D-492— y las fichas. Todo
  * sale de la misma cuenta que la planilla que se descarga (`armarAuditoria`),
  * para que lo que se filtre en Excel sea lo mismo que se ve aquí.
  *
@@ -81,7 +90,7 @@ const primero = (valor: string | string[] | undefined): string | undefined => {
   return typeof v === 'string' && v.trim() !== '' ? v.trim().slice(0, 200) : undefined
 }
 
-export default async function PaginaAuditoria({
+export default async function PaginaDeRevisionDelContenido({
   searchParams,
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>
@@ -105,21 +114,21 @@ export default async function PaginaAuditoria({
       if (valor) consulta.set(clave, valor)
     }
     const texto = consulta.toString()
-    return `/admin-panel/auditoria${texto ? `?${texto}` : ''}`
+    return `/admin-panel/revision-del-contenido${texto ? `?${texto}` : ''}`
   }
 
   let entrada: EntradaDeAuditoria | null = null
   try {
     entrada = await leerEntradaDeAuditoria(await clientePayload())
   } catch (error) {
-    // Como en estadísticas: sin la tabla, no hay cero que enseñar.
+    // Como en Uso: sin la tabla, no hay cero que enseñar.
     console.error('[panel] no se pudo leer la auditoría:', error)
   }
 
   if (!entrada) {
     return (
       <div>
-        <CabeceraDePagina titulo="Auditoría de la revisión" />
+        <CabeceraDePagina titulo="Revisión del contenido" />
         <div className="admin-aviso admin-aviso-error">
           <strong>La base no respondió a la auditoría.</strong>
           No se pudo leer el registro de revisiones. Lo corriente es un despliegue sin su migración
@@ -188,7 +197,7 @@ export default async function PaginaAuditoria({
   return (
     <div>
       <CabeceraDePagina
-        titulo="Auditoría de la revisión"
+        titulo="Revisión del contenido"
         subtitulo={
           <>
             {totales.fichas} ficha{totales.fichas === 1 ? '' : 's'} en revisión
@@ -217,7 +226,10 @@ export default async function PaginaAuditoria({
         </div>
       ) : null}
 
-      <form className="admin-filters auditoria-filtros" method="get">
+      {/* La clave, porque los nombres de revisor y «Quitar filtros» son `<Link>`: no recargan, React deja el
+          formulario montado y no vuelve a aplicar los `defaultValue`, y la lista salía filtrada por un revisor con
+          el selector en «Todos». Con la clave de los filtros, el formulario nace de nuevo (D-492). */}
+      <form key={JSON.stringify(filtros)} className="admin-filters auditoria-filtros" method="get">
         <div className="admin-filter-group">
           <label className="admin-filter-label" htmlFor="auditoria-modulo">
             Módulo
@@ -274,7 +286,7 @@ export default async function PaginaAuditoria({
           Aplicar
         </button>
         {hayFiltro ? (
-          <Link href="/admin-panel/auditoria" className="admin-btn admin-btn-secondary admin-btn-sm">
+          <Link href="/admin-panel/revision-del-contenido" className="admin-btn admin-btn-secondary admin-btn-sm">
             Quitar filtros
           </Link>
         ) : null}
@@ -286,7 +298,7 @@ export default async function PaginaAuditoria({
           titulo={hayFiltro ? 'Nada coincide con el filtro.' : 'Todavía no hay fichas en revisión.'}
           accion={
             hayFiltro ? (
-              <Link href="/admin-panel/auditoria" className="admin-btn admin-btn-secondary">
+              <Link href="/admin-panel/revision-del-contenido" className="admin-btn admin-btn-secondary">
                 Quitar filtros
               </Link>
             ) : undefined
@@ -367,9 +379,9 @@ export default async function PaginaAuditoria({
       <PlegarTodo />
 
       {/* Los dos bloques de gráficos se pintan como los titulares de sección de
-          Penpot, con las tarjetas blancas debajo (`auditoria.css`). «Las
-          fichas» sigue siendo una caja, como las tablas de Actividad y
-          Registro: es una tabla larga y no un tablero. */}
+          Penpot, con las tarjetas blancas debajo (`revision-del-contenido.css`).
+          «Las fichas» sigue siendo una caja, como las tablas de Uso y de
+          Auditoría de cuentas: es una tabla larga y no un tablero. */}
       <div className="auditoria-tablero">
         <SeccionPlegable
           clave="auditoria.como-va"
@@ -475,7 +487,7 @@ export default async function PaginaAuditoria({
                               {iniciales(r.nombre)}
                             </span>
                             <div>
-                              <Link href={`/admin-panel/auditoria?revisor=${encodeURIComponent(r.id)}`}>{r.nombre}</Link>
+                              <Link href={`/admin-panel/revision-del-contenido?revisor=${encodeURIComponent(r.id)}`}>{r.nombre}</Link>
                               <div className="revision-tenue">{r.rol === 'admin' ? 'administrador' : r.rol}</div>
                             </div>
                           </div>
@@ -548,7 +560,7 @@ export default async function PaginaAuditoria({
                 <div key={r.id} className="admin-aviso admin-aviso-error auditoria-aviso-ritmo" role="note">
                   <Flag aria-hidden size={16} />
                   <span>
-                    <Link href={`/admin-panel/auditoria?revisor=${encodeURIComponent(r.id)}`}>{r.nombre}</Link> valida a{' '}
+                    <Link href={`/admin-panel/revision-del-contenido?revisor=${encodeURIComponent(r.id)}`}>{r.nombre}</Link> valida a{' '}
                     {cifra(r.ritmoMedio, 0)} palabras por minuto de media
                     {r.porcentajeMedio === null ? '' : ` y edita el ${cifra(r.porcentajeMedio)} % del texto`}: por encima de{' '}
                     {RITMO_MAXIMO_DE_LECTURA} no es una lectura atenta.
@@ -562,6 +574,14 @@ export default async function PaginaAuditoria({
               ))}
             </TarjetaDeGrafico>
           ) : null}
+        </SeccionPlegable>
+
+        {/* Vino de «Equipo» en D-492. No sigue los filtros de arriba: dice cómo está la cola ahora, con todo lo
+            asignado, y por eso lee por su cuenta y llega aparte, sin hacer esperar al resto de la pantalla. */}
+        <SeccionPlegable clave="revision.quien-revisa-que" titulo="Quién revisa qué" resumen="carga y cobertura, sin filtros">
+          <Suspense fallback={<p className="seguimiento-nota">Leyendo las cuentas y la cola…</p>}>
+            <TableroDeEquipo />
+          </Suspense>
         </SeccionPlegable>
       </div>
 

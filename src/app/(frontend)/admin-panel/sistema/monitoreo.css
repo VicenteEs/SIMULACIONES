@@ -1,9 +1,10 @@
 /* ==========================================================================
-   Monitoreo (P-016 E7, D-408).
+   El monitoreo (P-016 E7, D-408), que desde D-492 son tres secciones de
+   Estado del servidor (`Monitoreo.tsx`).
 
    Lo común —las secciones como titulares, las tarjetas blancas, el selector
-   de periodo— viene de `estadisticas.css`, porque esta pestaña es un tablero
-   de la misma familia y debe leerse igual. Aquí solo va lo suyo: el detalle de
+   de periodo— viene de `secciones.css`, porque es un tablero de la misma
+   familia y debe leerse igual. Aquí solo va lo suyo: el detalle de
    Docker bajo el nombre de cada contenedor y las rutas de los eventos.
    ========================================================================== */
 

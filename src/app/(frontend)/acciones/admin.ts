@@ -25,7 +25,6 @@ import {
   mensajeDeSolicitudRechazada,
 } from '@/correo/mensajes'
 import { exigirAdmin, exigirAdminCentral, exigirEditorCentral, accion, type Respuesta } from '@/lib/guardias'
-import { entradasDeLaCuenta } from '@/lib/entradasServidor'
 import { subdominioDeLaCuenta } from '@/lib/institucionesServidor'
 import { candadoDelCupo, exigirCupoLibre, nuevoCodigoDeInvitacion, rutaDeInvitacion } from '@/lib/invitacionesServidor'
 import { conCandado } from '@/lib/sqlDirecto'
@@ -1100,32 +1099,6 @@ export async function regenerarCodigoDeInvitacion(): Promise<Respuesta<{ enlace:
     // que es lo urgente—, y la tarjeta dice por qué no hay enlace que copiar.
     const base = direccionDelLugar(String((fila as { subdominio?: unknown }).subdominio ?? ''))
     return { enlace: base ? `${base}${rutaDeInvitacion(codigo)}` : null }
-  })
-}
-
-// ------------------------------------------------------------- entradas
-
-/**
- * Las últimas entradas de una cuenta y sus alertas, para el modal «Entradas a la
- * plataforma» de «Usuarios y permisos» (D-390).
- *
- * Una acción que se llama al abrir el modal, y no un dato más de cada fila de la
- * tabla: son hasta cincuenta filas por cuenta, con su IP, y la tabla trae hasta
- * quinientas cuentas que casi nunca se miran así. Solo para administradores,
- * como la colección (`administracionDeUsuarios`).
- */
-export async function entradasDeUnaCuenta(
-  id: unknown,
-): Promise<Respuesta<Awaited<ReturnType<typeof entradasDeLaCuenta>>>> {
-  return accion(async () => {
-    const { payload } = await exigirAdmin()
-    const objetivo = exigirIdentificador(id, 'El usuario')
-    // Las entradas ya salen recortadas al lugar, y de una cuenta ajena vendría
-    // una lista vacía: no enseña nada, pero dice «nunca entró» de alguien que
-    // no es de aquí. Se pregunta antes por la cuenta, que contesta como las
-    // demás acciones (D-401).
-    await payload.findByID({ collection: 'usuarios', id: objetivo, depth: 0, select: { email: true } })
-    return entradasDeLaCuenta(payload, objetivo)
   })
 }
 

@@ -425,6 +425,10 @@ body:has(.admin-layout) .barra { display: none; }
 /* Un gráfico ancho y su compañero estrecho, o dos mitades. */
 .tablero-fila { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: var(--e-4); margin-bottom: var(--e-5); align-items: start; }
 .tablero-fila-mitades { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+/* Un gráfico solo, a todo lo ancho: «Aperturas por día» del Resumen, desde que
+   se fue la dona que tenía al lado (D-492). Con la rejilla de dos se quedaba
+   en dos tercios y un hueco. */
+.tablero-fila-entera { grid-template-columns: minmax(0, 1fr); }
 .tablero-fila > .admin-card,
 .tablero-cifras > .admin-card { min-width: 0; }
 

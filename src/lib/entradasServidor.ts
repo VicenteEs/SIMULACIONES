@@ -6,9 +6,12 @@ import { filtroDelLugar } from '@/access/reglas'
 import { subdominioDeLaCuenta } from '@/lib/institucionesServidor'
 import { enviarSinEsperar, hayCorreo } from '@/correo/enviar'
 import { mensajeDeEntradaSospechosa } from '@/correo/mensajes'
+import { dondeDelRegistro } from '@/lib/registroPanel'
 import { registrarAccion } from '@/lib/registroServidor'
+import { claveDeDia, leerFecha } from '@/lib/series'
 import {
   finDeLaEntrada,
+  HORAS_DE_SESION,
   HORAS_ENTRE_CORREOS_DE_ALERTA,
   MINUTOS_QUE_MIRAN_LAS_REGLAS,
   motivosDeAlerta,
@@ -16,7 +19,6 @@ import {
   sesionesQueSeCierran,
   sidDelTestigo,
   sonEquiposDistintos,
-  type AlertaDelPanel,
   type DatosDelEquipo,
   type EntradaDelPanel,
   type MotivoDelCierre,
@@ -336,67 +338,93 @@ async function alertar(
   )
 }
 
-// ------------------------------------------- en «Usuarios y permisos»
+// ------------------------------------------- en el panel
 
-/** Cuántas entradas y alertas enseña el panel de una cuenta. */
-export const ENTRADAS_EN_EL_PANEL = 50
-export const ALERTAS_EN_EL_PANEL = 10
+/** Cuántas entradas enseña de una vez Auditoría de cuentas, y la página de una cuenta de su mes (D-493). */
+export const ENTRADAS_EN_LA_AUDITORIA = 100
+
+/** Una entrada como la enseña el panel, con de quién es. */
+export interface EntradaDeLaAuditoria extends EntradaDelPanel {
+  usuarioId: string | null
+  /**
+   * Cuándo se cerró, si se anotó (al salir o al entrar otro equipo), en ISO. Con
+   * él la página de la cuenta dice cuánto duró (D-493); sin él no se sabe: una
+   * sesión que caducó no deja hora, solo deja de valer.
+   */
+  cerradaEn: string | null
+}
 
 /**
- * Las últimas entradas de una cuenta y sus alertas, para «Usuarios y permisos».
+ * Las últimas entradas a la plataforma de todas las cuentas, o de una, con los
+ * filtros de cuenta y fechas del registro (D-492).
  *
- * Sin comprobar quién pregunta: eso lo hace la acción que llama
- * (`entradasDeUnaCuenta`, con `exigirAdmin`). La huella de la sesión no sale de
- * aquí; con ella se pregunta a la cuenta qué sesiones siguen abiertas, que es lo
- * único para lo que sirve fuera del gancho.
+ * Hasta D-492 solo se veían de una en una, desde el menú de cada fila de
+ * Usuarios: para saber quién había entrado el 2 de diciembre desde una red
+ * nueva había que abrir las cuentas una por una. No se guarda nada que no se
+ * guardara —son las mismas filas de `entradas`, que el aviso ya declara y que
+ * duran tres meses (D-388)—, solo se leen juntas.
  *
- * Las alertas se leen del registro de acciones y no de las entradas, porque es
- * ahí donde quedan, con el motivo en palabras. Duran lo que dura el registro,
- * doce meses, más que las entradas que las dispararon: una alerta de hace cinco
- * meses sale sin las entradas de entonces, y es lo que el aviso promete.
+ * Recibe el Payload del panel (`clientePayload`), y por eso no recorta nada a
+ * mano: `entradas` lleva la marca de institución y `payloadDelLugar` le pone el
+ * filtro del lugar a cada `find`, también al de las sesiones de abajo. Sin
+ * comprobar quién pregunta: eso lo hace la pantalla con `exigirPanel('admin')`.
+ *
+ * Para decir si una entrada sigue abierta hay que mirar las sesiones de su
+ * cuenta. Solo se preguntan las cuentas de las que
+ * pueden estarlo —sin cierre anotado y de menos de `HORAS_DE_SESION`—, que son
+ * pocas: las demás ya están cerradas o caducadas por la fecha.
  */
-export async function entradasDeLaCuenta(
+export async function ultimasEntradas(
   payload: Payload,
-  cuenta: string | number,
+  filtros: { usuario?: string; desde?: string; hasta?: string },
   ahora: Date = new Date(),
-): Promise<{ entradas: EntradaDelPanel[]; total: number; alertas: AlertaDelPanel[] }> {
-  const [leidas, usuario, registro] = await Promise.all([
-    payload.find({
-      collection: 'entradas',
-      where: { usuario: { equals: cuenta } },
-      sort: '-fecha',
-      limit: ENTRADAS_EN_EL_PANEL,
-      depth: 0,
-      overrideAccess: true,
-    }),
-    payload.findByID({
+): Promise<{ entradas: EntradaDeLaAuditoria[]; total: number }> {
+  const donde = dondeDelRegistro({ usuario: filtros.usuario, desde: filtros.desde, hasta: filtros.hasta })
+  const leidas = await payload.find({
+    collection: 'entradas',
+    where: donde,
+    sort: '-fecha',
+    limit: ENTRADAS_EN_LA_AUDITORIA,
+    depth: 0,
+    overrideAccess: true,
+  })
+  const filas = leidas.docs as unknown as Fila[]
+
+  const idDeLaCuenta = (valor: unknown): string | null =>
+    typeof valor === 'number' || (typeof valor === 'string' && valor !== '') ? String(valor) : null
+  const haceUnaSesion = ahora.getTime() - HORAS_DE_SESION * 60 * 60_000
+  const porPreguntar = [
+    ...new Set(
+      filas
+        .filter((e) => !e.motivoDelCierre && new Date(String(e.fecha)).getTime() > haceUnaSesion)
+        .map((e) => idDeLaCuenta(e.usuario))
+        .filter((id): id is string => id !== null),
+    ),
+  ]
+  const abiertas = new Set<string>()
+  if (porPreguntar.length > 0) {
+    const cuentas = await payload.find({
       collection: 'usuarios',
-      id: cuenta,
+      where: { id: { in: porPreguntar } },
+      limit: porPreguntar.length,
       depth: 0,
       overrideAccess: true,
       showHiddenFields: true,
-      disableErrors: true,
-    }),
-    payload.find({
-      collection: 'registro-de-acciones',
-      where: { and: [{ usuario: { equals: cuenta } }, { accion: { equals: 'entrada-sospechosa' } }] },
-      sort: '-fecha',
-      limit: ALERTAS_EN_EL_PANEL,
-      depth: 0,
-      overrideAccess: true,
-    }),
-  ])
+    })
+    for (const cuenta of cuentas.docs as unknown as { sessions?: SesionDeLaCuenta[] }[]) {
+      for (const s of cuenta.sessions ?? []) {
+        if (new Date(s.expiresAt).getTime() > ahora.getTime()) abiertas.add(huellaDeSesion(s.id))
+      }
+    }
+  }
 
-  const sesiones = ((usuario as { sessions?: SesionDeLaCuenta[] } | null)?.sessions ?? []).filter(
-    (s) => new Date(s.expiresAt).getTime() > ahora.getTime(),
-  )
-  const abiertas = new Set(sesiones.map((s) => huellaDeSesion(s.id)))
-
-  const entradas = (leidas.docs as unknown as Fila[]).map((e): EntradaDelPanel => {
+  const entradas = filas.map((e): EntradaDeLaAuditoria => {
     const fecha = new Date(String(e.fecha))
     return {
       id: String(e.id),
+      usuarioId: idDeLaCuenta(e.usuario),
       fecha: fecha.toISOString(),
+      cerradaEn: leerFecha(e.cerradaEn)?.toISOString() ?? null,
       equipo: (e.equipo as string | null) ?? null,
       ip: (e.ip as string | null) ?? null,
       pais: (e.pais as string | null) ?? null,
@@ -411,9 +439,31 @@ export async function entradasDeLaCuenta(
       ),
     }
   })
-  const alertas = (registro.docs as unknown as Fila[]).map((r) => ({
-    fecha: new Date(String(r.fecha)).toISOString(),
-    detalle: String(r.detalle ?? ''),
-  }))
-  return { entradas, total: leidas.totalDocs, alertas }
+  return { entradas, total: leidas.totalDocs }
+}
+
+/**
+ * Cuántas entradas hubo cada día de `dias`, para «Entradas por día» en
+ * Auditoría de cuentas. Una consulta con solo la fecha, sobre el Payload del
+ * panel, recortada al lugar como la de arriba.
+ */
+export async function entradasPorDia(payload: Payload, dias: readonly { clave: string }[]): Promise<number[]> {
+  if (dias.length === 0) return []
+  const desde = new Date(`${dias[0].clave}T00:00:00`)
+  const { docs } = await payload.find({
+    collection: 'entradas',
+    where: { fecha: { greater_than_equal: desde.toISOString() } },
+    pagination: false,
+    depth: 0,
+    overrideAccess: true,
+    select: { fecha: true },
+  })
+  const indice = new Map(dias.map((d, i) => [d.clave, i]))
+  const cuentas = dias.map(() => 0)
+  for (const e of docs as unknown as Fila[]) {
+    const clave = claveDeDia(e.fecha)
+    const i = clave === null ? undefined : indice.get(clave)
+    if (i !== undefined) cuentas[i] += 1
+  }
+  return cuentas
 }

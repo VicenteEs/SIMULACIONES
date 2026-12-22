@@ -52,7 +52,7 @@ describe('filasQueCoinciden', () => {
 })
 
 describe('el cableado del buscador de la auditoría', () => {
-  const tabla = readFileSync(join(process.cwd(), 'src/app/(frontend)/admin-panel/auditoria/TablaDeAuditoria.tsx'), 'utf8')
+  const tabla = readFileSync(join(process.cwd(), 'src/app/(frontend)/admin-panel/revision-del-contenido/TablaDeAuditoria.tsx'), 'utf8')
 
   it('lo elegido se saca de todas las filas y no de las visibles: sobrevive a cambiar la búsqueda', () => {
     expect(tabla).toContain('const seleccion = ordenadas.filter((f) => elegidas.has(clave(f)))')

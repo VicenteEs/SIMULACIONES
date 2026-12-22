@@ -294,7 +294,7 @@ desarrollador.»*
 *«Para avisos a todos. Siempre "Enviarme una prueba" antes. Sale despacio a
 propósito. No es para escribirles cada semana.»*
 
-«Actividad»: *«El puntaje del simulador no es una nota, y esto no es para
+«Uso»: *«El puntaje del simulador no es una nota, y esto no es para
 evaluar a nadie. Es información sobre personas: se trata como tal.»*
 
 ---
@@ -316,5 +316,5 @@ evaluar a nadie. Es información sobre personas: se trata como tal.»*
 | ¿Se puede recuperar una ficha eliminada? | Desde el panel, no. Solo restaurando un respaldo, que devuelve *toda* la plataforma a ese día. Por eso: retirar, no eliminar. |
 | ¿Pueden dos personas trabajar en la misma ficha? | Por turnos, sí. A la vez, no. |
 | ¿Funciona en el teléfono? | Leer y corregir texto, sí. Los talleres 3D, no. |
-| ¿Quién ve lo que leo? | Solo los administradores, en «Actividad». |
+| ¿Quién ve lo que leo? | Solo los administradores, en «Uso». |
 | ¿Puedo usar figuras de un libro? | No, salvo licencia. Imágenes propias y anonimizadas. |

@@ -1,5 +1,5 @@
 /**
- * El tráfico y los ataques que ve Cloudflare, para la pestaña «Monitoreo»
+ * El tráfico y los ataques que ve Cloudflare, para «Estado del servidor» (antes «Monitoreo», D-492)
  * (P-016 E7, D-408). Puro: arma las consultas a su API de GraphQL y lee las
  * respuestas. La llamada está en `cloudflareServidor.ts`.
  *

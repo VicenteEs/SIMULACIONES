@@ -1,6 +1,6 @@
 /**
  * El estado del servidor que deja `scripts/estado-del-servidor.sh` (P-016 E7,
- * D-408), leído para la pestaña «Monitoreo».
+ * D-408), leído para «Estado del servidor» (la pestaña «Monitoreo» hasta D-492).
  *
  * Puro: recibe el texto de los dos archivos y devuelve lo que se pinta. La
  * lectura del disco está en `estadoDelServidorServidor.ts`. Todo se valida

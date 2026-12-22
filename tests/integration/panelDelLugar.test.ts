@@ -158,10 +158,30 @@ describe.skipIf(payload === null)('el panel de cada lugar (D-401)', () => {
       expect((await admin.cambiarActivoUsuario(String(cuentas[ajena].id), false)).exito, ajena).toBe(false)
       expect((await admin.generarEnlaceDeClave(String(cuentas[ajena].id))).exito, ajena).toBe(false)
       expect((await admin.eliminarUsuario(String(cuentas[ajena].id))).exito, ajena).toBe(false)
-      expect((await admin.entradasDeUnaCuenta(String(cuentas[ajena].id))).exito, ajena).toBe(false)
     }
     expect(await releer('lectorB')).toMatchObject({ rol: 'lector', activo: true })
     expect(await releer('adminCentral')).toMatchObject({ rol: 'admin', activo: true })
+  })
+
+  it('ni abre la página de una cuenta de otro lugar: sale como si no existiera (D-493)', async () => {
+    // La página lee con `overrideAccess`, como todo el panel. Lo que impide al
+    // administrador de una institución ver qué hizo una cuenta ajena es que la
+    // pide con el Payload de su lugar: la cuenta sale `null` y la página da 404.
+    // Si la lectura empezara por las entradas o el registro, saldrían vacías y
+    // la página diría «nunca entró» de alguien que no es de aquí.
+    const { leerLaCuenta } = await import('@/lib/actividadDeLaCuenta')
+    como('adminA')
+    const enA = await datos.clientePayload()
+    for (const ajena of ['lectorB', 'adminCentral'] as const) {
+      expect(await leerLaCuenta(enA, String(cuentas[ajena].id)), ajena).toBeNull()
+    }
+    expect((await leerLaCuenta(enA, String(cuentas.lectorA.id)))?.datos.id).toBe(String(cuentas.lectorA.id))
+
+    // Y al revés: desde TraumaHub tampoco se abre la de una institución, como en «Usuarios».
+    como('adminCentral')
+    expect(await leerLaCuenta(await datos.clientePayload(), String(cuentas.lectorA.id))).toBeNull()
+    // Lo que no es un número no llega a la base.
+    expect(await leerLaCuenta(await datos.clientePayload(), '1 or 1=1')).toBeNull()
   })
 
   it('pero sí las suyas', async () => {

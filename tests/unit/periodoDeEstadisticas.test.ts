@@ -6,12 +6,13 @@ import {
   lecturasPorModulo,
   lectoresEnElPeriodo,
   periodoDeLaConsulta,
-  rutaDeEstadisticas,
-} from '@/app/(frontend)/admin-panel/estadisticas/periodo'
+  rutaDeUso,
+} from '@/app/(frontend)/admin-panel/uso/periodo'
 import { lecturasPorMes } from '@/lib/seguimiento'
 
 /**
- * El periodo de las estadísticas (P-007 E5, D-238): que cambie lo que se
+ * El periodo de «Qué se lee», en Uso —las estadísticas hasta D-492— (P-007 E5,
+ * D-238): que cambie lo que se
  * cuenta y no solo lo que se enseña, y que las tarjetas que dependen de él no
  * puedan discrepar entre sí.
  */
@@ -33,12 +34,12 @@ describe('periodoDeLaConsulta', () => {
   })
 })
 
-describe('rutaDeEstadisticas', () => {
+describe('rutaDeUso', () => {
   it('lleva el periodo y el «quién», sin los valores de siempre', () => {
-    expect(rutaDeEstadisticas(PERIODO_POR_OMISION, 'todos')).toBe('/admin-panel/estadisticas')
-    expect(rutaDeEstadisticas(12, 'todos')).toBe('/admin-panel/estadisticas?periodo=12')
-    expect(rutaDeEstadisticas(3, 'residentes')).toBe('/admin-panel/estadisticas?periodo=3&quien=residentes')
-    expect(rutaDeEstadisticas(PERIODO_POR_OMISION, 'equipo')).toBe('/admin-panel/estadisticas?quien=equipo')
+    expect(rutaDeUso(PERIODO_POR_OMISION, 'todos')).toBe('/admin-panel/uso')
+    expect(rutaDeUso(12, 'todos')).toBe('/admin-panel/uso?periodo=12')
+    expect(rutaDeUso(3, 'residentes')).toBe('/admin-panel/uso?periodo=3&quien=residentes')
+    expect(rutaDeUso(PERIODO_POR_OMISION, 'equipo')).toBe('/admin-panel/uso?quien=equipo')
   })
 })
 
@@ -95,11 +96,12 @@ describe('lectoresEnElPeriodo', () => {
   })
 })
 
-describe('la página de estadísticas', () => {
-  const codigo = readFileSync(
-    join(process.cwd(), 'src', 'app', '(frontend)', 'admin-panel', 'estadisticas', 'page.tsx'),
-    'utf8',
-  )
+describe('la página de Uso y su sección «Qué se lee»', () => {
+  // El periodo se lee en la página y la consulta se hace en la sección: las dos
+  // juntas, para que la prueba no dependa de en cuál de las dos quedó cada paso.
+  const leer = (archivo: string) =>
+    readFileSync(join(process.cwd(), 'src', 'app', '(frontend)', 'admin-panel', 'uso', archivo), 'utf8')
+  const codigo = [leer('page.tsx'), leer('SeccionDeLectura.tsx')].join('\n')
     .replace(/\/\*[\s\S]*?\*\//g, ' ')
     .replace(/(^|[^:'"`])\/\/.*$/gm, '$1')
     .replace(/\s+/g, ' ')

@@ -319,7 +319,6 @@ const GUARDIAS: Record<string, Clasificacion> = {
   'admin.ts:eliminarUsuario': { guardia: 'admin', argumentos: () => ['5'] },
   'admin.ts:generarEnlaceDeClave': { guardia: 'admin', argumentos: () => ['5'] },
   'admin.ts:regenerarCodigoDeInvitacion': { guardia: 'admin', soloInstituciones: true, argumentos: () => [] },
-  'admin.ts:entradasDeUnaCuenta': { guardia: 'admin', argumentos: () => ['5'] },
   'admin.ts:resolverSolicitud': { guardia: 'admin', argumentos: () => ['5', 'activar', 'lector'] },
   // Los comentarios van todos a TraumaHub, y las instituciones no los ven (D-371, D-401).
   'admin.ts:eliminarComentario': { guardia: 'admin', soloCentral: true, argumentos: () => ['5'] },

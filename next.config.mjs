@@ -124,6 +124,26 @@ const nextConfig = {
     globalNotFound: true,
   },
 
+  // Las pestañas del panel que se juntaron con otras (D-492): Estadísticas y
+  // Actividad son Uso, «Auditoría» es Revisión del contenido y Monitoreo está
+  // dentro de Estado del servidor. Un marcador guardado o un enlace de un
+  // correo viejo llega a la pantalla nueva en vez de a un 404, y con su
+  // consulta, que Next pasa tal cual: `?periodo=6&quien=residentes` de
+  // Estadísticas sigue valiendo en Uso, y `?revisor=` en la revisión.
+  //
+  // Temporales (307) y no permanentes: un 308 se queda en la caché del
+  // navegador para siempre, y si algún día una de estas rutas vuelve a ser una
+  // pantalla, los navegadores que ya la vieron seguirían saltándola. El
+  // `basePath` se antepone solo a los dos lados.
+  async redirects() {
+    return [
+      { source: '/admin-panel/estadisticas', destination: '/admin-panel/uso', permanent: false },
+      { source: '/admin-panel/actividad', destination: '/admin-panel/uso', permanent: false },
+      { source: '/admin-panel/auditoria', destination: '/admin-panel/revision-del-contenido', permanent: false },
+      { source: '/admin-panel/monitoreo', destination: '/admin-panel/sistema', permanent: false },
+    ]
+  },
+
   // Cabeceras de seguridad para toda la aplicación.
   async headers() {
     return [

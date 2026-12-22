@@ -3,8 +3,9 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 
 /**
- * `admin-panel/estadisticas/page.tsx`: que no vuelva a contestar cero cuando lo
- * que pasa es que no pudo leer.
+ * La sección «Qué se lee» de Uso (`admin-panel/uso/SeccionDeLectura.tsx`), que
+ * era la página de Estadísticas hasta D-492: que no vuelva a contestar cero
+ * cuando lo que pasa es que no pudo leer.
  *
  * La página tenía cuatro consultas y las cuatro se tragaban la excepción sin
  * dejar rastro: `fechasDeCreacion` con un `catch { return [] }`, y las otras
@@ -27,8 +28,8 @@ const RUTA = join(
   'app',
   '(frontend)',
   'admin-panel',
-  'estadisticas',
-  'page.tsx',
+  'uso',
+  'SeccionDeLectura.tsx',
 )
 const fuente = readFileSync(RUTA, 'utf8')
 
@@ -62,15 +63,18 @@ describe('las estadísticas del panel', () => {
     // El sentinela es `null`, no una lista vacía: una lista vacía por excepción
     // llega al marcado indistinguible de una colección de verdad vacía, y desde
     // ahí ya no hay forma de recuperar la diferencia.
+    // La de `fechasDeCreacion` (`Promise<string[] | null>`) salió con «Fichas
+    // creadas por mes» en D-492: lo que crece el contenido está en Contenido.
     expect(codigo).toMatch(/Promise<Record<string, unknown>\[\] \| null>/)
-    expect(codigo).toMatch(/Promise<string\[\] \| null>/)
   })
 
   it('pinta el guion en lugar del cero de relleno', () => {
     // El mismo guion que usa el resumen del panel para lo ilegible. Si alguien
     // lo cambia por el número, la tarjeta vuelve a afirmar un recuento que no
     // se hizo.
-    expect(codigo).toContain("'—'")
+    // Desde D-492 el guion va delante de la palabra, en el resumen de la
+    // sección: «— lecturas en 6 meses».
+    expect(codigo).toMatch(/ilegible \? `— /)
   })
 
   it('avisa arriba de que faltan cuentas por hacer', () => {

@@ -7,7 +7,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
  *
  * El panel tiene dos niveles (D-051): el editor entra a «Trabajo» —resumen,
  * contenido, taller del atlas y comentarios— y el administrador además a
- * cuentas, respaldos, sistema, estadísticas y actividad. Un lector no entra a
+ * cuentas, respaldos, estado del servidor y uso. Un lector no entra a
  * ninguna.
  *
  * La barra lateral ya esconde los enlaces según el rol, y eso no protege nada:
@@ -181,6 +181,8 @@ const NIVEL_DE_PAGINA: Record<string, Nivel> = {
   // El listado global de estructuras anatómicas (D-179): lo llena el traumatólogo, que es editor.
   'estructuras/page.tsx': 'editorCentral',
   'usuarios/page.tsx': 'admin',
+  // La página de cada cuenta (D-493): lo que hizo una persona, como Auditoría de cuentas.
+  'usuarios/[id]/page.tsx': 'admin',
   'difusion/page.tsx': 'adminCentral',
   // Las fotos y los textos de la portada pública (P-007 E2): los ve cualquier visitante.
   'medios-pagina/page.tsx': 'adminCentral',
@@ -188,17 +190,19 @@ const NIVEL_DE_PAGINA: Record<string, Nivel> = {
   'cotizaciones/page.tsx': 'adminCentral',
   'cotizaciones/[id]/page.tsx': 'adminCentral',
   'respaldos/page.tsx': 'adminCentral',
+  // Estado del servidor, con el monitoreo dentro desde D-492: el servidor de
+  // todas las instituciones y las visitas de todas (D-408).
   'sistema/page.tsx': 'adminCentral',
-  // El servidor de todas las instituciones y las visitas de todas (D-408).
-  'monitoreo/page.tsx': 'adminCentral',
   // Las instituciones (P-016 E5.5): su plazo y su cupo son lo que se contrató.
   'instituciones/page.tsx': 'adminCentral',
-  'estadisticas/page.tsx': 'admin',
-  'actividad/page.tsx': 'admin',
+  // Uso, que juntó Estadísticas y Actividad en D-492.
+  'uso/page.tsx': 'admin',
   // La revisión del contenido (D-142): la cola es de quien revisa; la
-  // auditoría, que dice cuánto tardó cada revisor, del administrador.
+  // revisión del contenido —la auditoría hasta D-492—, que dice cuánto tardó
+  // cada revisor, del administrador.
   'revision/page.tsx': 'editor',
-  'auditoria/page.tsx': 'admin',
+  'revision-del-contenido/page.tsx': 'admin',
+  // Auditoría de cuentas: dice qué hace cada persona y desde dónde entra.
   'registro/page.tsx': 'admin',
 }
 
@@ -261,7 +265,7 @@ describe('las pantallas del panel', () => {
   it('las pantallas de cuentas, respaldos y sistema son de administrador, no de editor', () => {
     // Fijado aparte de la tabla: bajar una de estas a `editor` en la tabla
     // pondría la matriz de abajo en verde con la pantalla abierta.
-    for (const pagina of ['usuarios/page.tsx', 'estadisticas/page.tsx', 'actividad/page.tsx', 'auditoria/page.tsx', 'registro/page.tsx']) {
+    for (const pagina of ['usuarios/page.tsx', 'usuarios/[id]/page.tsx', 'uso/page.tsx', 'revision-del-contenido/page.tsx', 'registro/page.tsx']) {
       expect(NIVEL_DE_PAGINA[pagina], pagina).toBe('admin')
     }
   })
@@ -269,7 +273,7 @@ describe('las pantallas del panel', () => {
   it('las de toda la plataforma son del administrador de TraumaHub, no del de una institución', () => {
     // Igual, fijado aparte (D-396): con `admin` en la tabla, la matriz pasaría
     // con la pantalla abierta al administrador de una institución.
-    for (const pagina of ['respaldos/page.tsx', 'sistema/page.tsx', 'monitoreo/page.tsx', 'difusion/page.tsx', 'medios-pagina/page.tsx', 'cotizaciones/page.tsx', 'cotizaciones/[id]/page.tsx', 'instituciones/page.tsx']) {
+    for (const pagina of ['respaldos/page.tsx', 'sistema/page.tsx', 'difusion/page.tsx', 'medios-pagina/page.tsx', 'cotizaciones/page.tsx', 'cotizaciones/[id]/page.tsx', 'instituciones/page.tsx']) {
       expect(NIVEL_DE_PAGINA[pagina], pagina).toBe('adminCentral')
     }
     for (const pagina of ['atlas/page.tsx', 'estructuras/page.tsx', 'comentarios/page.tsx']) {

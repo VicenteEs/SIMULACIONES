@@ -15,7 +15,7 @@ import {
   type LucideIcon,
 } from 'lucide-react'
 import { CabeceraDePagina } from '@/components/admin/CabeceraDePagina'
-import { BarrasApiladasPorFila, Dona, Lineas, NoSePudoLeer } from '@/components/admin/Graficos'
+import { BarrasApiladasPorFila, Lineas, NoSePudoLeer } from '@/components/admin/Graficos'
 import { Cifra } from '@/components/admin/tablero/Cifra'
 import { TarjetaDeGrafico } from '@/components/admin/tablero/TarjetaDeGrafico'
 import { modulosEnMantencion } from '@/lib/modulosEnMantencion'
@@ -367,14 +367,14 @@ export default async function ResumenAdmin() {
                 }${revision.libres > 0 ? ` · ${revision.libres} sin asignar` : ''}`
               )
             }
-            // La tarjeta tenía dos destinos —la cola y la auditoría— y por eso
-            // dos botones. La tarjeta entera lleva a la cola, que es lo que se
-            // hace al verla; la auditoría queda como enlace secundario, por
-            // encima del enlace que cubre la tarjeta.
+            // La tarjeta tenía dos destinos —la cola y la revisión del
+            // contenido— y por eso dos botones. La tarjeta entera lleva a la
+            // cola, que es lo que se hace al verla; la revisión queda como
+            // enlace secundario, por encima del enlace que cubre la tarjeta.
             secundario={
               esAdmin ? (
-                <Link href="/admin-panel/auditoria" className="kpi-secundario">
-                  Ver la auditoría
+                <Link href="/admin-panel/revision-del-contenido" className="kpi-secundario">
+                  Ver la revisión del contenido
                 </Link>
               ) : null
             }
@@ -382,9 +382,12 @@ export default async function ResumenAdmin() {
         ) : null}
 
         {esAdmin ? (
+          // «Aperturas» y no «Lecturas» (D-492): son las veces que se abrió una ficha, y en Uso «lecturas» son las
+          // fichas distintas de cada persona en un mes. Con la misma palabra, el Resumen y Uso daban dos números
+          // distintos de lo mismo.
           <Cifra
-            href="/admin-panel/actividad"
-            titulo="Lecturas · 7 días"
+            href="/admin-panel/uso"
+            titulo="Aperturas · 7 días"
             icono={Activity}
             tono="info"
             ilegible={lecturas === null}
@@ -394,7 +397,7 @@ export default async function ResumenAdmin() {
               return v === null ? null : { valor: v, respecto: 'que los 7 días anteriores' }
             })()}
             serie={totalesDeLectura.slice(-14)}
-            descripcionDeLaSerie="Fichas abiertas cada día de las últimas dos semanas."
+            descripcionDeLaSerie="Veces que se abrió una ficha cada día de las últimas dos semanas."
             nota={
               lecturas === null ? (
                 // Un cero aquí se lee como «nadie entró esta semana», que es
@@ -425,18 +428,20 @@ export default async function ResumenAdmin() {
         )}
       </div>
 
+      {/* A todo lo ancho desde D-492: al lado iba «Cuentas por rol», que repetía el lateral de Usuarios —donde se dan
+          los roles— y la tabla de cuentas del Registro. */}
       {esAdmin ? (
-        <div className="tablero-fila">
+        <div className="tablero-fila tablero-fila-entera">
           <TarjetaDeGrafico
-            titulo="Lecturas por día"
-            bajada="Fichas abiertas en los últimos 30 días, según quién las abrió"
+            titulo="Aperturas por día"
+            bajada="Veces que se abrió una ficha en los últimos 30 días, según quién la abrió"
             ilegible={lecturas === null}
           >
             {lecturas === null ? (
               <NoSePudoLeer que="el registro de lecturas" />
             ) : (
               <Lineas
-                titulo="Fichas abiertas por día en los últimos 30 días"
+                titulo="Veces que se abrió una ficha por día en los últimos 30 días"
                 etiquetas={lecturas.dias.map((d) => d.etiqueta)}
                 detalles={lecturas.dias.map((d) => d.detalle)}
                 series={[
@@ -444,25 +449,6 @@ export default async function ResumenAdmin() {
                   { etiqueta: 'Equipo', color: 'var(--cian)', valores: lecturas.equipo },
                 ]}
                 unidad="fichas"
-              />
-            )}
-          </TarjetaDeGrafico>
-          <TarjetaDeGrafico
-            titulo="Cuentas por rol"
-            bajada={cuentas ? plural(cuentas.activas, 'cuenta activa', 'cuentas activas') : 'Las cuentas activas'}
-            ilegible={cuentas === null}
-          >
-            {cuentas === null ? (
-              <NoSePudoLeer que="la tabla de cuentas" />
-            ) : (
-              <Dona
-                titulo="Cuentas activas por rol"
-                rotuloDelTotal="cuentas"
-                partes={[
-                  { etiqueta: 'Lectores (residentes)', valor: cuentas.lectores, color: 'var(--marca)' },
-                  { etiqueta: 'Editores (docentes)', valor: cuentas.editores, color: 'var(--mod-2)' },
-                  { etiqueta: 'Administradores', valor: cuentas.admins, color: 'var(--mod-3)' },
-                ]}
               />
             )}
           </TarjetaDeGrafico>

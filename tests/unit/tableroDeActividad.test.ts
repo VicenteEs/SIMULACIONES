@@ -5,13 +5,15 @@ import {
   franjaEnPalabras,
   horaDeLaClave,
   mapaDeUso,
+  minutosPorDia,
   parteEntreSemana,
   resumirLecturas,
 } from '@/lib/tableroDeActividad'
 import { iniciales } from '@/lib/iniciales'
 
 /**
- * Las cuentas del tablero de Actividad (P-007 E5, D-238).
+ * Las cuentas del tablero de Uso, que fue Actividad hasta D-492 (P-007 E5,
+ * D-238).
  *
  * Las fechas se arman en hora local y no con texto ISO fijo: las cuentas
  * deciden el día en la zona del servidor (`series.ts`), y una prueba escrita en
@@ -83,6 +85,34 @@ describe('el mapa de uso', () => {
     const vacio = mapaDeUso([])
     expect(franjaConMasUso(vacio)).toBeNull()
     expect(parteEntreSemana(vacio)).toBeNull()
+  })
+})
+
+describe('los minutos por día', () => {
+  // Vino del Registro a Uso en D-492, y con el viaje cambió de fuente: Uso pasa
+  // las filas ya separadas por quién lee, así que «solo residentes» deja fuera
+  // los minutos del equipo.
+  const dias = [{ clave: '2026-12-20' }, { clave: '2026-12-21' }, { clave: '2026-12-22' }]
+
+  it('suma los segundos de cada día entre las filas y redondea al minuto', () => {
+    const filas = [
+      { dia: '2026-12-20', segundos: 90 },
+      { dia: '2026-12-20', segundos: 60 },
+      { dia: '2026-12-22', segundos: 3600 },
+    ]
+    expect(minutosPorDia(filas, dias)).toEqual([3, 0, 60])
+  })
+
+  it('no cuenta los días de fuera ni los segundos que no son un número', () => {
+    // Una fila editada a mano puede traer cualquier cosa: «1h» o un negativo no
+    // suman, y un día fuera de las dos semanas no cae en ninguna barra.
+    const filas = [
+      { dia: '2026-12-19', segundos: 600 },
+      { dia: '2026-12-21', segundos: '1h' },
+      { dia: '2026-12-21', segundos: -120 },
+      { dia: 20261221, segundos: 120 },
+    ]
+    expect(minutosPorDia(filas, dias)).toEqual([0, 0, 0])
   })
 })
 

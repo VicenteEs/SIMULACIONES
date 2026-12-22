@@ -211,7 +211,7 @@ export interface ResumenDeActividad {
   /**
    * Puntajes y complicaciones del módulo 04.
    *
-   * Lo pinta `admin-panel/actividad/page.tsx`, que es donde el profesor va a
+   * Lo pinta `admin-panel/uso/page.tsx` (Actividad hasta D-492), donde el profesor va a
    * ver en qué se atasca su gente. Está aquí y no en esa página —que ya se
    * trae la tabla entera y podría contarlo sola— porque lo que decide qué fila
    * es un caso jugado no puede vivir en una pantalla: en cuanto lo haga, la

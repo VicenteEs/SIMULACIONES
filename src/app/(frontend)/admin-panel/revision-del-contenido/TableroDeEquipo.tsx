@@ -2,9 +2,9 @@ import { BarrasApiladasPorFila, BarrasHorizontales, NoSePudoLeer } from '@/compo
 import { TarjetaDeGrafico } from '@/components/admin/tablero/TarjetaDeGrafico'
 import { IDENTIDAD_DE_MODULO } from '@/components/ui/modulos'
 import { cifra } from '@/lib/graficos'
-import { clientePayload } from '../../datos'
-import { MODULOS, NOMBRE_DE_MODULO } from '../../modulos'
-import { leerEquipo } from '../equipo'
+import { clientePayload } from '../datos'
+import { MODULOS, NOMBRE_DE_MODULO } from '../modulos'
+import { leerEquipo } from './equipo'
 
 /**
  * El nombre corto de cada módulo, para las etiquetas de las tarjetas de
@@ -31,13 +31,15 @@ const iniciales = (nombre: string) =>
     .join('') || '·'
 
 /**
- * Lo que «Equipo» pinta encima de la lista de colaboradores (P-007 E5, D-238):
- * una tarjeta por persona con sus módulos y su revisión, cuánta revisión tiene
- * encima cada uno y cuántas personas pueden validar en cada módulo.
+ * Quién revisa qué (P-007 E5, D-238): una tarjeta por persona con sus módulos y
+ * su revisión, cuánta revisión tiene encima cada uno y cuántas personas pueden
+ * validar en cada módulo.
  *
- * Es de servidor y la pinta la página dentro de `TablaDocumentos`, entre la
- * cabecera y la lista: así la pantalla sigue teniendo un solo título y la lista
- * de la página pública sigue funcionando exactamente igual que antes.
+ * Hasta D-492 se pintaba en «Equipo», encima de la lista de colaboradores de la
+ * página pública, que no son cuentas: dos cosas distintas con el mismo nombre en
+ * una pantalla, y la carga de cada revisor lejos de la auditoría de su
+ * revisión. Ahora es una sección de Revisión del contenido, y «Equipo» es solo
+ * la página pública.
  */
 export async function TableroDeEquipo() {
   const payload = await clientePayload()
@@ -167,12 +169,6 @@ export async function TableroDeEquipo() {
           ) : null}
         </TarjetaDeGrafico>
       </div>
-
-      <h2 className="equipo-lista-titulo">Colaboradores de la página pública</h2>
-      <p className="equipo-lista-bajada">
-        Las personas que aparecen en «Equipo» del sitio, con su foto, su cargo y una descripción breve. No son cuentas:
-        aparecer aquí no da acceso a nada.
-      </p>
     </>
   )
 }

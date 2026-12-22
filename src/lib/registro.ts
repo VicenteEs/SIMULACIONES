@@ -56,6 +56,27 @@ export type AccionDelRegistro = (typeof ACCIONES_DEL_REGISTRO)[number]['value']
 export const accionDelRegistroEnPalabras = (accion: unknown): string =>
   ACCIONES_DEL_REGISTRO.find((a) => a.value === accion)?.label ?? String(accion ?? '—')
 
+/**
+ * La página de una cuenta: quién es, sus permisos y lo que hizo en el último
+ * mes, día por día (D-493).
+ *
+ * Es el destino de los nombres en las tablas del panel. Lo de una persona
+ * estaba en cuatro pantallas —Usuarios, Registro, Actividad y la auditoría de
+ * la revisión— y ningún nombre llevaba a ninguna; D-492 los mandó a Auditoría
+ * de cuentas filtrada por la cuenta, y D-493, a esta página, que junta lo que
+ * esa filtrada enseñaba con el tiempo activo y las fichas que abrió.
+ */
+export const rutaDeLaCuenta = (id: string | number): string => `/admin-panel/usuarios/${encodeURIComponent(String(id))}`
+
+/**
+ * Lo que hizo una cuenta en Auditoría de cuentas: el registro filtrado por
+ * ella, con sus entradas a la plataforma encima, hasta los doce meses que
+ * guarda el registro. Adonde lleva la página de la cuenta para lo anterior a
+ * sus treinta días (D-492, D-493).
+ */
+export const rutaDeLaCuentaEnElRegistro = (id: string | number): string =>
+  `/admin-panel/registro?usuario=${encodeURIComponent(String(id))}`
+
 /** Lo que se lee donde iría el nombre en una entrada de una cuenta que ya no existe. */
 export const CUENTA_ELIMINADA = 'Cuenta eliminada'
 
