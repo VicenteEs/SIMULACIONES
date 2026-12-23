@@ -510,7 +510,7 @@ describe('la solicitud de cuenta', { timeout: 30_000 }, () => {
 
     const sexta = await pedirCuenta({ ...SOLICITUD, correo: 'persona5@hospital.cl' })
     expect(sexta.exito).toBe(false)
-    expect(sexta.mensaje).toMatch(/Espere/)
+    expect(sexta.mensaje).toMatch(/Espera una hora/)
     expect(crear).toHaveBeenCalledTimes(5)
 
     // El freno es por dirección: el resto del hospital sigue pudiendo pedirla.

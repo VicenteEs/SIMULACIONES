@@ -1,5 +1,6 @@
 import { ErrorDeAcceso, exigirAdminCentral } from '@/lib/guardias'
 import { exportarInstitucion } from '@/lib/exportarInstitucionServidor'
+import { esNumeroDeFila } from '@/lib/numeroDeFila'
 import { registrarAccion } from '@/lib/registroServidor'
 import { marcaDeTiempo } from '@/lib/respaldos'
 
@@ -34,7 +35,7 @@ export async function GET(_peticion: Request, { params }: { params: Promise<{ id
   const { id } = await params
   // Solo números: los identificadores lo son, y así lo que llega en la ruta no
   // viaja a la consulta.
-  if (!/^\d{1,12}$/.test(id)) return new Response('No encontrado', { status: 404 })
+  if (!esNumeroDeFila(id)) return new Response('No encontrado', { status: 404 })
 
   const exportacion = await exportarInstitucion(contexto.payload, Number(id))
   if (!exportacion) return new Response('No encontrado', { status: 404 })

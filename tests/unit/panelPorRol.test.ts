@@ -155,9 +155,11 @@ const ENTRA: Record<Nivel, Record<NombreDeSesion, boolean>> = {
 
 /**
  * A dónde se echa a quien no entra. Al inicio del panel, la cuenta que sí es
- * del panel pero de una institución; a la portada, todas las demás.
+ * del panel pero de una institución; a entrar, quien no tiene sesión que valga
+ * (D-506); a la portada, todas las demás.
  */
 const DESTINO_SIN_ENTRADA = (nivel: Nivel, nombre: NombreDeSesion): string => {
+  if (nombre === 'anonimo' || nombre === 'desactivado') return '/entrar'
   const delRol = nivel === 'adminCentral' ? ENTRA.admin : nivel === 'editorCentral' ? ENTRA.editor : ENTRA[nivel]
   return delRol[nombre] ? '/admin-panel' : '/'
 }
@@ -348,7 +350,7 @@ describe('la guardia del panel', () => {
   })
 
   it('una cuenta desactivada no pasa aunque sea administradora', async () => {
-    expect(await llamar(SESIONES.desactivado, 'editor')).toBe('/')
+    expect(await llamar(SESIONES.desactivado, 'editor')).toBe('/entrar')
   })
 
   it('un rol desconocido no cuenta como editor', async () => {

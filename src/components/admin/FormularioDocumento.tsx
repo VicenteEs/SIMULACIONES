@@ -69,6 +69,7 @@ import {
 } from './AvisosDelEditor'
 import { alguienDe, firmaComo, laOtra } from '@/lib/firmas'
 import '@/app/(frontend)/admin-panel/editor.css'
+import { sinCorte } from '@/lib/sinCorte'
 
 /**
  * Editor de un documento, sea de la colección que sea.
@@ -326,7 +327,7 @@ export function FormularioDocumento({
     // cambiar y hay que volver a pedirla o lo recién subido no aparece.
     if (!forzar && cargadas.current.has(coleccion)) return
     cargadas.current.add(coleccion)
-    const resultado = await opcionesDeRelacion(coleccion)
+    const resultado = await sinCorte(opcionesDeRelacion(coleccion))
     if (resultado.exito && resultado.datos) {
       setRelaciones((previas) => ({ ...previas, [coleccion]: resultado.datos! }))
       return

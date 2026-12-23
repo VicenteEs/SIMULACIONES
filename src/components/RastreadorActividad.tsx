@@ -3,6 +3,9 @@
 import React, { useEffect, useState } from 'react'
 import { registrarVisita, marcarComoLeida } from '@/app/(frontend)/acciones/actividad'
 import { alPedirCambioDeLectura, contarCambioDeLectura } from '@/lib/avisoDeLectura'
+import { sinCorte } from '@/lib/sinCorte'
+import { AvisoDeFallo } from '@/components/ui/AvisoDeFallo'
+import { EnlaceParaEntrar } from '@/components/EnlaceParaEntrar'
 
 export function RastreadorActividad({
   coleccion,
@@ -60,6 +63,7 @@ export function RastreadorActividad({
 }) {
   const [completado, setCompletado] = useState(completadoInicial)
   const [cargando, setCargando] = useState(false)
+  const [fallo, setFallo] = useState<{ mensaje: string; sinSesion: boolean } | null>(null)
 
   // Sin `await` y sin `catch` a propósito: `registrarVisita` no propaga nada
   // —lo explica su cabecera en `acciones/actividad.ts`— porque la visita es una
@@ -71,19 +75,20 @@ export function RastreadorActividad({
 
   async function alternarLeida() {
     setCargando(true)
+    setFallo(null)
     const nuevoEstado = !completado
     // La casilla se mueve antes de que conteste el servidor porque el gesto
     // tiene que responder al instante, y se devuelve a su sitio si la escritura
     // falla: dejarla marcada sobre una escritura que no ocurrió es lo único
-    // peor que no marcarla, y es la razón de que `marcarComoLeida` lance en vez
-    // de tragarse el fallo.
+    // peor que no marcarla. Y se dice por qué (D-507): una casilla que se
+    // desmarca sola parece un clic mal dado, y se vuelve a pulsar sin fin.
     setCompletado(nuevoEstado)
     contarCambioDeLectura({ coleccion, documentoId }, nuevoEstado)
-    try {
-      await marcarComoLeida(coleccion, documentoId, nuevoEstado)
-    } catch {
+    const respuesta = await sinCorte(marcarComoLeida(coleccion, documentoId, nuevoEstado))
+    if (!respuesta.exito) {
       setCompletado(!nuevoEstado)
       contarCambioDeLectura({ coleccion, documentoId }, !nuevoEstado)
+      setFallo({ mensaje: respuesta.mensaje, sinSesion: 'sinSesion' in respuesta && respuesta.sinSesion === true })
     }
     setCargando(false)
   }
@@ -118,6 +123,14 @@ export function RastreadorActividad({
         />
         <span>{completado ? 'Marcada como leída' : 'Marcar como leída'}</span>
       </label>
+      {fallo ? (
+        <AvisoDeFallo
+          alCerrar={() => setFallo(null)}
+          salida={fallo.sinSesion ? <EnlaceParaEntrar className="aviso-boton">Entrar de nuevo</EnlaceParaEntrar> : null}
+        >
+          {fallo.mensaje}
+        </AvisoDeFallo>
+      ) : null}
     </div>
   )
 }

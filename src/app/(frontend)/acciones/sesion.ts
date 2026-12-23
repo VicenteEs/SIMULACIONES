@@ -650,7 +650,7 @@ export async function solicitarCuenta(datos: unknown): Promise<Respuesta<null>> 
       : (await LIMITE_POR_DIRECCION.permitir(direccion)) && (await LIMITE_GLOBAL.permitir('todas'))
     if (!dentroDelFreno) {
       throw new Error(
-        'Se recibieron demasiadas solicitudes en poco tiempo. Espere una hora y vuelva a intentarlo.',
+        'Se recibieron demasiadas solicitudes en poco tiempo. Espera una hora y vuelve a intentarlo.',
       )
     }
 
@@ -888,7 +888,7 @@ async function registrarSolicitud(
     payload.logger.error({ msg: 'No se pudo registrar la solicitud de cuenta', err: fallo })
     // El mensaje de Payload viaja en inglés y habla de campos; a quien pide la
     // cuenta no le sirve de nada.
-    throw new Error('No se pudo registrar la solicitud. Vuelva a intentarlo en unos minutos.')
+    throw new Error('No se pudo registrar la solicitud. Vuelve a intentarlo en unos minutos.')
   }
 
   enviarSinEsperar(

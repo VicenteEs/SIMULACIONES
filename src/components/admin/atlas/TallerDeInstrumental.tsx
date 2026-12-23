@@ -25,6 +25,7 @@ import { CATEGORIAS_DE_INSTRUMENTAL, INSTRUMENTAL_BASE, slugDeInstrumento } from
 import { hayRetoques, type AjustesDeInstrumento, type Cuaternion, type Vector3 } from '@/instrumental/modelo'
 import { TIPOS_DE_TORNILLO } from '@/lib/tornillos'
 import { formularioDeArchivo, subidorQueAvisa } from '@/admin/subidas'
+import { sinCorte } from '@/lib/sinCorte'
 
 /**
  * La pestaña «Instrumental» del taller anatómico (D-165).
@@ -192,7 +193,7 @@ export function TallerDeInstrumental({ esAdmin }: { esAdmin: boolean }) {
 
   const completar = () =>
     iniciar(async () => {
-      const r = await completarElCatalogo()
+      const r = await sinCorte(completarElCatalogo())
       if (r.exito && r.datos) {
         setAviso({
           tipo: 'ok',
@@ -214,7 +215,7 @@ export function TallerDeInstrumental({ esAdmin }: { esAdmin: boolean }) {
           fallas.push({ archivo: archivo.name, motivo: subido.mensaje ?? 'No se pudo subir.' })
           continue
         }
-        const r = await enlazarModeloPorNombre(archivo.name, subido.datos.id)
+        const r = await sinCorte(enlazarModeloPorNombre(archivo.name, subido.datos.id))
         if (r.exito && r.datos) ok.push(r.datos.nombre)
         else fallas.push({ archivo: archivo.name, motivo: r.mensaje ?? 'No se pudo cargar.' })
       }
@@ -470,7 +471,7 @@ function EspacioDelInstrumento({
   // ---------------------------------------------------------- acciones
   const crear = () =>
     iniciar(async () => {
-      const r = await crearInstrumento(formulario)
+      const r = await sinCorte(crearInstrumento(formulario))
       if (informar(r, 'Instrumento creado. Falta el modelo 3D: lo carga el administrador.') && r.datos) {
         await refrescar()
         alCrear(r.datos.id)
@@ -480,7 +481,7 @@ function EspacioDelInstrumento({
   const guardarFicha = () =>
     iniciar(async () => {
       if (!instrumento) return
-      const r = await editarInstrumento(instrumento.id, formulario)
+      const r = await sinCorte(editarInstrumento(instrumento.id, formulario))
       if (informar(r, 'Ficha guardada.')) await refrescar()
     })
 
@@ -488,7 +489,7 @@ function EspacioDelInstrumento({
     if (!instrumento) return
     if (!window.confirm(`¿Eliminar «${instrumento.nombre}»? Los pasos de cirugía que lo piden quedarán sin instrumento.`)) return
     iniciar(async () => {
-      const r = await eliminarInstrumento(instrumento.id)
+      const r = await sinCorte(eliminarInstrumento(instrumento.id))
       if (informar(r, 'Instrumento eliminado.')) {
         marcarCambios(false)
         alBorrar()
@@ -506,7 +507,7 @@ function EspacioDelInstrumento({
         informar(subido, '')
         return
       }
-      const r = await enlazarModeloDeInstrumento(instrumento.id, subido.datos.id)
+      const r = await sinCorte(enlazarModeloDeInstrumento(instrumento.id, subido.datos.id))
       if (informar(r, 'Modelo cargado.')) {
         marcarCambios(false)
         await refrescar()
@@ -517,7 +518,7 @@ function EspacioDelInstrumento({
   const quitarModelo = () => {
     if (!instrumento || !window.confirm('¿Quitar el modelo de este instrumento? El archivo se queda en la biblioteca de modelos.')) return
     iniciar(async () => {
-      const r = await quitarModeloDeInstrumento(instrumento.id)
+      const r = await sinCorte(quitarModeloDeInstrumento(instrumento.id))
       if (informar(r, 'Modelo quitado.')) {
         marcarCambios(false)
         await refrescar()
@@ -529,7 +530,7 @@ function EspacioDelInstrumento({
     iniciar(async () => {
       if (!instrumento) return
       const completos: AjustesDeInstrumento = { ...retoques, articulaciones: Object.keys(articulaciones).length ? articulaciones : undefined }
-      const r = await guardarRetoquesDeInstrumento(instrumento.id, completos)
+      const r = await sinCorte(guardarRetoquesDeInstrumento(instrumento.id, completos))
       if (informar(r, 'Retoques guardados: es lo que carga el simulador.')) {
         setSucio(false)
         marcarCambios(false)

@@ -218,6 +218,8 @@ export function puedeEditar(usuario: Record<string, unknown>, coleccion: string)
   return !(oculto || (esModulo && restringido && !(permitidos as string[]).includes(modulo)))
 }
 
+const FALLO_DE_LA_BASE = 'No se pudo completar: la base de datos no respondió como se esperaba. Vuelva a intentarlo en un momento.'
+
 /** Forma uniforme de respuesta de las acciones del panel. */
 export interface Respuesta<T = unknown> {
   exito: boolean
@@ -236,6 +238,10 @@ export async function accion<T>(tarea: () => Promise<T>): Promise<Respuesta<T>> 
   } catch (error: unknown) {
     const mensaje = error instanceof Error ? error.message : 'Error inesperado.'
     if (!(error instanceof ErrorDeAcceso)) console.error('[panel]', error)
+    // Cuando falla la base, Drizzle pone en el mensaje la consulta entera con
+    // sus parámetros. Eso es para el registro y no para la pantalla, que además
+    // puede ser la de un residente (D-507).
+    if (mensaje.startsWith('Failed query:')) return { exito: false, mensaje: FALLO_DE_LA_BASE }
     return { exito: false, mensaje }
   }
 }

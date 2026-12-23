@@ -129,6 +129,13 @@ describe('dondeDelRegistro', () => {
   it('ignora lo que no es un identificador ni una fecha', () => {
     expect(dondeDelRegistro({ usuario: '1 OR 1=1', desde: 'ayer' })).toEqual({})
   })
+  it('ni un día que no existe ni un número que no cabe en la columna', () => {
+    // Con la forma correcta pasaban: el día lanzaba al convertirlo y el número
+    // hacía que PostgreSQL rechazara la consulta entera (D-508).
+    expect(dondeDelRegistro({ desde: '2026-13-45', hasta: '2026-02-30' })).toEqual({})
+    expect(dondeDelRegistro({ usuario: '99999999999999999999' })).toEqual({})
+    expect(dondeDelRegistro({ desde: '2028-02-29' })).toHaveProperty('and')
+  })
   it('las fechas son días completos', () => {
     const w = dondeDelRegistro({ desde: '2026-09-01', hasta: '2026-09-30' }) as { and: unknown[] }
     expect(w.and).toHaveLength(2)

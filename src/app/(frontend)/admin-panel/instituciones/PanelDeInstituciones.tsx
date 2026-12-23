@@ -29,6 +29,7 @@ import {
   invitarAdministrador,
   type Invitacion,
 } from '@/app/(frontend)/acciones/instituciones'
+import { sinCorte } from '@/lib/sinCorte'
 
 /** Una institución como la pinta la tabla: solo texto y números, ya calculados en el servidor. */
 export interface InstitucionDelPanel {
@@ -158,7 +159,7 @@ export function PanelDeInstituciones({
   const alCrear = (formulario: Formulario) => {
     setError(null)
     iniciar(async () => {
-      const r = await crearInstitucion(formulario)
+      const r = await sinCorte(crearInstitucion(formulario))
       if (!r.exito || !r.datos) {
         setError(r.mensaje ?? 'No se pudo guardar.')
         return
@@ -172,7 +173,7 @@ export function PanelDeInstituciones({
   const alGuardar = (institucion: InstitucionDelPanel, formulario: Formulario) => {
     setError(null)
     iniciar(async () => {
-      const r = await actualizarInstitucion(institucion.id, formulario)
+      const r = await sinCorte(actualizarInstitucion(institucion.id, formulario))
       if (!r.exito || !r.datos) {
         setError(r.mensaje ?? 'No se pudo guardar.')
         return
@@ -198,7 +199,7 @@ export function PanelDeInstituciones({
     })
     if (!seguro) return
     iniciar(async () => {
-      const r = await invitarAdministrador(institucion.id)
+      const r = await sinCorte(invitarAdministrador(institucion.id))
       if (!r.exito || !r.datos) {
         avisar('error', r.mensaje ?? 'No se pudo enviar la invitación.')
         return

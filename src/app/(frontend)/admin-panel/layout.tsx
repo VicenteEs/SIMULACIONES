@@ -41,9 +41,9 @@ export const dynamic = 'force-dynamic'
 export default async function AdminLayout({ children }: { children: React.ReactNode }) {
   const sesion = await obtenerSesion()
   const rol = sesion.rolReal
-  if (!sesion?.usuario || !sesion.activo || (rol !== 'admin' && rol !== 'editor')) {
-    redirect('/')
-  }
+  // Las dos salidas de `exigirPanel`: sin sesión, a entrar; sin el rol, al inicio.
+  if (!sesion?.usuario || !sesion.activo) redirect('/entrar')
+  if (rol !== 'admin' && rol !== 'editor') redirect('/')
   const esAdmin = rol === 'admin'
   // Lo que es de toda la plataforma no se le ofrece a una cuenta de
   // institución (D-396). Cada pantalla lo vuelve a mirar (`exigirPanelCentral`).

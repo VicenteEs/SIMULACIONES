@@ -88,6 +88,12 @@ siempre los cinco.
   la portada el botón «Escribir contenido», que lleva al panel.
 - La sesión dura **8 horas**. Tras **5 intentos fallidos** la cuenta se bloquea
   **10 minutos**; después se desbloquea sola.
+- Si la sesión se acaba con una ficha abierta, **«Entrar de nuevo»** lo devuelve
+  a esa ficha, en la sección donde iba. Un comentario a medio escribir no se
+  conserva: cópielo antes.
+- **«Sin conexión» no es «perdido».** Si se corta la red al guardar o al enviar,
+  la pantalla lo dice y lo escrito sigue ahí para volver a intentarlo. Si pasa al
+  pulsar **«Salir»**, la sesión sigue abierta en ese equipo: púlselo otra vez.
 - **Si olvidó la contraseña:** «Recuperar contraseña», en la pantalla de entrada.
   Llega un correo con un enlace que **caduca en una hora y sirve una sola vez**.
   Si no llega, mire la carpeta de **no deseados**; si tampoco está, pida a un

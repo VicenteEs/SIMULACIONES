@@ -5,6 +5,7 @@ import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { CircleAlert, Loader2, Lock, Mail } from 'lucide-react'
 import { entrar } from '@/app/(frontend)/acciones/sesion'
+import { sacarDonde } from '@/lib/volverTrasEntrar'
 
 export function FormularioEntrar({ cuentaInactiva }: { cuentaInactiva: boolean }) {
   const router = useRouter()
@@ -36,7 +37,11 @@ export function FormularioEntrar({ cuentaInactiva }: { cuentaInactiva: boolean }
             if (resultado.exito && resultado.datos) {
               // `refresh` además de `push`: el layout es de servidor y necesita
               // volver a resolverse para pintar la barra con la sesión puesta.
-              router.push(resultado.datos.destino)
+              // Si venía de una ficha, a ella (D-506). La bienvenida va antes:
+              // sale una sola vez y es la primera entrada de la cuenta.
+              const { destino } = resultado.datos
+              const volver = sacarDonde()
+              router.push(destino === '/bienvenida' ? destino : (volver ?? destino))
               router.refresh()
             } else {
               setError(resultado.mensaje ?? 'No se pudo entrar.')

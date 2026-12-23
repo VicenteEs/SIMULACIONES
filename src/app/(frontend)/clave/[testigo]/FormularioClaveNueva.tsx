@@ -3,6 +3,7 @@
 import { useState, useTransition } from 'react'
 import { useRouter } from 'next/navigation'
 import { fijarClaveNueva } from '@/app/(frontend)/acciones/sesion'
+import { sinCorte } from '@/lib/sinCorte'
 
 export function FormularioClaveNueva({ testigo }: { testigo: string }) {
   const router = useRouter()
@@ -25,7 +26,7 @@ export function FormularioClaveNueva({ testigo }: { testigo: string }) {
           return
         }
         iniciar(async () => {
-          const resultado = await fijarClaveNueva(testigo, clave)
+          const resultado = await sinCorte(fijarClaveNueva(testigo, clave))
           if (resultado.exito && resultado.datos) {
             router.push(resultado.datos.destino)
             router.refresh()

@@ -3,6 +3,7 @@
 import { useState, useTransition } from 'react'
 import { useRouter } from 'next/navigation'
 import { crearPrimeraCuenta } from '@/app/(frontend)/acciones/sesion'
+import { sinCorte } from '@/lib/sinCorte'
 
 export function FormularioInstalar() {
   const router = useRouter()
@@ -27,7 +28,7 @@ export function FormularioInstalar() {
           return
         }
         iniciar(async () => {
-          const resultado = await crearPrimeraCuenta(nombre, correo, clave)
+          const resultado = await sinCorte(crearPrimeraCuenta(nombre, correo, clave))
           if (resultado.exito && resultado.datos) {
             router.push(resultado.datos.destino)
             router.refresh()

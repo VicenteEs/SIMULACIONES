@@ -16941,6 +16941,43 @@ El abultamiento (`abultamientoEnLaEscena.ts`) es la última capa de lo que mueve
 
 *Desplegado en ved y en Contabo el 2026-12-23, D-494 a D-504 juntas, en `54360e9`* (pedido del dueño «Commit y desplegar»). Antes, la suite entera con la cobertura en una base desechable: 87,2 % de sentencias; fallan las 10 del entorno de Windows de siempre, y 18 que vencieron bajo carga pasaron repetidas solas. ved, de 07:58 a 08:00 (Chile), con su respaldo `base-20261223-075841`; Contabo, de 08:01 a 08:08, con el suyo cifrado (`base-20261223-080152`) sobre el verificado de las 03:00. Sin migración. Por dentro, en los dos: el buscador está en lo que se sirve, `/app/src` baja de 54 a 4,8 MB, la compilación ya no avisa de «Dynamic filesystem access» y el registro queda sin errores. Por fuera: salud 200, el inicio y `/planes` siguen en mantenimiento, cada página con su título, las direcciones viejas del panel redirigen y `sala.glb` sin cookie da 403.
 
+### D-505 · 2026-12-23 · vigente · pedido del dueño («busques mas fallos»)
+**Una acción que no llega al servidor se cuenta en su sitio y no se lleva la página.**
+Las acciones devuelven sus fallos y las pantallas los enseñan. Pero si se corta la red, o si la plataforma se actualiza con la página abierta, no hay respuesta que leer: la llamada **lanza**. Dentro de `startTransition` React lo sube al límite de error, y la página entera se cambiaba por «Algo se rompió», con lo escrito dentro. Pasaba en unos 30 sitios: pedir la clave, elegirla, instituciones, cotizaciones, comentarios, el taller de instrumental. Con «Salir», que vive en la plantilla, desaparecía hasta la barra.
+
+`sinCorte()` (`src/lib/sinCorte.ts`) envuelve la llamada, no la transición, y convierte el corte en un `{ exito: false, mensaje }` más: el código de después sigue igual. Distingue tres causas —la red, una página de antes de una actualización y un fallo del servidor— y deja pasar las redirecciones de Next.
+
+- «Salir» sin red dice que **la sesión sigue abierta en ese equipo**: en uno compartido, creer que se salió es lo peor que puede pasar.
+- Pedir la clave distingue solo que la petición no llegara. Quién tiene cuenta sigue sin saberse.
+- *Consecuencia.* `tests/unit/sinCorte.test.ts` recorre todas las pantallas y falla si una llama a una acción sin recoger el corte. Es una lectura del texto del código, no un análisis: reconoce `await accion(…)` y el `await tarea()` de las tablas del panel, y una llamada escrita de otra forma se le puede escapar.
+
+### D-506 · 2026-12-23 · vigente · pedido del dueño («busques mas fallos»)
+**Entrar de nuevo devuelve a la ficha donde se estaba.**
+La sesión dura ocho horas y cada cuenta tiene una sola, así que volver a entrar con una ficha delante es de todos los días. Se caía en el inicio y había que buscarla otra vez. Los enlaces «Iniciar sesión» y «Entrar de nuevo» recuerdan ahora la dirección, con su sección (`volverTrasEntrar.ts`).
+
+- Se guarda en la pestaña y no en la dirección (`/entrar?volver=…`): un parámetro lo escribe cualquiera en un enlace, y mandar a quien acaba de identificarse a donde diga un enlace es un agujero conocido. Aun así solo se aceptan direcciones de los módulos, se usa una vez, caduca en una hora y «Salir» lo borra.
+- La bienvenida de la primera entrada va antes.
+- **El panel sin sesión lleva a «Entrar».** Llevaba al inicio, que hoy dice «Página en mantenimiento»: a un administrador con la sesión vencida le parecía que la plataforma estaba caída.
+- *Lo que no hace.* No conserva lo escrito en un comentario sin enviar: el aviso pide copiarlo antes de salir. Y del panel no se recuerda la pantalla, se vuelve a su resumen.
+
+### D-507 · 2026-12-23 · vigente · pedido del dueño («busques mas fallos») · completa D-499
+**Los rechazos del comentario y de la marca de lectura dicen lo que pasó.**
+Next tapa en producción el mensaje de lo que una acción **lanza**, y estas dos lanzaban.
+
+- El undécimo comentario en diez minutos respondía «es probable que su sesión haya caducado: vuelva a entrar», cuando era el límite; en el taller salía el texto en inglés de Next. `crearComentario` devuelve ahora su respuesta, como las demás.
+- «Marcar como leída» con la sesión vencida se desmarcaba sola, sin decir nada: parecía un clic mal dado. Ahora sale un aviso fijo con «Entrar de nuevo», porque el botón del final de la lectura está lejos de la casilla.
+- `accion()` ya no deja pasar a la pantalla el «Failed query: …» de la base, que lleva la consulta y sus datos. Se queda en el registro del servidor.
+
+### D-508 · 2026-12-23 · vigente · pedido del dueño («busques mas fallos») · completa D-496
+**Cuatro fallos menores, de los que no se veían.**
+
+- Un número de cuenta, de institución o de foto que no cabe en la columna daba un error del servidor en tres descargas; ahora, «no encontrado».
+- En Auditoría de cuentas, una fecha que no existe en la dirección (`2026-13-45`) o un número de cuenta imposible dejaban la pantalla sin poder leer el registro. Ahora ese filtro se ignora.
+- «Continúe con» pedía 20 técnicas del segmento y las ordenaba después, así que la del mismo código podía quedarse fuera. Hoy hay 4 como mucho: era cuestión de tiempo. Pide hasta 300.
+- Dos errores del formulario público de registro trataban de «usted» en una página de «tú» (D-504).
+
+*Comprobado (D-505 a D-508).* Tipos limpios, lint sin errores y la compilación pasa. Integración, 412 de 415 a la primera; la que falló y las dos que se omitieron con ella (`resolucionDeReferencia`) pasan repetidas solas. De unidad fallan 10, las del entorno de Windows de siempre; otros 9 archivos vencieron bajo carga y pasan solos, y tres pruebas que fijaban los textos de antes se pusieron al día. Cada fallo se vio antes y después en la versión compilada, con datos de prueba: «Salir», pedir y elegir la clave, una institución y un comentario con la red cortada; el undécimo comentario; la marca de lectura y la vuelta a la ficha con la sesión vencida. El caso de la página de antes de una actualización tiene su prueba, pero no se reprodujo en el navegador. Sin migración y sin tocar el aviso de privacidad. **Sin commitear ni desplegar todavía.**
+
 ### O-014 · 2026-09-06 · alta · resuelta
 **Anotar el último acceso dejaba el inicio de sesión colgado varios minutos.**
 El gancho `afterLogin` escribía la fecha con `payload.update` sin pasarle el

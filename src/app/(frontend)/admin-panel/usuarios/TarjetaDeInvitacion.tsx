@@ -8,6 +8,7 @@ import { TarjetaDeGrafico } from '@/components/admin/tablero/TarjetaDeGrafico'
 import { useAvisos } from '@/components/ui/Avisos'
 import { useConfirmar } from '@/components/ui/Confirmar'
 import { cifra } from '@/lib/graficos'
+import { sinCorte } from '@/lib/sinCorte'
 
 /**
  * El enlace con el que los alumnos de una institución piden su cuenta, y cuánto
@@ -52,7 +53,7 @@ export function TarjetaDeInvitacion({
     })
     if (!seguro) return
     iniciar(async () => {
-      const r = await regenerarCodigoDeInvitacion()
+      const r = await sinCorte(regenerarCodigoDeInvitacion())
       if (!r.exito || !r.datos) {
         avisar('error', r.mensaje ?? 'No se pudo cambiar el enlace.')
         return

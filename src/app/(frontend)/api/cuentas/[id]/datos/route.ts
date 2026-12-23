@@ -1,6 +1,7 @@
 import { ErrorDeAcceso, exigirAdmin } from '@/lib/guardias'
 import { datosDeUnaCuenta } from '@/lib/datosDeUnaCuentaServidor'
 import { nombreDelArchivoDeDatos } from '@/lib/datosDeUnaCuenta'
+import { esNumeroDeFila } from '@/lib/numeroDeFila'
 import { registrarAccion } from '@/lib/registroServidor'
 import { marcaDeTiempo } from '@/lib/respaldos'
 
@@ -33,7 +34,7 @@ export async function GET(_peticion: Request, { params }: { params: Promise<{ id
   const { id } = await params
   // Solo números: los identificadores de las cuentas lo son, y así lo que
   // llega en la ruta no viaja a la consulta ni al nombre del archivo.
-  if (!/^\d{1,12}$/.test(id)) return new Response('No encontrado', { status: 404 })
+  if (!esNumeroDeFila(id)) return new Response('No encontrado', { status: 404 })
 
   const datos = await datosDeUnaCuenta(contexto.payload, Number(id))
   if (!datos) return new Response('No encontrado', { status: 404 })

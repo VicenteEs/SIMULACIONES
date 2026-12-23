@@ -221,11 +221,15 @@ export async function anotarSeccion(coleccion: unknown, documentoId: unknown, se
 /**
  * Marca o desmarca la ficha como leída.
  *
- * Lanza si no quedó escrita, y eso es deliberado: es lo que hace que el `catch`
- * de `RastreadorActividad` devuelva la casilla a su sitio. Callar aquí es
- * mentirle al residente sobre su propio progreso.
+ * Dice si no quedó escrita y por qué, y eso es deliberado: es lo que hace que
+ * `RastreadorActividad` devuelva la casilla a su sitio y lo cuente. Callar aquí
+ * es mentirle al residente sobre su propio progreso.
  *
- * Tiene dos clientes, y los dos dependen de que lance: la casilla, y
+ * Lo devuelve y no lo lanza (D-507): Next tapa en producción el mensaje de lo
+ * que una acción lanza, y «su sesión se cerró» llegaba igual que «falló la
+ * base». `sinSesion` aparte del texto, para que la casilla ofrezca entrar.
+ *
+ * Tiene dos clientes, y los dos dependen de esa respuesta: la casilla, y
  * `ConsolaQuirurgica` al terminar un caso, que da la cirugía por leída con esta
  * misma acción y no con una escritura propia —un segundo camino hacia
  * `completado` acabaría validando otra cosa que este—. Si aquí se tragara el
@@ -236,17 +240,22 @@ export async function marcarComoLeida(
   coleccion: unknown,
   documentoId: unknown,
   completado: unknown,
-): Promise<void> {
+): Promise<{ exito: true } | { exito: false; mensaje: string; sinSesion?: boolean }> {
   let escrito = false
   try {
     escrito = await anotar(coleccion, documentoId, { completado: completado === true })
   } catch (error) {
     console.error('[actividad] no se pudo marcar como leída:', error)
-    throw new Error('No se pudo guardar la marca de lectura. Vuelva a intentarlo.')
+    return { exito: false, mensaje: 'No se pudo guardar la marca de lectura. Vuelva a intentarlo.' }
   }
   if (!escrito) {
-    throw new Error('Su sesión ya no está activa. Vuelva a entrar para guardar su lectura.')
+    return {
+      exito: false,
+      mensaje: 'Su sesión ya no está activa y la marca no se guardó.',
+      sinSesion: true,
+    }
   }
+  return { exito: true }
 }
 
 // ---------------------------------------------------------------------------

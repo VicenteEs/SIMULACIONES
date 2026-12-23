@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation'
 import { useAvisos } from '@/components/ui/Avisos'
 import { useConfirmar } from '@/components/ui/Confirmar'
 import { cambiarMantencionDeModulo } from '@/app/(frontend)/acciones/admin'
+import { sinCorte } from '@/lib/sinCorte'
 
 /**
  * El interruptor de un módulo en la tarjeta de «Contenido» (D-156).
@@ -54,7 +55,7 @@ export function InterruptorDeMantencion({
       if (!si) return
     }
     iniciar(async () => {
-      const resultado = await cambiarMantencionDeModulo(modulo, aMantencion)
+      const resultado = await sinCorte(cambiarMantencionDeModulo(modulo, aMantencion))
       if (resultado.exito) {
         avisar(
           aMantencion ? 'atencion' : 'ok',

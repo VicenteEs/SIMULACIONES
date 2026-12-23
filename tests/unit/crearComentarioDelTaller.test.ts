@@ -99,7 +99,7 @@ describe('comentar una preparación del taller', () => {
   it('el residente no puede, y no se toca nada', async () => {
     estado.sesion = sesionDe('lector')
     const { crearComentario } = await importar()
-    await expect(crearComentario('instancias-atlas', '12', 'hola')).rejects.toThrow(/taller anatómico/)
+    expect(await crearComentario('instancias-atlas', '12', 'hola')).toMatchObject({ exito: false, mensaje: expect.stringMatching(/taller anatómico/) })
     expect(llamadas).toEqual([])
   })
 
@@ -114,33 +114,33 @@ describe('comentar una preparación del taller', () => {
   it('un residente con una vista de administrador falsa no comenta', async () => {
     estado.sesion = sesionDe('lector', 'admin')
     const { crearComentario } = await importar()
-    await expect(crearComentario('instancias-atlas', '12', 'hola')).rejects.toThrow()
+    expect((await crearComentario('instancias-atlas', '12', 'hola')).exito).toBe(false)
     expect(llamadas).toEqual([])
   })
 
   it('una preparación que no existe no recibe comentarios', async () => {
     estado.existe = false
     const { crearComentario } = await importar()
-    await expect(crearComentario('instancias-atlas', '12', 'hola')).rejects.toThrow(/Guárdela con nombre/)
+    expect(await crearComentario('instancias-atlas', '12', 'hola')).toMatchObject({ exito: false, mensaje: expect.stringMatching(/Guárdela con nombre/) })
     expect(llamadas.some((l) => l.metodo === 'create')).toBe(false)
   })
 
   it('un ancla mal formada se rechaza antes de escribir', async () => {
     const { crearComentario } = await importar()
-    await expect(crearComentario('instancias-atlas', '12', 'hola', { pieza: 'no válida!' })).rejects.toThrow(/pieza/)
+    expect(await crearComentario('instancias-atlas', '12', 'hola', { pieza: 'no válida!' })).toMatchObject({ exito: false, mensaje: expect.stringMatching(/pieza/) })
     expect(llamadas.some((l) => l.metodo === 'create')).toBe(false)
   })
 
   it('un comentario de módulo no admite ancla', async () => {
     estado.sesion = sesionDe('lector')
     const { crearComentario } = await importar()
-    await expect(crearComentario('patologias', '12', 'hola', { pieza: 'FJ1' })).rejects.toThrow(/taller anatómico/)
+    expect(await crearComentario('patologias', '12', 'hola', { pieza: 'FJ1' })).toMatchObject({ exito: false, mensaje: expect.stringMatching(/taller anatómico/) })
     expect(llamadas.some((l) => l.metodo === 'create')).toBe(false)
   })
 
   it('un destino que no existe se rechaza', async () => {
     const { crearComentario } = await importar()
-    await expect(crearComentario('usuarios', '12', 'hola')).rejects.toThrow(/no se puede comentar/)
+    expect(await crearComentario('usuarios', '12', 'hola')).toMatchObject({ exito: false, mensaje: expect.stringMatching(/no se puede comentar/) })
   })
 })
 

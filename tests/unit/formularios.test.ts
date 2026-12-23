@@ -146,8 +146,11 @@ describe('el formulario de comentarios se puede usar sin ver la pantalla', () =>
   it('el fallo no se traga: lo que se pinta es el motivo', () => {
     // `catch (error) { setEstado('error') }` ligaba el error y no lo leía
     // nunca, y el texto fijo mandaba a reintentar lo único que no podía
-    // funcionar: una sesión caducada.
-    expect(COMENTARIO).toContain('motivoDelFallo(error)')
+    // funcionar: una sesión caducada. Y después el motivo se adivinaba, porque
+    // la acción lanzaba y Next tapa ese mensaje en producción (D-507): ahora lo
+    // devuelve, y se pinta el que devolvió.
+    expect(COMENTARIO).toContain('setMotivo(respuesta.mensaje')
+    expect(COMENTARIO).toContain('sinCorte(crearComentario(')
   })
 })
 

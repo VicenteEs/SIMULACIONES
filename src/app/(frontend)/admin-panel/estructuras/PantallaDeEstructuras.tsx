@@ -25,6 +25,7 @@ import { claseDeInsignia, TONO_DE_ESTRUCTURA } from '@/lib/tonosDeEstado'
 import { cargarPiezasDelAtlas } from '@/app/(frontend)/acciones/estructuras'
 import { PlanillaPorRegion } from './PlanillaPorRegion'
 import { VentanaDeEstructura } from './VentanaDeEstructura'
+import { sinCorte } from '@/lib/sinCorte'
 
 /** Cuántas filas se pintan de una vez: son 2.231 y no hace falta pintarlas todas para leer. */
 const FILAS_POR_TANDA = 100
@@ -108,7 +109,7 @@ export function PantallaDeEstructuras({ listado, puedeCargar }: { listado: Lista
 
   const cargarLasPiezas = () =>
     iniciarCarga(async () => {
-      const respuesta = await cargarPiezasDelAtlas()
+      const respuesta = await sinCorte(cargarPiezasDelAtlas())
       if (respuesta.exito && respuesta.datos) {
         avisar('ok', `Listo: ${respuesta.datos.resumen}.`)
         router.refresh()

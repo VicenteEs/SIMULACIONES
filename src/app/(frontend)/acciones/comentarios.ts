@@ -42,8 +42,21 @@ const LIMITE_DE_COMENTARIOS = crearLimitador('comentarios:cuenta', {
  * ser uno de los cinco reales —si no, el registro quedaría apuntando a una
  * colección inexistente y no habría forma de mostrarlo—, y el texto tiene
  * techo, porque un campo libre sin límite es una invitación a llenar la base.
+ *
+ * El rechazo se devuelve y no se lanza (D-507): Next tapa en producción el
+ * mensaje de lo que una acción lanza, y a quien chocaba con el límite de diez
+ * comentarios la pantalla le decía que su sesión había caducado.
  */
 export async function crearComentario(
+  coleccion: unknown,
+  documentoId: unknown,
+  texto: unknown,
+  ancla?: unknown,
+): Promise<Respuesta<void>> {
+  return accion(() => dejarComentario(coleccion, documentoId, texto, ancla))
+}
+
+async function dejarComentario(
   coleccion: unknown,
   documentoId: unknown,
   texto: unknown,
@@ -51,7 +64,7 @@ export async function crearComentario(
 ): Promise<void> {
   const { activo, usuarioEfectivo, usuario, rolReal } = await obtenerSesion()
   if (!activo || !usuarioEfectivo) {
-    throw new Error('Debe iniciar sesión para comentar.')
+    throw new Error('Su sesión ya no está activa. Copie lo que escribió, vuelva a entrar y envíelo de nuevo.')
   }
 
   const destino = exigirDestinoDeComentario(coleccion)

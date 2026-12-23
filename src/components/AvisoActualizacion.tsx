@@ -1,8 +1,8 @@
 'use client'
 
 import React from 'react'
-import Link from 'next/link'
 import { ruta } from '@/lib/rutas'
+import { EnlaceParaEntrar } from './EnlaceParaEntrar'
 import { MENSAJE_DE_OTRA_ENTRADA } from '@/lib/entradas'
 import { NOMBRE_DE_MODULO } from '@/app/(frontend)/admin-panel/modulos'
 import { hayCambiosSinGuardar } from '@/admin/salidaDelEditor'
@@ -105,9 +105,7 @@ export function AvisoActualizacion() {
     return (
       <div className="aviso-actualizacion" role="alert">
         <span>{MENSAJE_DE_OTRA_ENTRADA}</span>
-        <Link className="aviso-boton" href="/entrar">
-          Entrar de nuevo
-        </Link>
+        <EnlaceParaEntrar className="aviso-boton">Entrar de nuevo</EnlaceParaEntrar>
       </div>
     )
   }

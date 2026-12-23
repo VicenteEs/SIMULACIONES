@@ -11,6 +11,7 @@ import {
   type ComentarioDelTaller,
 } from '@/app/(frontend)/acciones/comentarios'
 import { SLUG_DEL_TALLER } from '@/app/(frontend)/admin-panel/modulos'
+import { sinCorte } from '@/lib/sinCorte'
 
 /**
  * El techo de un comentario, repetido y no importado: `LARGO_MAXIMO_COMENTARIO`
@@ -66,7 +67,7 @@ export function useComentariosDelTaller(preparacion: string | null): EstadoDeLos
       setFallo(null)
       return
     }
-    void listarComentariosDe(SLUG_DEL_TALLER, preparacion).then((r) => {
+    void sinCorte(listarComentariosDe(SLUG_DEL_TALLER, preparacion)).then((r) => {
       if (!vigente) return
       if (r.exito && r.datos) {
         setLista(r.datos)
@@ -178,20 +179,20 @@ export function PestanaDeComentarios({
         ? anclaDeAhora(piezaSeleccionada, capturarVista())
         : undefined
     iniciar(async () => {
-      try {
-        await crearComentario(SLUG_DEL_TALLER, preparacion, limpio, ancla)
-        setTexto('')
-        recargar()
-        avisar('ok', anclada ? 'Comentario dejado sobre la pieza.' : 'Comentario dejado.')
-      } catch (e) {
-        setError(e instanceof Error ? e.message : 'No se pudo dejar el comentario.')
+      const r = await sinCorte(crearComentario(SLUG_DEL_TALLER, preparacion, limpio, ancla))
+      if (!r.exito) {
+        setError(r.mensaje ?? 'No se pudo dejar el comentario.')
+        return
       }
+      setTexto('')
+      recargar()
+      avisar('ok', anclada ? 'Comentario dejado sobre la pieza.' : 'Comentario dejado.')
     })
   }
 
   const cambiarEstado = (c: ComentarioDelTaller) =>
     iniciar(async () => {
-      const r = await actualizarComentario(c.id, c.estado === 'pendiente' ? 'resuelto' : 'pendiente')
+      const r = await sinCorte(actualizarComentario(c.id, c.estado === 'pendiente' ? 'resuelto' : 'pendiente'))
       if (r.exito) recargar()
       else avisar('error', r.mensaje ?? 'No se pudo cambiar el comentario.')
     })
@@ -205,7 +206,7 @@ export function PestanaDeComentarios({
     })
     if (!si) return
     iniciar(async () => {
-      const r = await eliminarComentario(c.id)
+      const r = await sinCorte(eliminarComentario(c.id))
       if (r.exito) recargar()
       else avisar('error', r.mensaje ?? 'No se pudo eliminar el comentario.')
     })

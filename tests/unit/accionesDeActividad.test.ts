@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
  * Qué pasa cuando el seguimiento de lectura no se puede escribir.
  *
  * Las dos acciones se comportan al revés a propósito y es justo lo que se fija
- * aquí: la visita se pierde en silencio, y la marca de «leída» sube el fallo
+ * aquí: la visita se pierde en silencio, y la marca de «leída» cuenta el fallo
  * porque hay una casilla en pantalla afirmando lo contrario. Tragarse las dos
  * dejaba al residente con la ficha marcada y nada escrito.
  */
@@ -53,19 +53,24 @@ beforeEach(() => {
 })
 
 describe('marcarComoLeida', () => {
-  it('propaga el fallo de escritura, que es lo que devuelve la casilla a su sitio', async () => {
+  it('cuenta el fallo de escritura, que es lo que devuelve la casilla a su sitio', async () => {
     crear.mockRejectedValue(new Error('no queda espacio en disco'))
-    await expect(marcarComoLeida('patologias', '12', true)).rejects.toThrow(/marca de lectura/i)
+    const respuesta = await marcarComoLeida('patologias', '12', true)
+    expect(respuesta).toEqual({ exito: false, mensaje: expect.stringMatching(/marca de lectura/i) })
   })
 
   it('avisa cuando la sesión ya no está activa en lugar de resolver como si hubiera guardado', async () => {
     estado.activo = false
-    await expect(marcarComoLeida('patologias', '12', true)).rejects.toThrow(/sesión/i)
+    expect(await marcarComoLeida('patologias', '12', true)).toEqual({
+      exito: false,
+      mensaje: expect.stringMatching(/sesión/i),
+      sinSesion: true,
+    })
     expect(crear).not.toHaveBeenCalled()
   })
 
   it('rechaza un módulo que no existe', async () => {
-    await expect(marcarComoLeida('inventado', '12', true)).rejects.toThrow()
+    expect((await marcarComoLeida('inventado', '12', true)).exito).toBe(false)
     expect(crear).not.toHaveBeenCalled()
   })
 
@@ -80,13 +85,13 @@ describe('marcarComoLeida', () => {
   it('se recupera cuando otra petición creó la fila entre la consulta y la escritura', async () => {
     buscar.mockResolvedValueOnce({ docs: [] }).mockResolvedValue({ docs: [{ id: 5 }] })
     crear.mockRejectedValue(new Error('índice único'))
-    await expect(marcarComoLeida('patologias', '12', true)).resolves.toBeUndefined()
+    await expect(marcarComoLeida('patologias', '12', true)).resolves.toEqual({ exito: true })
     expect(actualizar).toHaveBeenCalledTimes(1)
     expect(actualizar.mock.calls[0][0].id).toBe(5)
   })
 
   it('resuelve sin ruido cuando la escritura sale bien', async () => {
-    await expect(marcarComoLeida('patologias', '12', false)).resolves.toBeUndefined()
+    await expect(marcarComoLeida('patologias', '12', false)).resolves.toEqual({ exito: true })
     expect(crear.mock.calls[0][0].data).toMatchObject({ completado: false })
   })
 })

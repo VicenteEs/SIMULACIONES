@@ -1,5 +1,5 @@
-import Link from 'next/link'
 import { MENSAJE_DE_OTRA_ENTRADA } from '@/lib/entradas'
+import { EnlaceParaEntrar } from './EnlaceParaEntrar'
 
 /**
  * La franja para quien llega con la cookie de una sesión que se cerró porque se
@@ -17,7 +17,7 @@ import { MENSAJE_DE_OTRA_ENTRADA } from '@/lib/entradas'
 export function AvisoDeSesionCerrada() {
   return (
     <div className="aviso-de-sesion-cerrada" role="status">
-      {MENSAJE_DE_OTRA_ENTRADA} <Link href="/entrar">Entrar de nuevo</Link>
+      {MENSAJE_DE_OTRA_ENTRADA} <EnlaceParaEntrar>Entrar de nuevo</EnlaceParaEntrar>
     </div>
   )
 }

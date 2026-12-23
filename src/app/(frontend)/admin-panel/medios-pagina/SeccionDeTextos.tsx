@@ -7,6 +7,7 @@ import { guardarTextosDeLaPagina, restaurarTextoDeLaPagina } from '@/app/(fronte
 import { useAvisos } from '@/components/ui/Avisos'
 import { useConfirmar } from '@/components/ui/Confirmar'
 import { MARCAS_DE_CIFRA, normalizarTexto, problemaDelTexto, type EspacioDeTexto } from '@/lib/espaciosDeLaPagina'
+import { sinCorte } from '@/lib/sinCorte'
 
 /**
  * Los textos de una sección de la página, en un formulario que se guarda
@@ -70,7 +71,7 @@ export function SeccionDeTextos({
     if (sucios.length === 0 || hayProblemas) return
     setGuardando(true)
     setError(null)
-    const respuesta = await guardarTextosDeLaPagina(sucios.map((e) => ({ espacio: e.id, texto: valores[e.id] ?? '' })))
+    const respuesta = await sinCorte(guardarTextosDeLaPagina(sucios.map((e) => ({ espacio: e.id, texto: valores[e.id] ?? '' }))))
     setGuardando(false)
     if (!respuesta.exito) {
       setError(respuesta.mensaje ?? 'No se pudieron guardar los textos.')
@@ -87,7 +88,7 @@ export function SeccionDeTextos({
       confirmar: 'Restaurar el original',
     })
     if (!si) return
-    const respuesta = await restaurarTextoDeLaPagina(espacio.id)
+    const respuesta = await sinCorte(restaurarTextoDeLaPagina(espacio.id))
     if (!respuesta.exito) {
       setError(respuesta.mensaje ?? 'No se pudo restaurar el texto.')
       return

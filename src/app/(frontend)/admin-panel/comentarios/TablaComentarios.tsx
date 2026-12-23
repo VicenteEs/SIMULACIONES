@@ -24,6 +24,7 @@ import {
 // Solo el tipo: `titulosDeFichas.ts` importa los esquemas del panel, y un
 // `import` de valor los metería enteros en el paquete del navegador.
 import type { EstadoDeFicha } from '../titulosDeFichas'
+import { sinCorte } from '@/lib/sinCorte'
 
 export interface ComentarioDelPanel {
   id: string
@@ -180,7 +181,7 @@ export function TablaComentarios({
   ) => {
     setError(null)
     iniciar(async () => {
-      const resultado = await tarea()
+      const resultado = await sinCorte(tarea())
       if (resultado.exito) {
         avisar('ok', exitoso)
         router.refresh()

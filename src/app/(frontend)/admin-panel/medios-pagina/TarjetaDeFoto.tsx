@@ -12,6 +12,7 @@ import { useConfirmar } from '@/components/ui/Confirmar'
 import { ImagenConCarga } from '@/components/ui/ImagenConCarga'
 import { TIPOS_DE_FOTO, problemaDeLaFoto, type EspacioDeFoto } from '@/lib/espaciosDeLaPagina'
 import type { FotoSubida } from '@/lib/mediosDeLaPagina'
+import { sinCorte } from '@/lib/sinCorte'
 
 type Estado = 'quieto' | 'subiendo' | 'procesando' | 'restaurando'
 
@@ -132,7 +133,7 @@ export function TarjetaDeFoto({
     })
     if (!si) return
     setEstado('restaurando')
-    const respuesta = await restaurarFotoDeLaPagina(espacio.id)
+    const respuesta = await sinCorte(restaurarFotoDeLaPagina(espacio.id))
     setEstado('quieto')
     if (!respuesta.exito) {
       setError(respuesta.mensaje ?? 'No se pudo restaurar la foto.')

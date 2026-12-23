@@ -2,11 +2,13 @@
 
 import { useState, useTransition } from 'react'
 import { pedirEnlaceDeClave } from '@/app/(frontend)/acciones/sesion'
+import { sinCorte } from '@/lib/sinCorte'
 
 export function FormularioPedirClave() {
   const [enCurso, iniciar] = useTransition()
   const [correo, setCorreo] = useState('')
   const [enviado, setEnviado] = useState(false)
+  const [error, setError] = useState<string | null>(null)
 
   if (enviado) {
     return (
@@ -25,11 +27,22 @@ export function FormularioPedirClave() {
         // Se muestra el mismo mensaje pase lo que pase: distinguir los casos
         // convertiría este formulario en un comprobador de quién tiene cuenta.
         iniciar(async () => {
-          await pedirEnlaceDeClave(correo)
-          setEnviado(true)
+          setError(null)
+          // Lo único que se distingue es que la petición no llegara: eso no
+          // dice nada de la cuenta, y callarlo deja esperando un correo que
+          // nadie pidió.
+          const resultado = await sinCorte(pedirEnlaceDeClave(correo))
+          if (resultado.exito) setEnviado(true)
+          else setError(resultado.mensaje ?? 'No se pudo enviar la petición. Vuelva a intentarlo.')
         })
       }}
     >
+      {error ? (
+        <div className="advertencia error" role="alert">
+          {error}
+        </div>
+      ) : null}
+
       <label className="acceso-campo">
         <span>Correo de su cuenta</span>
         <input

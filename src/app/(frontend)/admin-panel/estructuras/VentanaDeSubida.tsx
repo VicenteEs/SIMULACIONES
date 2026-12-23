@@ -8,6 +8,7 @@ import { ruta } from '@/lib/rutas'
 import type { ResultadoDeAplicar } from '@/lib/subirPlanillaDeEstructuras'
 import type { VistaDelPlan } from '@/lib/planillaDeEstructuras'
 import { respaldarAhora } from '@/app/(frontend)/acciones/respaldos'
+import { sinCorte } from '@/lib/sinCorte'
 
 type Opciones = { reemplazar: boolean; ladoOpuesto: boolean }
 
@@ -128,7 +129,7 @@ export function VentanaDeSubida({
 
   const respaldar = async () => {
     setEnCurso('respaldo')
-    const respuesta = await respaldarAhora()
+    const respuesta = await sinCorte(respaldarAhora())
     setEnCurso(null)
     if (respuesta.exito) {
       setRespaldado(true)

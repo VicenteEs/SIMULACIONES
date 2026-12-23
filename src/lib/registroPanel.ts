@@ -5,6 +5,7 @@
  * se descarga tiene que decir lo mismo que la pantalla de la que sale.
  */
 import type { Payload, Where } from 'payload'
+import { esNumeroDeFila } from './numeroDeFila'
 import type { HojaDePlanilla } from './planilla'
 import { capacidadesPorRol, etiquetaDeRolEnRegistro, ROLES } from './permisos'
 import { accionDelRegistroEnPalabras, diaLocal, duracionCorta, quienEnElRegistro } from './registro'
@@ -24,12 +25,17 @@ export interface FiltrosDelRegistro {
   hasta?: string
 }
 
-const esFecha = (v: unknown): v is string => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v)
+/** Un día que existe: «2026-13-45» tiene la forma y `toISOString()` lanza con él. */
+const esFecha = (v: unknown): v is string => {
+  if (typeof v !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(v)) return false
+  const dia = new Date(`${v}T00:00:00Z`)
+  return !Number.isNaN(dia.getTime()) && dia.toISOString().startsWith(v)
+}
 
 /** El filtro de la consulta; las fechas son días locales completos. */
 export function dondeDelRegistro(f: FiltrosDelRegistro): Where {
   const y: Where[] = []
-  if (f.usuario && /^\d+$/.test(f.usuario)) y.push({ usuario: { equals: Number(f.usuario) } })
+  if (f.usuario && esNumeroDeFila(f.usuario)) y.push({ usuario: { equals: Number(f.usuario) } })
   if (f.accion) y.push({ accion: { equals: f.accion } })
   if (f.coleccion) y.push({ coleccion: { equals: f.coleccion } })
   if (esFecha(f.desde)) y.push({ fecha: { greater_than_equal: new Date(`${f.desde}T00:00:00`).toISOString() } })

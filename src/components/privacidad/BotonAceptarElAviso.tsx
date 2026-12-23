@@ -4,6 +4,7 @@ import { useState, useTransition } from 'react'
 import { useRouter } from 'next/navigation'
 import { Check } from 'lucide-react'
 import { aceptarElAvisoDePrivacidad } from '@/app/(frontend)/acciones/privacidad'
+import { sinCorte } from '@/lib/sinCorte'
 
 /**
  * «Acepto»: anota la versión que esta pantalla enseña y deja seguir (D-292).
@@ -29,7 +30,7 @@ export function BotonAceptarElAviso({ version }: { version: string }) {
         onClick={() =>
           iniciar(async () => {
             setError(null)
-            const respuesta = await aceptarElAvisoDePrivacidad(version)
+            const respuesta = await sinCorte(aceptarElAvisoDePrivacidad(version))
             if (!respuesta.exito) {
               setError(respuesta.mensaje ?? 'No se pudo anotar la aceptación. Inténtalo otra vez.')
               return

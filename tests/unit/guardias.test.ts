@@ -139,6 +139,15 @@ describe('accion', () => {
     expect(consola).toHaveBeenCalled()
   })
 
+  it('un fallo de la base no enseña la consulta', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    const respuesta = await accion(async () => {
+      throw new Error('Failed query: insert into "comentarios" values ($1)\nparams: alguien@correo.cl')
+    })
+    expect(respuesta.exito).toBe(false)
+    expect(respuesta.mensaje).not.toMatch(/Failed query|comentarios|correo/)
+  })
+
   it('lo que no es un Error también llega al panel como mensaje', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => {})
     const respuesta = await accion(async () => {

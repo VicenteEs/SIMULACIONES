@@ -3,6 +3,7 @@
 import React, { useCallback, useEffect, useId, useRef, useState } from 'react'
 import { CircleCheck, MessageSquarePlus, Send } from 'lucide-react'
 import { crearComentario } from '@/app/(frontend)/acciones/comentarios'
+import { sinCorte } from '@/lib/sinCorte'
 
 /**
  * El nombre del evento con el que la barra de acciones de la ficha abre este
@@ -23,28 +24,6 @@ export const EVENTO_COMENTAR = 'traumahub:comentar'
  * de pulsar enviar, cuando ya no hay dónde recuperarlas.
  */
 const LARGO_MAXIMO = 4000
-
-/**
- * Qué contarle a quien acaba de perder su comentario.
- *
- * `crearComentario` lanza en vez de devolver una respuesta, y lo que lanza son
- * frases en español —«Debe iniciar sesión para comentar.» y las de
- * `exigirTexto`—, de modo que en desarrollo el motivo real llega hasta aquí. En
- * producción Next tapa el mensaje de cualquier excepción del servidor con uno
- * genérico y le cuelga un `digest`; ese texto no le dice nada a nadie, y por eso
- * el respaldo nombra la causa más probable: el testigo de sesión dura ocho horas
- * (`src/collections/Usuarios.ts`) y la ficha se queda abierta en el pabellón
- * toda la tarde. El «Intente nuevamente» de antes dejaba al residente
- * reintentando lo único que no podía funcionar, hasta que se rendía y su
- * corrección sobre la ficha se perdía.
- */
-function motivoDelFallo(error: unknown): string {
-  const generico =
-    'No se pudo enviar el comentario. Si lleva horas con la ficha abierta es probable que su sesión haya caducado: vuelva a entrar e inténtelo otra vez.'
-  if (!(error instanceof Error) || 'digest' in error) return generico
-  const mensaje = error.message.trim()
-  return mensaje.length > 0 ? mensaje : generico
-}
 
 export function FormularioComentario({
   coleccion,
@@ -172,16 +151,16 @@ export function FormularioComentario({
     if (!texto.trim()) return
     setEstado('enviando')
     setMotivo(null)
-    try {
-      await crearComentario(coleccion, documentoId, texto)
-      setEstado('exito')
-      setTexto('')
-    } catch (error) {
+    const respuesta = await sinCorte(crearComentario(coleccion, documentoId, texto))
+    if (!respuesta.exito) {
       // El texto escrito no se borra: es lo único que tiene el residente para
       // volver a intentarlo o para copiarlo a otro sitio.
-      setMotivo(motivoDelFallo(error))
+      setMotivo(respuesta.mensaje ?? 'No se pudo enviar el comentario. Vuelva a intentarlo.')
       setEstado('error')
+      return
     }
+    setEstado('exito')
+    setTexto('')
   }
 
   if (!abierto) {

@@ -84,7 +84,9 @@ export async function delMismoSegmento(
             overrideAccess: false,
             user,
             depth: 0,
-            limit: 20,
+            // Todas las del segmento: se ordenan aquí, y con un tope corto la de
+            // código idéntico podía quedarse fuera sin haberse mirado.
+            limit: 300,
             select: { titulo: true, codigo: true },
           })
           .then((r) => r.docs)
@@ -101,7 +103,7 @@ export async function delMismoSegmento(
             overrideAccess: false,
             user,
             depth: 1,
-            limit: 100,
+            limit: 300,
             select: { nombre: true, codigo: true, hueso: true, clasificacion: true },
           })
           .then((r) => r.docs)

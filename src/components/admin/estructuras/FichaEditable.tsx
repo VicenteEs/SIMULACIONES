@@ -23,6 +23,7 @@ import {
   restaurarVersionDeEstructura,
 } from '@/app/(frontend)/acciones/estructuras'
 import './ficha.css'
+import { sinCorte } from '@/lib/sinCorte'
 
 export type TextosDeLaFicha = Record<CampoDeLaFicha, string>
 
@@ -146,7 +147,7 @@ export function FichaEditable({
 
   useEffect(() => {
     let vigente = true
-    leerEstructura(atlasId).then((respuesta) => {
+    sinCorte(leerEstructura(atlasId)).then((respuesta) => {
       if (!vigente) return
       if (!(respuesta.exito && respuesta.datos)) {
         setError(respuesta.mensaje ?? 'No se pudo abrir la ficha.')
@@ -185,7 +186,7 @@ export function FichaEditable({
     if (!textos || !base) return
     setError(null)
     iniciar(async () => {
-      const respuesta = await guardarEstructura(atlasId, { campos: textos, base, oculta, ocultaBase }, forzar)
+      const respuesta = await sinCorte(guardarEstructura(atlasId, { campos: textos, base, oculta, ocultaBase }, forzar))
       if (!respuesta.exito || !respuesta.datos) {
         setError(respuesta.mensaje ?? 'No se pudo guardar la ficha.')
         return
@@ -204,7 +205,7 @@ export function FichaEditable({
         return
       }
       // Sigue abierta (la pestaña del taller): el historial gana la versión que acaba de quedar.
-      const leida = await leerEstructura(atlasId)
+      const leida = await sinCorte(leerEstructura(atlasId))
       if (leida.exito && leida.datos) setVersiones(leida.datos.versiones)
     })
   }
@@ -232,7 +233,7 @@ export function FichaEditable({
     })
     if (!si) return
     iniciar(async () => {
-      const respuesta = await restaurarVersionDeEstructura(atlasId, version.id)
+      const respuesta = await sinCorte(restaurarVersionDeEstructura(atlasId, version.id))
       if (respuesta.exito && respuesta.datos) {
         poner(respuesta.datos.ficha, respuesta.datos.versiones)
         setConflicto(null)

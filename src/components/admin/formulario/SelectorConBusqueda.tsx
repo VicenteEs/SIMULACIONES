@@ -10,6 +10,7 @@ import {
   hayQueOfrecerAgregar,
   paraComparar,
 } from '@/lib/catalogosAmpliables'
+import { sinCorte } from '@/lib/sinCorte'
 
 /**
  * Un desplegable de relación que se **escribe**: la lista se filtra con lo que
@@ -198,10 +199,12 @@ export function SelectorConBusqueda(props: Props) {
     setOcupado(true)
     setError(null)
     // De dónde se agrega, para el comentario que le llega a la administración (P-003, E1).
-    const respuesta = await agregarAlCatalogo(
-      coleccion,
-      { nombre, codigo },
-      ficha ? { coleccion: ficha.coleccion, documentoId: ficha.documentoId, campo: etiquetaDelCampo ?? '' } : undefined,
+    const respuesta = await sinCorte(
+      agregarAlCatalogo(
+        coleccion,
+        { nombre, codigo },
+        ficha ? { coleccion: ficha.coleccion, documentoId: ficha.documentoId, campo: etiquetaDelCampo ?? '' } : undefined,
+      ),
     )
     setOcupado(false)
     if (!respuesta.exito || !respuesta.datos) {

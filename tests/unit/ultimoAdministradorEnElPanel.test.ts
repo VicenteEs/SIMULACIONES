@@ -321,14 +321,18 @@ describe('la base rechaza y el rechazo sí llega', () => {
   it('otro fallo de la base sigue su camino sin disfrazarse', async () => {
     // Un 23505 (clave repetida) o un fallo de conexión no tienen nada que ver
     // con los administradores. Llamarlos así mandaría a crear una cuenta que no
-    // arregla nada.
+    // arregla nada. A la pantalla llega que falló la base, sin la consulta
+    // (D-507); al registro, el fallo tal cual.
+    const consola = vi.spyOn(console, 'error').mockImplementation(() => {})
     const otro = rechazoDeLaBase('08006')
     actualizar.mockRejectedValue(otro)
 
     const respuesta = await cambiarActivoUsuario('9', false)
 
     expect(respuesta.exito).toBe(false)
-    expect(respuesta.mensaje).toBe(otro.message)
+    expect(respuesta.mensaje).toMatch(/base de datos/)
+    expect(respuesta.mensaje).not.toMatch(/administrador|Failed query/)
+    expect(consola).toHaveBeenCalledWith('[panel]', otro)
   })
 })
 

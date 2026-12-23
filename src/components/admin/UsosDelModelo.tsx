@@ -7,6 +7,7 @@ import { Replace } from 'lucide-react'
 import { reemplazarModeloEnTodo } from '@/app/(frontend)/acciones/modelos'
 import { useConfirmar } from '@/components/ui/Confirmar'
 import { useAvisos } from '@/components/ui/Avisos'
+import { sinCorte } from '@/lib/sinCorte'
 
 export interface UsoEnLaFicha {
   clave: string
@@ -61,7 +62,7 @@ export function UsosDelModelo({
     if (!si) return
     setError(null)
     iniciar(async () => {
-      const r = await reemplazarModeloEnTodo(modeloId, hacia)
+      const r = await sinCorte(reemplazarModeloEnTodo(modeloId, hacia))
       if (!r.exito) {
         setError(r.mensaje ?? 'No se pudo reemplazar.')
         return

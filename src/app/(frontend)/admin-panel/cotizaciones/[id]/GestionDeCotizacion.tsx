@@ -7,6 +7,7 @@ import { actualizarCotizacion, eliminarCotizacion } from '@/app/(frontend)/accio
 import { useAvisos } from '@/components/ui/Avisos'
 import { useConfirmar } from '@/components/ui/Confirmar'
 import { ESTADOS_DE_COTIZACION, LARGOS_DE_COTIZACION, esEstadoDeCotizacion, type EstadoDeCotizacion } from '@/lib/cotizaciones'
+import { sinCorte } from '@/lib/sinCorte'
 
 /**
  * Lo que el administrador hace con una solicitud: cambiarle el estado, anotar
@@ -46,7 +47,7 @@ export function GestionDeCotizacion({
     setEstado(nuevo)
     setError(null)
     iniciar(async () => {
-      const r = await actualizarCotizacion(id, { estado: nuevo })
+      const r = await sinCorte(actualizarCotizacion(id, { estado: nuevo }))
       if (r.exito) {
         avisar('ok', 'Estado guardado.')
         router.refresh()
@@ -61,7 +62,7 @@ export function GestionDeCotizacion({
   const guardarNotas = () => {
     setError(null)
     iniciar(async () => {
-      const r = await actualizarCotizacion(id, { notas })
+      const r = await sinCorte(actualizarCotizacion(id, { notas }))
       if (r.exito) {
         setGuardadas(notas)
         avisar('ok', 'Notas guardadas.')
@@ -82,7 +83,7 @@ export function GestionDeCotizacion({
     if (!si) return
     setError(null)
     iniciar(async () => {
-      const r = await eliminarCotizacion(id)
+      const r = await sinCorte(eliminarCotizacion(id))
       if (r.exito) {
         avisar('ok', 'Solicitud borrada.')
         router.push('/admin-panel/cotizaciones')

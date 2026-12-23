@@ -3,6 +3,7 @@ import type { LucideIcon } from 'lucide-react'
 import { Hourglass, House, LockKeyhole, LogIn, NotebookPen, Plus } from 'lucide-react'
 import { Vacio as VacioComun } from '@/components/ui/Vacio'
 import { MigaDePan } from '@/components/Cabeceras'
+import { EnlaceParaEntrar } from '@/components/EnlaceParaEntrar'
 
 /**
  * Las pantallas de estado del sitio comparten forma: un icono grande que dice
@@ -44,10 +45,10 @@ export function SinAcceso({ titulo }: { titulo: string }) {
     <Estado icono={LogIn} rotulo="Necesita una cuenta" titulo={titulo}>
       <p>Necesita una cuenta activa para ver el contenido.</p>
       <div className="fila-botones">
-        <Link className="boton" href="/entrar">
+        <EnlaceParaEntrar className="boton">
           <LogIn size={18} aria-hidden="true" />
           Iniciar sesión
-        </Link>
+        </EnlaceParaEntrar>
       </div>
     </Estado>
   )

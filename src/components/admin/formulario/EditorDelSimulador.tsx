@@ -33,6 +33,7 @@ import { FilaDeCampos, valoresPorOmision, type Relaciones } from './Campos'
 import { transformacionValida, yaEstaEnSuSitio, type ResultadoDeLaReduccion, type TransformacionRigida } from '@/lib/reduccionAutomatica'
 import { PasosEntreCirugias } from './PasosEntreCirugias'
 import { claveDelPasoDelEditor, guardarPasoDelEditor, leerPasoDelEditor } from '@/lib/ensayoDelEditor'
+import { sinCorte } from '@/lib/sinCorte'
 
 /**
  * El editor de un caso quirúrgico: la consola del residente con el panel de
@@ -141,7 +142,7 @@ export function EditorDelSimulador({
   // El catálogo entero con sus modelos: es lo que la bandeja del editor enseña.
   useEffect(() => {
     let vivo = true
-    void listarInstrumental().then((r) => {
+    void sinCorte(listarInstrumental()).then((r) => {
       if (!vivo) return
       if (!r.exito || !r.datos) {
         setErrorDeInstrumentos(r.mensaje ?? 'No se pudo leer el instrumental.')
@@ -368,7 +369,7 @@ export function EditorDelSimulador({
   const reexportarSeparado = async () => {
     setReexportando(true)
     setErrorAlReexportar(null)
-    const r = await reexportarConEstructurasSeparadas(idDelModelo(valores.modelo))
+    const r = await sinCorte(reexportarConEstructurasSeparadas(idDelModelo(valores.modelo)))
     setReexportando(false)
     if (!r.exito || !r.datos) {
       setErrorAlReexportar(r.mensaje ?? 'No se pudo volver a exportar.')

@@ -353,6 +353,7 @@ import {
 } from '@/lib/fijacion'
 import { paraComparar } from '@/lib/catalogosAmpliables'
 import { claveDeLaConsolaDelEditor, guardarEnsayoDeLaConsola, leerEnsayoDeLaConsola } from '@/lib/ensayoDelEditor'
+import { sinCorte } from '@/lib/sinCorte'
 
 /**
  * Consola de reducción y fijación de fracturas.
@@ -1895,7 +1896,8 @@ export function ConsolaQuirurgica({
     setLecturaAlTerminar('pendiente')
     void (async () => {
       try {
-        await marcarComoLeida('cirugias', documentoId, true)
+        const respuesta = await marcarComoLeida('cirugias', documentoId, true)
+        if (!respuesta.exito) throw new Error(respuesta.mensaje)
         setLecturaAlTerminar('marcada')
         alMarcarComoLeido()
       } catch (error) {
@@ -7276,7 +7278,7 @@ instrumentoElegido ? (
             alGuardar={() => {
               // La ficha ya cambió: se vuelve a leer la que se está enseñando.
               if (info && info.estado === 'ficha' && info.ficha.atlasId === editandoLaFicha) {
-                void leerFichaParaElSimulador(editandoLaFicha).then((r) => {
+                void sinCorte(leerFichaParaElSimulador(editandoLaFicha)).then((r) => {
                   if (r.exito && r.datos) setInfo({ estado: 'ficha', nodo: info.nodo, ficha: r.datos })
                 })
               }
@@ -7843,7 +7845,7 @@ instrumentoElegido ? (
                 return
               }
               setInfo({ estado: 'cargando', nodo: golpe.nodo, nombre })
-              void leerFichaParaElSimulador(golpe.atlasId).then((r) => {
+              void sinCorte(leerFichaParaElSimulador(golpe.atlasId)).then((r) => {
                 const actual = r.exito ? (r.datos ?? null) : null
                 setInfo((previo) => {
                   // Si ya se pinchó otra mientras tanto, esta respuesta llega tarde y no se enseña.

@@ -34,7 +34,10 @@ export async function exigirPanel(nivel: 'editor' | 'admin' = 'editor') {
   // En dos pasos y no en una condición sola: así el compilador sabe, de aquí en
   // adelante, que hay usuario, y quien llame puede leerlo sin comprobarlo otra
   // vez ni afirmar a mano que no es nulo.
-  if (!sesion.usuario || !sesion.activo) redirect('/')
+  // Sin sesión, a entrar y no al inicio (D-506): lo normal es que se le haya
+  // pasado con el panel abierto, y el inicio sin sesión puede estar diciendo
+  // «Página en mantenimiento».
+  if (!sesion.usuario || !sesion.activo) redirect('/entrar')
 
   const basta = nivel === 'admin' ? rol === 'admin' : rol === 'admin' || rol === 'editor'
   if (!basta) redirect('/')

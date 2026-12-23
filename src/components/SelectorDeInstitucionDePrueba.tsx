@@ -3,6 +3,7 @@
 import { useRouter } from 'next/navigation'
 import React, { useState, useTransition } from 'react'
 import { elegirInstitucionDePrueba } from '@/app/(frontend)/acciones/institucionDePrueba'
+import { sinCorte } from '@/lib/sinCorte'
 
 /**
  * El selector de la franja de ved (D-396): en qué institución se está mirando.
@@ -20,7 +21,7 @@ export function SelectorDeInstitucionDePrueba({ actual }: { actual: { subdominio
   const elegir = (subdominio: string) =>
     iniciar(async () => {
       setError('')
-      const respuesta = await elegirInstitucionDePrueba(subdominio)
+      const respuesta = await sinCorte(elegirInstitucionDePrueba(subdominio))
       if (!respuesta.exito) {
         setError(respuesta.mensaje ?? 'No se pudo cambiar la institución.')
         return

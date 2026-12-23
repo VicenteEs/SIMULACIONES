@@ -6,6 +6,7 @@ import { getPayload } from 'payload'
 import config from '@payload-config'
 import { cabecerasDeFotoDelEquipo } from '@/collections/hooks/cacheDeArchivos'
 import { fotoDelEquipoPublica } from '@/lib/equipoPublico'
+import { esNumeroDeFila } from '@/lib/numeroDeFila'
 
 export const dynamic = 'force-dynamic'
 
@@ -37,6 +38,9 @@ const noEsta = () =>
 
 export async function GET(_peticion: Request, { params }: { params: Promise<{ medio: string }> }) {
   const { medio } = await params
+  // Un número que no cabe en la columna haría fallar la consulta: sería un 503
+  // por algo que simplemente no existe.
+  if (!esNumeroDeFila(medio)) return noEsta()
   try {
     const payload = await getPayload({ config })
     const foto = await fotoDelEquipoPublica(payload, medio)
