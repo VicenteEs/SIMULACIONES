@@ -9,6 +9,7 @@ import { modulosEnMantencion } from '@/lib/modulosEnMantencion'
 import {
   ErrorDeValidacion,
   exigirIdentificador,
+  exigirNumeroDeFila,
   exigirSlugDeModulo,
   textoOpcional,
 } from '@/lib/validacion'
@@ -104,7 +105,10 @@ async function anotar(
   if (!puedeVerModulo(usuarioDeSesion(usuarioEfectivo), modulo, await modulosEnMantencion())) {
     throw new Error('Su cuenta no tiene acceso a ese módulo.')
   }
-  const documento = exigirIdentificador(documentoId, 'La ficha')
+  // Un número de fila y no cualquier identificador: lo que se escribe aquí
+  // acaba en un `id in (…)` contra la tabla del módulo cuando el panel busca
+  // los títulos, y un «abc» tumbaba esa consulta para el módulo entero (D-496).
+  const documento = exigirNumeroDeFila(documentoId, 'La ficha')
   const payload = await getPayload({ config })
 
   const dondeEstaLaFicha: Where = {
@@ -494,7 +498,7 @@ async function notaDelServidor(
     const payload = await getPayload({ config })
     const cirugia = await payload.findByID({
       collection: 'cirugias',
-      id: exigirIdentificador(documentoId, 'La ficha'),
+      id: exigirNumeroDeFila(documentoId, 'La ficha'),
       overrideAccess: false,
       user: usuarioEfectivo as never,
       depth: 0,

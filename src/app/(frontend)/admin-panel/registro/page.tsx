@@ -40,8 +40,11 @@ import { MODULOS } from '../modulos'
 import { FIN_EN_LA_TABLA, INSIGNIA_DEL_ROL, fechaHora, modulosEnPalabras, sitioEnPalabras } from './rotulos'
 import '../seguimiento.css'
 import './registro.css'
+import { tituloDePestana } from '@/lib/tituloDePestana'
 
 export const dynamic = 'force-dynamic'
+
+export const metadata = tituloDePestana('Auditoría de cuentas', 'panel')
 
 /**
  * Auditoría de cuentas: qué hace cada cuenta, cuándo entra y desde dónde
@@ -518,7 +521,8 @@ export default async function PaginaDelRegistro({
             : 'Desde el despliegue de esta versión, cada inicio de sesión y cada cambio queda aquí.'}
         </Vacio>
       ) : (
-        <div className="admin-table-container">
+        // Se desplaza hacia un lado y no lleva nada que pulsar: sin foco propio, con el teclado no se llegaba a sus últimas columnas.
+        <div className="admin-table-container" tabIndex={0} role="region" aria-label="Registro, acto por acto">
           <table className="admin-table">
             <thead>
               <tr>

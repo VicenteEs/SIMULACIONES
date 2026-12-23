@@ -17,8 +17,14 @@ import { FormularioComentario } from '@/components/FormularioComentario'
 import { RastreadorActividad } from '@/components/RastreadorActividad'
 import { EjercicioDeClasificacion } from '@/components/imagenes/EjercicioDeClasificacion'
 import { ejercicioDeClasificacion } from '@/lib/clasificacionAO'
+import { tituloDeLaFicha } from '@/lib/tituloDeLaFicha'
+import { puntoPegado } from '@/lib/tipografia'
 
 export const dynamic = 'force-dynamic'
+
+export async function generateMetadata({ params }: { params: Promise<{ id: string }> }) {
+  return tituloDeLaFicha('estudios-ia', (await params).id)
+}
 
 /**
  * Un caso de lectura de imágenes. Si su código dice el tipo AO («23-A2»), el
@@ -178,7 +184,7 @@ export default async function Estudio({ params }: { params: Promise<{ id: string
 
       <header className="cabecera-ficha">
         <EyebrowDeModulo slug="estudios-ia">Lectura de imágenes</EyebrowDeModulo>
-        <h1>{estudio.nombre as string}</h1>
+        <h1>{puntoPegado(estudio.nombre as string)}</h1>
         {/* Con ejercicio, el código y la confianza esperan a que se compare:
             en la cabecera serían la respuesta escrita encima de la pregunta. */}
         {ejercicio ? null : (
@@ -206,7 +212,7 @@ export default async function Estudio({ params }: { params: Promise<{ id: string
 
       {ejercicio ? (
         <div className="lectura-con-ejercicio">
-          <div className="lectura-material">
+          <div className="ficha-contenido lectura-material">
             <Bloques bloques={estudio.contenido} />
             {seccionDeHallazgos}
           </div>
@@ -215,11 +221,15 @@ export default async function Estudio({ params }: { params: Promise<{ id: string
           </EjercicioDeClasificacion>
         </div>
       ) : (
-        <>
-          {seccionDeHallazgos}
-          {seccionDeOpciones}
-          <Bloques bloques={estudio.contenido} />
-        </>
+        // La misma hoja de lectura que la biblioteca (D-499): suelto sobre el gris, el caso se leía como un listado y no
+        // como una ficha. Sin nada escrito no se pinta, que sería una hoja en blanco.
+        seccionDeHallazgos || seccionDeOpciones || (Array.isArray(estudio.contenido) && estudio.contenido.length > 0) ? (
+          <div className="ficha-contenido lectura-material">
+            {seccionDeHallazgos}
+            {seccionDeOpciones}
+            <Bloques bloques={estudio.contenido} />
+          </div>
+        ) : null
       )}
 
       <p className="nota-al-pie">

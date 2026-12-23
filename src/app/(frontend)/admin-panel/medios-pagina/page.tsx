@@ -4,8 +4,11 @@ import { leerCambios } from '@/lib/mediosDeLaPagina'
 import { clientePayload } from '../datos'
 import { PanelDeMediosDeLaPagina, type CambiosParaElPanel } from './PanelDeMediosDeLaPagina'
 import './medios-pagina.css'
+import { tituloDePestana } from '@/lib/tituloDePestana'
 
 export const dynamic = 'force-dynamic'
+
+export const metadata = tituloDePestana('Medios de la página', 'panel')
 
 /**
  * «Medios de la página»: las fotos y los textos comerciales de la portada y de

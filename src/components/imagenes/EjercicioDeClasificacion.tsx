@@ -6,7 +6,7 @@ import type { EjercicioDeClasificacion as Ejercicio, TipoAO } from '@/lib/clasif
 
 /**
  * Proponer una clasificación y compararla con la del caso, como el tablero de
- * Penpot (P-007 E4, D-237): «Lo que se ve», «Tu clasificación», «Comparar».
+ * Penpot (P-007 E4, D-237): «Lo que se ve», «Su clasificación», «Comparar».
  *
  * Solo sale cuando el código del caso dice su tipo («23-A2», no «23» a secas):
  * sin respuesta no hay nada con qué comparar, y la página se queda como era
@@ -62,7 +62,7 @@ export function EjercicioDeClasificacion({
   return (
     <div className="ejercicio">
       <ol className="ejercicio-pasos" aria-label="Pasos del ejercicio">
-        {['Lo que se ve', 'Tu clasificación', 'Comparar'].map((texto, i) => {
+        {['Lo que se ve', 'Su clasificación', 'Comparar'].map((texto, i) => {
           const numero = i + 1
           const estado = numero < paso ? 'hecho' : numero === paso ? 'actual' : 'pendiente'
           return (
@@ -83,7 +83,7 @@ export function EjercicioDeClasificacion({
             {acierto ? 'Coincide con la clasificación del caso' : 'No coincide con la clasificación del caso'}
           </h2>
           <dl>
-            <dt>Tu propuesta</dt>
+            <dt>Su propuesta</dt>
             <dd>
               {ejercicio.segmento}-{propuesto.tipo} · {propuesto.nombre}
             </dd>
@@ -103,7 +103,7 @@ export function EjercicioDeClasificacion({
         <section className="ejercicio-tarjeta">
           <fieldset className="ejercicio-opciones">
             <legend>
-              <span className="ejercicio-pregunta">¿Qué clasificación propones?</span>
+              <span className="ejercicio-pregunta">¿Qué clasificación propone?</span>
               <span className="ejercicio-segmento">
                 {ejercicio.nombreDelSegmento} · AO/OTA {ejercicio.segmento}
               </span>
@@ -150,7 +150,7 @@ export function EjercicioDeClasificacion({
             </button>
             {!elegido ? (
               <span id="sin-eleccion" className="ejercicio-ayuda">
-                Elige un tipo para comparar.
+                Elija un tipo para comparar.
               </span>
             ) : null}
           </div>
@@ -163,7 +163,7 @@ export function EjercicioDeClasificacion({
             <Lock size={18} aria-hidden="true" />
             Opciones de manejo
           </h2>
-          <p>Se abren cuando propones una clasificación: primero piensas, después comparas.</p>
+          <p>Se abren al proponer una clasificación: primero piense, después compare.</p>
         </div>
       ) : null}
       <div className="ejercicio-manejo" hidden={!comparado}>

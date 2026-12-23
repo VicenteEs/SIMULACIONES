@@ -2831,6 +2831,11 @@ body:has(.consola-completa) { overflow: hidden; }
 .consola-retro .consola-registro + .consola-registro { margin-top: var(--e-2); }
 .consola-registro-ultimo .registro-linea { padding: var(--e-3); font-size: var(--t-base); }
 .consola-retro .consola-vacio { color: var(--c-texto-2); }
+/* En el teléfono la columna se disuelve y cada bloque pide su sitio con `order`. A este, que llegó después, no se le dio:
+   salía el primero, pegado al borde y empujando el lienzo hacia abajo (D-504). Va tras el lienzo, con los mandos del paso. */
+@media (max-width: 900px) {
+  .consola-retro { order: 5; margin-top: 0; padding: var(--e-4); background: var(--c-panel); }
+}
 
 /* Las medidas que el paso no mide, a un clic. */
 .consola-medidas-todas { align-self: flex-start; min-height: 30px; margin: 0 var(--e-3) var(--e-3); font-size: var(--t-xs); }

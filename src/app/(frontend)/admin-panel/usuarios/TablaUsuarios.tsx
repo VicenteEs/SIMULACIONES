@@ -532,7 +532,7 @@ export function TablaUsuarios({
   return (
     <div>
       <CabeceraDePagina
-        titulo="Usuarios y roles"
+        titulo="Usuarios y permisos"
         subtitulo={
           <>
             {totalDeCuentas} cuenta{totalDeCuentas === 1 ? '' : 's'} ·{' '}

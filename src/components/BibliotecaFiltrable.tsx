@@ -5,6 +5,9 @@ import { Search, SearchX, X } from 'lucide-react'
 import { filtrarFichas, type FichaBuscable } from '@/lib/busqueda'
 import { agruparEnRegiones } from '@/lib/regiones'
 import { Vacio } from '@/components/ui/Vacio'
+import { RejillaPorTandas } from '@/components/RejillaPorTandas'
+import { useVistaDelListado } from '@/components/useVistaDelListado'
+import { FICHAS_POR_TANDA } from '@/lib/listadosDeModulo'
 import { TarjetaFicha } from '@/components/TarjetaFicha'
 import { FiguraDelSegmento, tieneFigura } from '@/components/FiguraDelSegmento'
 
@@ -43,6 +46,22 @@ const LECTURAS: { valor: Lectura; texto: string }[] = [
   { valor: 'leidas', texto: 'Leídas' },
 ]
 
+interface Filtros {
+  texto: string
+  tipo: string
+  segmentoId: string
+  lectura: Lectura
+}
+const SIN_FILTROS: Filtros = { texto: '', tipo: '', segmentoId: '', lectura: 'todas' }
+
+/** Los filtros guardados en el historial, comprobados: lo que no se reconozca vuelve a su valor de partida. */
+const filtrosDeLaVista = (guardados: Record<string, string>): Filtros => ({
+  texto: guardados.texto ?? '',
+  tipo: guardados.tipo ?? '',
+  segmentoId: guardados.segmentoId ?? '',
+  lectura: LECTURAS.find((l) => l.valor === guardados.lectura)?.valor ?? 'todas',
+})
+
 export function BibliotecaFiltrable({
   fichas,
   segmentos,
@@ -53,10 +72,22 @@ export function BibliotecaFiltrable({
   /** Los tipos del catálogo (trauma, ortopedia y los que se agreguen), para el desplegable. */
   tipos: Segmento[]
 }) {
-  const [texto, setTexto] = React.useState('')
-  const [tipo, setTipo] = React.useState('')
-  const [segmentoId, setSegmentoId] = React.useState<string>('')
-  const [lectura, setLectura] = React.useState<Lectura>('todas')
+  const [filtros, setFiltros] = React.useState<Filtros>(SIN_FILTROS)
+  const { texto, tipo, segmentoId, lectura } = filtros
+  // Con cuántas tarjetas arranca la rejilla. `vez` va en su `key`: al volver de una ficha hay que rehacerla con las que
+  // había, aunque los filtros sean los mismos.
+  const [arranque, setArranque] = React.useState({ mostradas: FICHAS_POR_TANDA, vez: 0 })
+  const guardar = useVistaDelListado((vista) => {
+    setFiltros(filtrosDeLaVista(vista.filtros))
+    setArranque({ mostradas: vista.mostradas, vez: 1 })
+  })
+
+  function cambiar(cambios: Partial<Filtros>) {
+    const nuevos = { ...filtros, ...cambios }
+    setFiltros(nuevos)
+    setArranque((antes) => ({ ...antes, mostradas: FICHAS_POR_TANDA }))
+    guardar({ filtros: { ...nuevos }, mostradas: FICHAS_POR_TANDA })
+  }
 
   // Primero lo que no es la lectura: los números de las tres pestañas cuentan
   // sobre esto, así dicen cuántas quedan pendientes de lo que se está mirando.
@@ -77,10 +108,7 @@ export function BibliotecaFiltrable({
   const hayFiltros = texto.trim() !== '' || tipo !== '' || segmentoId !== '' || lectura !== 'todas'
 
   function limpiar() {
-    setTexto('')
-    setTipo('')
-    setSegmentoId('')
-    setLectura('todas')
+    cambiar(SIN_FILTROS)
     // Los dos botones que llaman aquí —«Limpiar» y «Ver todas»— se desmontan en
     // el mismo clic que los activa: uno depende de `hayFiltros` y el otro de que
     // el resultado esté vacío. React no reubica el foco de un elemento que
@@ -111,7 +139,7 @@ export function BibliotecaFiltrable({
             ref={buscador}
             type="search"
             value={texto}
-            onChange={(e) => setTexto(e.target.value)}
+            onChange={(e) => cambiar({ texto: e.target.value })}
             placeholder="Buscar por nombre, subtítulo o código AO"
             aria-label="Buscar fichas"
           />
@@ -121,7 +149,7 @@ export function BibliotecaFiltrable({
             una, es la misma rejilla filtrada de otro modo. */}
         <div className="conmutador-lectura" role="group" aria-label="Estado de lectura">
           {LECTURAS.map((l) => (
-            <button key={l.valor} type="button" aria-pressed={lectura === l.valor} onClick={() => setLectura(l.valor)}>
+            <button key={l.valor} type="button" aria-pressed={lectura === l.valor} onClick={() => cambiar({ lectura: l.valor })}>
               {l.texto}
               <span className="conmutador-cuenta">{cuantas[l.valor]}</span>
             </button>
@@ -129,7 +157,7 @@ export function BibliotecaFiltrable({
         </div>
 
         {tipos.length > 0 ? (
-          <select value={tipo} onChange={(e) => setTipo(e.target.value)} aria-label="Filtrar por tipo">
+          <select value={tipo} onChange={(e) => cambiar({ tipo: e.target.value })} aria-label="Filtrar por tipo">
             <option value="">Todos los tipos</option>
             {tipos.map((t) => (
               <option key={t.id} value={String(t.id)}>
@@ -149,7 +177,7 @@ export function BibliotecaFiltrable({
 
       {segmentosConFichas.length > 1 ? (
         <div className="fichas-de-filtro" role="group" aria-label="Filtrar por segmento">
-          <button type="button" aria-pressed={segmentoId === ''} onClick={() => setSegmentoId('')}>
+          <button type="button" aria-pressed={segmentoId === ''} onClick={() => cambiar({ segmentoId: '' })}>
             Todos
           </button>
           {segmentosConFichas.map((s) => (
@@ -157,7 +185,7 @@ export function BibliotecaFiltrable({
               key={s.id}
               type="button"
               aria-pressed={segmentoId === String(s.id)}
-              onClick={() => setSegmentoId(segmentoId === String(s.id) ? '' : String(s.id))}
+              onClick={() => cambiar({ segmentoId: segmentoId === String(s.id) ? '' : String(s.id) })}
             >
               {s.nombre}
             </button>
@@ -166,10 +194,12 @@ export function BibliotecaFiltrable({
       ) : null}
 
       <p className="recuento" aria-live="polite">
-        {resultado.length} {resultado.length === 1 ? 'ficha' : 'fichas'}
-        {hayFiltros ? ` de ${fichas.length}` : ''} · ordenadas por segmento
+        {resultado.length.toLocaleString('es-CL')} {resultado.length === 1 ? 'ficha' : 'fichas'}
+        {hayFiltros ? ` de ${fichas.length.toLocaleString('es-CL')}` : ''} · ordenadas por segmento
       </p>
 
+      {/* Las tarjetas son `h3`: sin un `h2` encima, quien recorre la página por títulos se salta un nivel. */}
+      <h2 className="sr-only">Fichas</h2>
       {resultado.length === 0 ? (
         <Vacio
           icono={SearchX}
@@ -194,28 +224,30 @@ export function BibliotecaFiltrable({
           </p>
         </Vacio>
       ) : (
-        <ul className="rejilla-fichas">
-          {ordenadas.map((f) => {
+        <RejillaPorTandas
+          key={`${arranque.vez}|${tipo}|${segmentoId}|${lectura}|${texto}`}
+          fichas={ordenadas}
+          mostradasAlEntrar={arranque.mostradas}
+          alMostrar={(mostradas) => guardar({ filtros: { ...filtros }, mostradas })}
+          pintar={(f) => {
             const segmento = nombreDelSegmento.get(String(f.segmentoId))
             const nombreTipo = f.tipo ? nombreDelTipo.get(String(f.tipo)) : undefined
             return (
-              <li key={f.id}>
-                <TarjetaFicha
-                  href={`/biblioteca/${f.id}`}
-                  titulo={f.nombre ?? ''}
-                  codigo={f.codigo}
-                  resumen={f.subtitulo}
-                  borrador={f.borrador}
-                  leida={f.leida}
-                  antetitulo={segmento}
-                  figura={tieneFigura(segmento) ? <FiguraDelSegmento segmento={segmento} /> : undefined}
-                  insignias={nombreTipo ? <span className="etiqueta">{nombreTipo}</span> : undefined}
-                  accion="Leer ficha"
-                />
-              </li>
+              <TarjetaFicha
+                href={`/biblioteca/${f.id}`}
+                titulo={f.nombre ?? ''}
+                codigo={f.codigo}
+                resumen={f.subtitulo}
+                borrador={f.borrador}
+                leida={f.leida}
+                antetitulo={segmento}
+                figura={tieneFigura(segmento) ? <FiguraDelSegmento segmento={segmento} /> : undefined}
+                insignias={nombreTipo ? <span className="etiqueta">{nombreTipo}</span> : undefined}
+                accion="Leer ficha"
+              />
             )
-          })}
-        </ul>
+          }}
+        />
       )}
     </>
   )

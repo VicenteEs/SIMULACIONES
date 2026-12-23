@@ -4,6 +4,8 @@ import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 
 import Link from 'next/link'
 import { ArrowRight, Check, RotateCcw, Scissors } from 'lucide-react'
 import { anotarSeccion } from '@/app/(frontend)/acciones/actividad'
+import { FinDeSeccion } from '@/components/ficha/FinDeSeccion'
+import { volverAlPrincipio } from '@/components/ficha/volverAlPrincipio'
 
 /**
  * La técnica AO de un paso en un paso, como el tablero de Penpot (P-007 E4,
@@ -46,15 +48,20 @@ export function PasoAPaso({
   documentoId,
   pasos,
   simulador,
+  leidaAlEntrar,
 }: {
   documentoId: string
   pasos: PasoDelCaso[]
   /** El caso del simulador del mismo código AO, si lo hay (`delMismoSegmento`). */
   simulador: { href: string; titulo: string } | null
+  /** Si este residente ya la tenía marcada: la pregunta el servidor. */
+  leidaAlEntrar: boolean
 }) {
   const [actual, setActual] = useState(1)
   const botones = useRef<Record<number, HTMLButtonElement | null>>({})
   const total = pasos.length
+  // Que el cambio lo pidió quien lee, y no el ancla al llegar: ahí la altura la decide el navegador.
+  const recolocar = useRef<{ conFoco: boolean } | null>(null)
 
   // El ancla manda al llegar y cuando cambia sin recargar (el botón «atrás»).
   useEffect(() => {
@@ -81,8 +88,15 @@ export function PasoAPaso({
     tira.scrollBy({ left: b.left - t.left - (t.width - b.width) / 2 })
   }, [actual])
 
-  function elegir(numero: number, conFoco = false) {
+  useEffect(() => {
+    if (!recolocar.current) return
+    volverAlPrincipio(document.getElementById(ancla(actual)), recolocar.current.conFoco)
+    recolocar.current = null
+  }, [actual])
+
+  function elegir(numero: number, conFoco = false, desdeElFinal = false) {
     if (numero === actual || numero < 1 || numero > total) return
+    recolocar.current = { conFoco: desdeElFinal }
     setActual(numero)
     // `replaceState`, como las pestañas de la ficha: con `location.hash` cada
     // paso sería una entrada del historial y «atrás» repasaría la técnica en
@@ -107,6 +121,9 @@ export function PasoAPaso({
     evento.preventDefault()
     elegir(Math.min(Math.max(destino, 1), total), true)
   }
+
+  const vecino = (p: PasoDelCaso | undefined) =>
+    p ? { titulo: p.titulo, alElegir: () => elegir(p.numero, false, true) } : null
 
   const paso = pasos[actual - 1]
   const porcentaje = Math.round((actual / total) * 100)
@@ -137,7 +154,7 @@ export function PasoAPaso({
           {/* En el último paso vuelve al primero en vez de apagarse: un botón
               gris al final de la técnica se lee como un error, y repasar desde
               el principio es lo que se hace después. */}
-          <button type="button" className="boton" onClick={() => elegir(ultimo ? 1 : actual + 1)}>
+          <button type="button" className="boton paso-a-paso-siguiente" onClick={() => elegir(ultimo ? 1 : actual + 1)}>
             {ultimo ? (
               <>
                 <RotateCcw size={18} aria-hidden="true" />
@@ -187,7 +204,7 @@ export function PasoAPaso({
           })}
         </div>
 
-        {pasos.map((p) => {
+        {pasos.map((p, i) => {
           const elegido = p.numero === actual
           const conVisual = elegido && p.visual
           return (
@@ -201,7 +218,17 @@ export function PasoAPaso({
               hidden={!elegido}
             >
               {conVisual ? <div className="paso-a-paso-visual">{p.visual}</div> : null}
-              <div className="paso-a-paso-texto">{p.contenido}</div>
+              <div className="paso-a-paso-texto">
+                {p.contenido}
+                <FinDeSeccion
+                  rotulo="Seguir con la técnica"
+                  anterior={vecino(pasos[i - 1])}
+                  siguiente={vecino(pasos[i + 1])}
+                  coleccion="casos-ao"
+                  documentoId={documentoId}
+                  leidaAlEntrar={leidaAlEntrar}
+                />
+              </div>
             </section>
           )
         })}

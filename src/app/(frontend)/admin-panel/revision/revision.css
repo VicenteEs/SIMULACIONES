@@ -28,3 +28,15 @@
 
 /* Las dos firmas de cada fila (D-240), una junto a la otra. */
 .revision-firmas-fila { display: inline-flex; flex-wrap: wrap; gap: 4px; }
+
+/* «Anteriores · Página 3 de 14 · Siguientes» bajo la tabla. Tres columnas
+   fijas, con un hueco donde no hay botón, para que la cuenta de páginas no
+   salte de sitio entre la primera página y las demás. */
+.revision-paginas {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: var(--e-3);
+  margin-top: var(--e-4);
+}
+.revision-paginas > :last-child { justify-self: end; }

@@ -6,7 +6,7 @@ import { MallaDeNodos } from '@/components/MallaDeNodos'
 export const dynamic = 'force-dynamic'
 
 export const metadata: Metadata = {
-  title: 'Elegir contraseña · Plataforma docente de traumatología',
+  title: 'Elegir contraseña · TraumaHub',
   robots: { index: false, follow: false },
 }
 

@@ -2,6 +2,8 @@
 
 import React, { useEffect, useRef, useState, type ReactNode } from 'react'
 import { anotarSeccion } from '@/app/(frontend)/acciones/actividad'
+import { FinDeSeccion } from '@/components/ficha/FinDeSeccion'
+import { volverAlPrincipio } from '@/components/ficha/volverAlPrincipio'
 
 export interface PanelDeFicha {
   campo: string
@@ -31,20 +33,27 @@ export interface PanelDeFicha {
  *
  * Pestañas de verdad (`tablist`, `tab`, `tabpanel`) con su teclado: una sola
  * parada de tabulador en la tira, las flechas para moverse y Inicio y Fin.
+ *
+ * Y al final de cada sección, el paso a la siguiente (`FinDeSeccion`, D-499).
  */
 export function PestanasDeFicha({
   coleccion,
   documentoId,
   paneles,
   lateral,
+  leidaAlEntrar,
 }: {
   coleccion: string
   documentoId: string
   paneles: PanelDeFicha[]
   lateral: ReactNode
+  /** Si este residente ya la tenía marcada: la pregunta el servidor. */
+  leidaAlEntrar: boolean
 }) {
   const [activa, setActiva] = useState(paneles[0]?.campo ?? '')
   const botones = useRef<Record<string, HTMLButtonElement | null>>({})
+  // Que el cambio lo pidió quien lee, y no el ancla al llegar: ahí la altura la decide el navegador.
+  const recolocar = useRef<{ conFoco: boolean } | null>(null)
 
   // El ancla manda al llegar y cuando cambia sin recargar: un enlace dentro de
   // la propia ficha a `#manejo`, o el botón «atrás» del navegador.
@@ -58,8 +67,24 @@ export function PestanasDeFicha({
     return () => window.removeEventListener('hashchange', leerAncla)
   }, [paneles])
 
-  function elegir(campo: string, conFoco = false) {
+  useEffect(() => {
+    // En el teléfono la tira no cabe entera: la pestaña elegida se trae a la vista, que pasando de sección desde el
+    // final nadie la ha tocado. Se desliza la tira y nada más, como en `PasoAPaso`.
+    const boton = botones.current[activa]
+    const tira = boton?.parentElement
+    if (boton && tira && tira.scrollWidth > tira.clientWidth) {
+      const b = boton.getBoundingClientRect()
+      const t = tira.getBoundingClientRect()
+      tira.scrollBy({ left: b.left - t.left - (t.width - b.width) / 2 })
+    }
+    if (!recolocar.current) return
+    volverAlPrincipio(document.getElementById(activa), recolocar.current.conFoco)
+    recolocar.current = null
+  }, [activa])
+
+  function elegir(campo: string, conFoco = false, desdeElFinal = false) {
     if (campo === activa) return
+    recolocar.current = { conFoco: desdeElFinal }
     setActiva(campo)
     // `replaceState` y no `location.hash`: este último salta al ancla y empuja
     // una entrada al historial por cada pestaña, y «atrás» se volvería un
@@ -79,6 +104,9 @@ export function PestanasDeFicha({
     e.preventDefault()
     elegir(destino.campo, true)
   }
+
+  const vecino = (p: PanelDeFicha | undefined) =>
+    p ? { titulo: p.etiqueta, alElegir: () => elegir(p.campo, false, true) } : null
 
   return (
     <>
@@ -106,7 +134,7 @@ export function PestanasDeFicha({
 
       <div className="ficha-cuerpo">
         <div className="ficha-contenido">
-          {paneles.map((p) => (
+          {paneles.map((p, i) => (
             <section
               key={p.campo}
               id={p.campo}
@@ -115,8 +143,16 @@ export function PestanasDeFicha({
               aria-labelledby={paneles.length > 1 ? `pestana-${p.campo}` : undefined}
               hidden={p.campo !== activa}
             >
-              <h2>{p.etiqueta}</h2>
+              <h2 tabIndex={-1}>{p.etiqueta}</h2>
               {p.contenido}
+              <FinDeSeccion
+                rotulo="Seguir leyendo la ficha"
+                anterior={vecino(paneles[i - 1])}
+                siguiente={vecino(paneles[i + 1])}
+                coleccion={coleccion}
+                documentoId={documentoId}
+                leidaAlEntrar={leidaAlEntrar}
+              />
             </section>
           ))}
         </div>

@@ -5,7 +5,8 @@ import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { ConmutadorVista } from './ConmutadorVista'
 import { BotonSalir } from './BotonSalir'
-import { ChevronDown, LayoutDashboard, LayoutGrid, UsersRound, Wrench, X, type LucideIcon } from 'lucide-react'
+import { ChevronDown, LayoutDashboard, LayoutGrid, Wrench, X } from 'lucide-react'
+import { IconoDeModulo } from './ui/IconoDeModulo'
 import { IDENTIDAD_DE_MODULO } from './ui/modulos'
 import { InsigniaMantencion } from './ui/InsigniaMantencion'
 import { ROTULO_PROXIMAMENTE } from '@/lib/modulosAnunciados'
@@ -35,15 +36,6 @@ export interface EntradaDeMenu {
    * sin enlace. No hay a dónde llevarlo, y un enlace que cae en «no disponible» promete lo que no cumple.
    */
   proximamente?: boolean
-}
-
-/** Los iconos de lo que no es un módulo pero vive en la barra («Equipo»). */
-const ICONO_AJENO_A_LOS_MODULOS: Record<string, LucideIcon> = { equipo: UsersRound }
-
-/** El icono del módulo, si lo tiene; un módulo nuevo sin identidad sale sin él. */
-function IconoDeModulo({ coleccion, tamano }: { coleccion: string; tamano: number }) {
-  const Icono = IDENTIDAD_DE_MODULO[coleccion]?.icono ?? ICONO_AJENO_A_LOS_MODULOS[coleccion]
-  return Icono ? <Icono size={tamano} aria-hidden="true" /> : null
 }
 
 /** La insignia ámbar de «Próximamente», la misma del módulo anunciado de la portada. */

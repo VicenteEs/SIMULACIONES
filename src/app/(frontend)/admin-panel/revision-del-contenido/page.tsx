@@ -39,8 +39,11 @@ import { TablaDeAuditoria } from './TablaDeAuditoria'
 import { TableroDeEquipo } from './TableroDeEquipo'
 import '../seguimiento.css'
 import './revision-del-contenido.css'
+import { tituloDePestana } from '@/lib/tituloDePestana'
 
 export const dynamic = 'force-dynamic'
+
+export const metadata = tituloDePestana('Revisión del contenido', 'panel')
 
 /**
  * Revisión del contenido (D-142), con el tablero de Penpot (P-007 E5, D-238).

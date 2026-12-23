@@ -28,10 +28,13 @@ import { cifra, variacion } from '@/lib/graficos'
 import { diasEntre, haceCuanto, ultimosYAnteriores } from '@/lib/series'
 import { clientePayload, conteosPorModulo, resumenDeComentarios } from './datos'
 import { actividadReciente, colaDelResumen, cuentasDelResumen, lecturasPorDia, publicadasEstaSemana } from './resumen'
-import { NOMBRE_DE_DESTINO } from './modulos'
+import { sitioEnPalabras } from './registro/rotulos'
 import './resumen.css'
+import { tituloDePestana } from '@/lib/tituloDePestana'
 
 export const dynamic = 'force-dynamic'
+
+export const metadata = tituloDePestana('Resumen', 'panel')
 
 const fecha = (valor: string | Date) =>
   new Date(valor).toLocaleDateString('es-CL', { day: '2-digit', month: 'short', year: 'numeric' })
@@ -618,7 +621,7 @@ export default async function ResumenAdmin() {
                       </td>
                       <td data-etiqueta="Módulo">
                         {r.coleccion ? (
-                          <span className="insignia insignia-neutra">{NOMBRE_DE_DESTINO[r.coleccion] ?? r.coleccion}</span>
+                          <span className="insignia insignia-neutra">{sitioEnPalabras(r.coleccion)}</span>
                         ) : (
                           '—'
                         )}

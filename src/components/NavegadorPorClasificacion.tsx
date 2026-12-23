@@ -13,6 +13,7 @@ import {
   type TipoAO,
 } from '@/atlas/clasificacionAO'
 import { coincideConLaClasificacion, leerCodigos, type CodigoLeido } from '@/atlas/codigosAO'
+import { RejillaPorTandas } from '@/components/RejillaPorTandas'
 import { TarjetaFicha } from '@/components/TarjetaFicha'
 
 /**
@@ -22,7 +23,9 @@ import { TarjetaFicha } from '@/components/TarjetaFicha'
  * **grupo** y, con la fractura ya definida, el **manejo** (placa, clavo, tornillos…).
  * Cada opción dice cuántas fichas hay detrás, y las que no tienen ninguna se ven
  * pero no se pueden pulsar: un callejón sin salida que se pudo evitar enseñando el
- * número antes.
+ * número antes. Los huesos sin fichas van juntos en un renglón (D-504): como
+ * botones apagados eran ocho de diez, y en el teléfono empujaban las técnicas que
+ * sí hay fuera de la pantalla.
  *
  * Reemplaza al listado como entrada del módulo, que no desaparece: queda debajo
  * como «Ver todas», porque de las 711 fichas importadas solo unas pocas traen un
@@ -91,6 +94,8 @@ export function NavegadorPorClasificacion({ fichas }: { fichas: FichaParaElNaveg
   )
 
   const hayFiltro = Boolean(e.hueso)
+  const huesos = HUESOS_AO.map((h) => ({ ...h, n: cuantas({ hueso: h.id }) }))
+  const huesosSinFichas = huesos.filter((h) => h.n === 0)
   // Los tres tipos en todos los segmentos: el asistente de fracturas solo sabe construir los simples en
   // los extremos, pero una ficha de una fractura articular (43-C) existe igual y se tiene que poder encontrar.
   const tiposDelSegmento = e.segmento ? TIPOS_AO : []
@@ -113,23 +118,25 @@ export function NavegadorPorClasificacion({ fichas }: { fichas: FichaParaElNaveg
       <p className="navegador-ao-nota">
         {conCodigo === 0
           ? 'Ninguna ficha trae todavía un código AO que se pueda leer: las que se escriban con su código (42-A2, 43-C…) aparecerán aquí.'
-          : `${conCodigo} de ${fichas.length} fichas traen un código AO. Las demás están en «Todas las técnicas», abajo.`}
+          : conCodigo === fichas.length
+            ? 'Del hueso al tipo de fractura. Cada opción dice cuántas técnicas hay.'
+            : `${conCodigo} de ${fichas.length} fichas traen un código AO. Las demás están en «Todas las técnicas», abajo.`}
       </p>
 
+      {/* Sin nada elegido no hay camino que enseñar: era una miga suelta que decía «Hueso». */}
+      {e.hueso ? (
       <ol className="navegador-ao-migas" aria-label="Lo que ha elegido">
         <li>
-          <button type="button" className={`miga${!e.hueso ? ' activa' : ''}`} onClick={() => setE(VACIA)}>
+          <button type="button" className="miga" onClick={() => setE(VACIA)}>
             Hueso
           </button>
         </li>
-        {e.hueso ? (
-          <li>
-            <ChevronRight size={14} aria-hidden="true" />
-            <button type="button" className={`miga${e.hueso && !e.segmento ? ' activa' : ''}`} onClick={() => afinar({ segmento: null, tipo: null, grupo: null, manejo: null })}>
-              {HUESOS_AO.find((h) => h.id === e.hueso)?.nombre}
-            </button>
-          </li>
-        ) : null}
+        <li>
+          <ChevronRight size={14} aria-hidden="true" />
+          <button type="button" className={`miga${!e.segmento ? ' activa' : ''}`} onClick={() => afinar({ segmento: null, tipo: null, grupo: null, manejo: null })}>
+            {HUESOS_AO.find((h) => h.id === e.hueso)?.nombre}
+          </button>
+        </li>
         {e.segmento ? (
           <li>
             <ChevronRight size={14} aria-hidden="true" />
@@ -153,24 +160,29 @@ export function NavegadorPorClasificacion({ fichas }: { fichas: FichaParaElNaveg
           </li>
         ) : null}
       </ol>
+      ) : null}
 
       {/* 1 · Hueso */}
-      {!e.hueso ? (
+      {!e.hueso && conCodigo > 0 ? (
         <>
           <h3 className="navegador-ao-paso">1 · Elija el hueso</h3>
           <ul className="navegador-ao-opciones">
-            {HUESOS_AO.map((h) => {
-              const n = cuantas({ hueso: h.id })
-              return (
+            {huesos
+              .filter((h) => h.n > 0)
+              .map((h) => (
                 <li key={h.id}>
-                  <button type="button" className="opcion-ao" disabled={n === 0} onClick={() => afinar({ hueso: h.id })}>
+                  <button type="button" className="opcion-ao" onClick={() => afinar({ hueso: h.id })}>
                     <span>{h.nombre}</span>
-                    <span className="opcion-ao-cuenta">{n}</span>
+                    <span className="opcion-ao-cuenta">{h.n}</span>
                   </button>
                 </li>
-              )
-            })}
+              ))}
           </ul>
+          {huesosSinFichas.length > 0 ? (
+            <p className="navegador-ao-nota navegador-ao-sin-fichas">
+              Todavía sin técnicas: {huesosSinFichas.map((h) => h.nombre).join(', ')}.
+            </p>
+          ) : null}
         </>
       ) : null}
 
@@ -280,20 +292,20 @@ export function NavegadorPorClasificacion({ fichas }: { fichas: FichaParaElNaveg
           {resultado.length === 0 ? (
             <p className="navegador-ao-nota">No hay técnicas con ese código todavía. «Empezar de nuevo» o mire «Todas las técnicas».</p>
           ) : (
-            <ul className="rejilla-fichas">
-              {resultado.map((d) => (
-                <li key={d.id}>
-                  <TarjetaFicha
-                    href={`/tecnica-ao/${d.id}`}
-                    titulo={d.titulo}
-                    codigo={d.codigo}
-                    borrador={d.borrador}
-                    leida={d.leida}
-                    accion="Ver técnica"
-                  />
-                </li>
-              ))}
-            </ul>
+            <RejillaPorTandas
+              key={JSON.stringify(e)}
+              fichas={resultado}
+              pintar={(d) => (
+                <TarjetaFicha
+                  href={`/tecnica-ao/${d.id}`}
+                  titulo={d.titulo}
+                  codigo={d.codigo}
+                  borrador={d.borrador}
+                  leida={d.leida}
+                  accion="Ver técnica"
+                />
+              )}
+            />
           )}
         </div>
       ) : null}

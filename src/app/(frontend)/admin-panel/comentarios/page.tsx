@@ -11,10 +11,13 @@ import { cifra, variacion } from '@/lib/graficos'
 import { TablaComentarios, type ComentarioDelPanel } from './TablaComentarios'
 import { SEMANAS_DEL_GRAFICO, leerTableroDeComentarios, type TableroDeComentarios } from './tablero'
 import './comentarios.css'
+import { tituloDePestana } from '@/lib/tituloDePestana'
 
 export const dynamic = 'force-dynamic'
 
-/** Cuántos comentarios trae el listado de una sola vez. */
+export const metadata = tituloDePestana('Comentarios', 'panel')
+
+/** Cuántos comentarios de cada estado trae el listado de una sola vez. */
 const TOPE = 500
 
 /**
@@ -54,19 +57,26 @@ export default async function PaginaComentarios() {
   // Las cifras de arriba se leen a la vez y por su cuenta (`tablero.ts`): de la
   // tabla entera y no de estos quinientos, y con su propio `null` si fallan, de
   // modo que una cifra que no se pudo contar no se lleva la bandeja consigo.
+  //
+  // Pendientes y resueltos van en dos consultas (D-494). Antes era una sola,
+  // con los 500 más recientes de cualquier estado: el día que hubiera más, los
+  // pendientes más viejos —los que más tiempo llevan esperando— quedaban fuera
+  // de la bandeja sin que nada lo dijera, y «Resolver todos» preguntaba por los
+  // que se veían y resolvía también los que no.
+  const leer = (estado: 'pendiente' | 'resuelto') =>
+    payload.find({
+      collection: 'comentarios',
+      where: { estado: { equals: estado } },
+      limit: TOPE,
+      sort: '-createdAt',
+      depth: 1,
+      overrideAccess: true,
+    })
   const [listado, tablero] = await Promise.all([
-    payload
-      .find({
-        collection: 'comentarios',
-        limit: TOPE,
-        sort: '-createdAt',
-        depth: 1,
-        overrideAccess: true,
-      })
-      .catch((error) => {
-        console.error('[panel] no se pudo leer la tabla de comentarios:', error)
-        return null
-      }),
+    Promise.all([leer('pendiente'), leer('resuelto')]).catch((error) => {
+      console.error('[panel] no se pudo leer la tabla de comentarios:', error)
+      return null
+    }),
     leerTableroDeComentarios(payload),
   ])
 
@@ -83,7 +93,10 @@ export default async function PaginaComentarios() {
     )
   }
 
-  const { docs } = listado
+  const [pendientes, resueltos] = listado
+  const docs = [...pendientes.docs, ...resueltos.docs].sort((a, b) =>
+    String(b.createdAt ?? '').localeCompare(String(a.createdAt ?? '')),
+  )
 
   const basicos: Omit<ComentarioDelPanel, 'fichaTitulo' | 'fichaEstado'>[] = docs.map((d) => {
     const c = d as unknown as Record<string, unknown>
@@ -168,7 +181,22 @@ export default async function PaginaComentarios() {
   // pinta la cabecera: así quedan debajo del título. El aviso iba antes de la
   // tabla y, con ella, por encima del título de la página.
   return (
-    <TablaComentarios comentarios={comentarios} puedeEliminar={esAdmin}>
+    <TablaComentarios comentarios={comentarios} puedeEliminar={esAdmin} pendientesEnTotal={pendientes.totalDocs}>
+      {pendientes.totalDocs > TOPE || resueltos.totalDocs > TOPE ? (
+        <div className="admin-aviso admin-aviso-atencion" role="status">
+          <strong>La bandeja no enseña todo.</strong>{' '}
+          {[
+            pendientes.totalDocs > TOPE
+              ? `De los ${cifra(pendientes.totalDocs)} pendientes se ven los ${cifra(TOPE)} más recientes; «Resolver todos» los resuelve todos, también los que no se ven.`
+              : null,
+            resueltos.totalDocs > TOPE
+              ? `De los ${cifra(resueltos.totalDocs)} resueltos se ven los ${cifra(TOPE)} más recientes; los anteriores siguen guardados.`
+              : null,
+          ]
+            .filter(Boolean)
+            .join(' ')}
+        </div>
+      ) : null}
       {modulosIlegibles.length > 0 ? (
         <div className="admin-aviso admin-aviso-atencion" role="status">
           <strong>No se pudieron leer los títulos de {modulosIlegibles.join(', ')}.</strong> Esas

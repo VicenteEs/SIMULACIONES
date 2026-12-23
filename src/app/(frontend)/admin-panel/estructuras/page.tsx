@@ -6,8 +6,11 @@ import { armarListado } from '@/lib/listadoDeEstructuras'
 import { clientePayload } from '../datos'
 import { PantallaDeEstructuras } from './PantallaDeEstructuras'
 import './estructuras.css'
+import { tituloDePestana } from '@/lib/tituloDePestana'
 
 export const dynamic = 'force-dynamic'
+
+export const metadata = tituloDePestana('Estructuras', 'panel')
 
 /**
  * El listado global de estructuras anatómicas (D-179, P-003 E8).

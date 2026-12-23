@@ -16814,6 +16814,131 @@ El abultamiento (`abultamientoEnLaEscena.ts`) es la última capa de lo que mueve
 
 *Desplegado en ved y en Contabo el 2026-12-22, junto con D-492, en `0f35032`* (pedido del dueño «realiza el comint y despliega»). Antes, la suite entera con la cobertura en una base desechable: 87 % de sentencias, sobre el umbral; fallan 14, las del entorno de Windows de siempre (7 del simulador por los fines de línea, 3 de respaldos y 4 que vencen bajo carga y pasan solas). ved terminó a las 05:39 (Chile); Contabo, de 05:41 a 05:47, con su respaldo previo cifrado (`base-20261222-054125`) sobre el verificado de las 03:00. Sin migración. Por fuera, en los dos: salud 200, las pestañas nuevas sin sesión llevan la redirección dentro (`NEXT_REDIRECT`), las cuatro direcciones viejas dan 307 a la nueva, el registro sin errores; en Contabo además 4 procesos, el ensayo de los casos bien y `sala.glb` sin cookie en 403. La nota de P-020 que estaba sin commitear salió aparte (`6b9c1e9`).
 
+### D-494 · 2026-12-22 · vigente · pedido del dueño · F1 y F4 de las fallas del 22 de diciembre
+**«Por revisar» cuenta en la base y va por páginas de 200, y «Comentarios» dice cuándo no enseña todos.**
+
+*Qué pasaba.* La bandeja leía las 1000 revisiones más antiguas y contaba esa lista: con 2671 en la cola de Contabo decía «1000 fichas en esta vista», mientras el Resumen y la barra decían 2671. Las 1671 más nuevas no salían hasta resolver las de delante, y nada lo avisaba. «Comentarios» tenía el mismo corte en 500, sin aviso.
+
+*Lo que cambia.* `revision/cola.ts` parte la cola en los tramos de su orden (devueltas suyas, devueltas del resto, pendientes suyas, pendientes del resto), cuenta cada uno en la base y sabe qué trozo de cuál cae en cada página. Las tres pestañas y «asignadas a usted» salen de esas cuentas. La página va en la dirección (`?pagina=2`). En Comentarios, la pregunta de «Resolver todos» dice los pendientes de la tabla entera, que es lo que resuelve.
+
+*Por qué en tramos.* El orden de la bandeja no es una columna: ordenar por `estado` en la base pone «devuelta» delante por orden alfabético, pero separa «en revisión» de «pendiente» y no sabe nada de lo asignado a quien mira.
+
+- (+) La cifra es la misma en la bandeja, el Resumen y la barra, y se llega a todas las fichas.
+- (−) Hasta cuatro cuentas más por visita. Son sobre una tabla de miles de filas.
+
+### D-495 · 2026-12-22 · vigente · pedido del dueño · F2 de las fallas del 22 de diciembre · completa D-236
+**Las fechas que se pintan en el navegador van en hora de Chile, y una prueba no deja olvidarlo.**
+
+*Qué pasaba.* La columna «Editada» de cada listado, las firmas del editor y el buzón de requisitos formateaban la fecha sin zona. Desde un equipo con otra hora, como el del dueño, una ficha editada a las 22:30 de Chile salía con el día siguiente. En el editor, además, el texto del servidor y el del navegador no coincidían y React volvía a dibujar la caja de revisión.
+
+*Lo que cambia.* `timeZone: 'America/Santiago'` en los tres sitios. `fechasEnElNavegador.test.ts` recorre los componentes `'use client'` y falla si uno formatea una fecha sin zona. Lee el código porque la falla no se ve en ninguna prueba que corra a la hora de Chile, y todas corren así.
+
+### D-496 · 2026-12-22 · vigente · pedido del dueño · F3 de las fallas del 22 de diciembre
+**Un identificador que no es un número de fila no se guarda, y si ya está guardado no deja sin título a los demás.**
+
+*Qué pasaba.* Los títulos de un módulo se piden en una sola consulta. Con un identificador que no es número, PostgreSQL la rechaza entera, y todas las fichas del módulo salían como «no se pudo leer el título» en Uso, en la página de cada cuenta y en Comentarios. Una cuenta de lector podía escribir esa fila llamando a la acción a mano. En los servidores no había ninguna.
+
+*Lo que cambia.* `src/lib/numeroDeFila.ts` dice qué es un número de fila (de 1 a 9 cifras). Las visitas y los comentarios lo exigen al guardar; los títulos y la presencia apartan los que no lo son antes de preguntar.
+
+### D-497 · 2026-12-22 · vigente · pedido del dueño · F5 de las fallas del 22 de diciembre
+**La compilación deja de meter el proyecto entero en la imagen.**
+
+*Qué pasaba.* El acceso al disco de `respaldosServidor.ts` y de la ruta de subidas usa rutas que la compilación no puede conocer, así que se cubría metiendo todo: 54 MB de `src/`, `scripts/`, el `Dockerfile` y los compose. Lo avisaba en cada compilación.
+
+*Lo que cambia.* `/*turbopackIgnore: true*/` en cada una de esas llamadas. La compilación sale sin avisos y `src/` baja de 54 a 5 MB.
+
+- (−) Quedan 230 archivos de `src/lib` que arrastran las páginas del atlas y del editor. No se sirven a nadie y no se persiguió más.
+- *Comprobado* en la compilación de la imagen, arrancada con una base desechable: subir una imagen (con sus tamaños), «Respaldar ahora» (el archivo se abre), las páginas del panel, los módulos, el atlas, el pabellón con y sin sesión y un PDF.
+
+### D-498 · 2026-12-22 · vigente · falla encontrada después del plan (F6)
+**Los listados de los módulos traen todas sus fichas, las pintan de 48 en 48 y al volver de una ficha están como se dejaron.**
+
+*Qué pasaba.* La biblioteca pedía 500 fichas y Técnica AO, Imágenes y el simulador, 200. Con las 1773 patologías y las 711 técnicas de Contabo, quien escribe veía «500 fichas» como si fueran todas, y el buscador, que filtra en el navegador sobre lo que llegó, no encontraba las demás ni por su nombre. Al residente aún no le afectaba porque solo ve lo publicado. Y al volver de una ficha con «atrás», el filtro se había perdido.
+
+*Lo que cambia.*
+- El tope pasa a 5000 (1000 en Examen físico), y si alguna vez se alcanza, la página lo dice (`AvisoDeListadoCortado`).
+- `RejillaPorTandas` pinta 48 tarjetas y un botón «Mostrar 48 más»: quinientas eran 2 MB de página. El filtro sigue trabajando sobre la lista entera.
+- «Todas las técnicas» tiene su buscador por nombre o código.
+- Los filtros y las tarjetas a la vista se guardan en `history.state` de esa pestaña. No van en la dirección ni en el almacenamiento del navegador: así no hay nada nuevo que contar en el aviso de privacidad.
+
+- (−) La lista entera viaja al navegador, aunque se pinte por tandas. Con miles de fichas publicadas habrá que filtrar en el servidor.
+
+### D-499 · 2026-12-22 · vigente · pedido del dueño · la lectura del residente
+**La ficha se lee en una hoja blanca, con renglones más cortos, y al terminar una sección se pasa a la siguiente sin volver arriba.**
+
+*De dónde sale.* El dueño pidió que el recorrido de quien lee sea «atractivo», «con buenos márgenes» y «cómodo». El texto iba suelto sobre el gris de la página, con renglones de 91 caracteres, los subtítulos de nivel 4 más pequeños que el texto y, al terminar cada sección, nada: para seguir había que subir hasta las pestañas.
+
+*Lo que cambia.*
+- **La hoja** (`.ficha-contenido`): fondo blanco, 40 y 48 px de margen, texto de 17 px con 1,7 de interlínea y 78 caracteres por renglón (`--medida: 58ch`; 68 `ch` de Inter eran 91 caracteres). En el teléfono va de borde a borde. Lectura de imágenes, que iba con letra de 15 px y sin hoja, usa la misma.
+- **La jerarquía**: títulos de 28, 22, 20 y 17 px, pegados a lo que titulan y lejos de lo anterior. Los títulos se reparten entre sus renglones en vez de dejar una palabra sola.
+- **El final de cada sección** (`FinDeSeccion`): «Anterior» y «Siguiente» con su nombre, y en la última, «Marcar como leída». Es la misma marca de la cabecera: la escribe solo `RastreadorActividad`, y los dos controles se hablan con avisos de la ventana (`avisoDeLectura.ts`). Lo mismo entre los pasos de una técnica.
+- **Las pestañas siguen a la vista** al bajar, y al cambiar de sección se va a su principio y no a la mitad.
+- **En el teléfono**, las tres acciones de la ficha caben en una fila («PDF» en vez de «Guardar PDF», con el nombre entero para el lector de pantalla), y desaparece una franja gris a la derecha de todas las páginas: era la sombra del menú cerrado.
+- **En papel**, la técnica empieza en la primera hoja: cada paso era indivisible y el primero saltaba entero a la segunda.
+
+- (+) La ficha entera se puede leer sin volver arriba ninguna vez.
+- (−) Las fichas son algo más largas: la de demostración, un 12 % en el escritorio.
+- (−) La hoja la usan también el PDF y la impresión. La primera versión sacaba en papel el título de la sección más grande que el de la ficha; se corrigió mirando el PDF, y ninguna prueba lo habría visto.
+
+### D-500 · 2026-12-22 · vigente · falla encontrada después del plan (F7) · completa D-169 y D-237
+**Un código AO con la letra del hueso (`2R3`, `2U1`, `4F2`) enlaza la ficha con su técnica, su caso y su imagen.**
+
+*Qué pasaba.* El compendio de 2018 separó el radio, el cúbito y el peroné con una letra. El atlas los escribe así desde D-169, pero `leerCodigoAO` solo entendía dos cifras. Una ficha con uno de esos códigos se quedaba sin «Continúe con», una técnica sin la imagen de su segmento y un caso de imágenes sin su ejercicio, y nada lo decía. En Contabo son 5 patologías: `2R1`, `2R1 / 2U1`, `2R2 / 2U2`, `2R3` y `2U1`.
+
+*Lo que cambia.* Se leen las formas con letra, también la antigua `22R`. `mismoSegmentoAO` decide qué enlaza con qué: un «23» de antes vale para el radio y para el cúbito, que entre sí no coinciden, y el peroné va aparte, porque «42» es la tibia y su clavo no es la cirugía de un `4F2`. El radio y el cúbito usan la tabla de tipos del antebrazo; el peroné no tiene tabla y por eso no lleva ejercicio. De paso, «42 abierta» deja de leerse como un 42-A.
+
+- (−) De un código doble (`2R1 / 2U1`) se sigue leyendo solo el primero.
+
+*Comprobado (D-494 a D-500).* Tipos limpios, lint sin errores, integración 415 de 415 y la cobertura en 87,2 % de sentencias. De unidad fallan 10, las del entorno de Windows de siempre: 7 del simulador por los fines de línea y 3 de respaldos. En el navegador, con una base desechable y las cuentas de lector y de administrador: los cinco módulos y las pantallas del panel sin errores en la consola, el paso entre secciones, la marca de lectura desde los dos sitios y tras recargar, el filtro al volver, la bandeja con 450 fichas, el escritorio y el teléfono, y el PDF de tres fichas. Sin migración y sin tocar el aviso de privacidad. **Sin desplegar todavía.**
+
+### D-501 · 2026-12-22 · vigente · pedido del dueño · revisión de toda la página · corrige D-492
+**En el teléfono, el botón «Menú» del panel vuelve a verse, y el panel llama a cada cosa por su nombre de ahora.**
+
+*Qué pasaba.* La cabecera del panel pasó a una tarjeta blanca y el botón «Menú» se quedó con el texto y el borde claros de cuando iba sobre el azul: blanco sobre blanco. En el teléfono es la única entrada a las 17 pantallas, y no se veía. Lo encontró el repaso de contraste (axe) en todas las pantallas del panel.
+
+*Lo que cambia.*
+- El botón lleva borde y texto oscuros.
+- «Actividad reciente» del Resumen decía `modelos-3d` o `instrumental`: ahora sale el nombre de cada colección, y una prueba (`rotulosDelRegistro`) falla si se añade una sin nombre.
+- Quedaban textos de antes de D-492 («Usuarios y roles», el enlace «Sistema») y plurales mal formados («2 comprobaciónes», «1 persona han abierto»).
+
+### D-502 · 2026-12-22 · vigente · pedido del dueño · revisión de toda la página
+**Cada pantalla tiene su nombre en la pestaña del navegador.**
+
+*Por qué.* Todas las de dentro se llamaban «Plataforma docente de traumatología». Con la técnica abierta al lado de su patología, que es como se estudia, las dos pestañas eran la misma; en el historial y en los marcadores, también.
+
+*Lo que cambia.* Lo propio va primero y la marca al final: «Fractura de tobillo · TraumaHub», «Uso · Panel · TraumaHub». El nombre de una ficha se lee con las mismas preguntas que hace su página (sesión, módulo y regla de lectura): a quien no pasa le sale el del módulo, porque el título viaja en el HTML aunque la página diga que no hay acceso. La página de una cuenta dice «Cuenta», sin el nombre de la persona. Una prueba falla si una página nueva no pone el suyo. Los títulos para los buscadores (D-474) no cambian.
+
+- (−) Una consulta más por ficha abierta, de un solo campo.
+- (+) No toca el aviso de privacidad: el contador de visitas ya quitaba el título antes de mandar nada.
+
+### D-503 · 2026-12-22 · vigente · pedido del dueño · revisión de toda la página
+**Hay un buscador de toda la plataforma, en la barra y con Ctrl+K.**
+
+*Por qué.* Cada módulo tenía el suyo y ninguno miraba en los demás. Quien repasaba el radio distal lo buscaba en la biblioteca, volvía, entraba a Técnica AO y lo buscaba otra vez.
+
+*Cómo queda.* Busca en los títulos, los códigos y los segmentos de los módulos que la cuenta ve. No distingue tildes, artículos ni plurales, y `42-A2`, `42a2` y `42 A2` son el mismo código. Primero sale el código exacto, después lo que casa por el título y al final lo que casa por el segmento. Intro abre el primero y las flechas recorren la lista.
+
+*Lo que se busca no sale del navegador.* El servidor manda el índice al abrir la caja, con la regla de lectura de la cuenta —un residente no recibe borradores ni módulos que no tiene—, y se filtra ahí. No se registra nada, así que el aviso de privacidad no cambia.
+
+- (−) No busca dentro del texto de las fichas, a propósito: «rodilla» devolvería media plataforma por menciones de paso.
+- (−) A quien ve los borradores le llega el índice entero (en Contabo, unas 2.700 fichas). Se pide solo al abrir la caja y vale diez minutos.
+
+### D-504 · 2026-12-22 · vigente · pedido del dueño · revisión de toda la página · continúa D-499
+**El recorrido del residente, un paso más corto, y la plataforma le habla de «usted» en todas partes.**
+
+- **Inicio.** Con una lectura a medias, el botón principal es «Seguir donde lo dejó» y abre la última ficha en su pestaña o su paso. El texto decía «Retome la lectura donde la dejó» y el botón llevaba a la biblioteca.
+- **Técnica AO.** Los huesos sin técnicas van en un renglón. Eran botones apagados que, en el teléfono, empujaban las técnicas que sí hay dos pantallas más abajo. Cambia lo que decía D-169 de enseñarlos todos; los segmentos y los tipos siguen igual, porque son tres o cuatro.
+- **Paso a paso, en el teléfono.** Se va el «Siguiente paso» de arriba: está al final del texto (D-499) y en la tira.
+- **Simulador, en el teléfono.** «Lo que va pasando» salía encima del lienzo y pegado al borde, porque se añadió después de la maqueta estrecha y nadie le dio sitio. Va tras el lienzo, que sube unos 100 px.
+- **Miga de pan, en el teléfono.** Un renglón, y con alto para el dedo.
+- **Trato.** La bienvenida, el ejercicio de clasificación, el buscador de maniobras y el aviso del PDF tuteaban. Con cuenta, «usted»; las páginas públicas siguen de «tú».
+- **Accesibilidad.** Enlaces del pie subrayados, los listados con el nivel de título que les faltaba, los puntos del carrusel de la portada con 24 px, y foco para la tabla del registro. De lo que marcaba axe queda el número decorativo de las tarjetas del inicio, y el nivel de título y el desplazamiento de la consola del simulador.
+- El « · » de un título ya no empieza renglón (`puntoPegado`).
+
+*Queda propuesto, sin hacer:* una página «Mi cuenta». Hoy un residente no puede cambiar su clave ni ver sus datos desde dentro.
+
+*Comprobado (D-501 a D-504).* Tipos limpios, lint sin errores e integración 415 de 415. De unidad fallan las 10 de siempre del entorno de Windows; otras 4 vencen bajo carga y pasan solas. En el navegador, con una base desechable y las cuentas de lector y de administrador: unas 25 pantallas en escritorio y teléfono, sin desbordes ni errores, y el buscador con teclado, con el dedo y desde el examen físico, en siete anchos de barra. Sin migración y sin tocar el aviso de privacidad. **Sin desplegar todavía.**
+
 ### O-014 · 2026-09-06 · alta · resuelta
 **Anotar el último acceso dejaba el inicio de sesión colgado varios minutos.**
 El gancho `afterLogin` escribía la fecha con `payload.update` sin pasarle el

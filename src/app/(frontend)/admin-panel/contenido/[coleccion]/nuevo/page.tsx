@@ -3,8 +3,13 @@ import { exigirPanelPara } from '@/app/(frontend)/admin-panel/acceso'
 import { camposDe, esColeccionEditable, esquemaDe, type Campo } from '@/admin/esquema'
 import { FormularioDocumento } from '@/components/admin/FormularioDocumento'
 import { contenidoNuevo } from '@/lib/textoRico'
+import { tituloDeLaColeccion } from '@/lib/tituloDeLaFicha'
 
 export const dynamic = 'force-dynamic'
+
+export async function generateMetadata({ params }: { params: Promise<{ coleccion: string }> }) {
+  return tituloDeLaColeccion((await params).coleccion, 'nuevo')
+}
 
 /**
  * Documento en blanco.

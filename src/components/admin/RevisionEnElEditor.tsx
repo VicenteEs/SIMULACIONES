@@ -43,6 +43,11 @@ import { PROFESIONES, tieneAlguna } from '@/lib/firmas'
  * hacer el formulario.
  */
 
+// Con la zona de Chile y en 24 horas, como las tablas de auditoría (D-493).
+// Esta caja se pinta en el servidor y se hidrata en el navegador: sin la zona,
+// un navegador con otra hora escribía otra fecha («21 dic, 10:30 p. m.» contra
+// «22 dic, 02:30 a. m.»), React lo daba por error y volvía a dibujar la caja
+// entera, y la firma salía con la hora de quien miraba.
 const fecha = (valor: string | null) =>
   valor
     ? new Date(valor).toLocaleString('es-CL', {
@@ -51,10 +56,16 @@ const fecha = (valor: string | null) =>
         year: 'numeric',
         hour: '2-digit',
         minute: '2-digit',
+        hourCycle: 'h23',
+        timeZone: 'America/Santiago',
       })
     : ''
 
-/** Cierra la frase con punto, salvo que ya acabe en uno: «10:10 p. m.» no lleva otro. */
+/**
+ * Cierra la frase con punto, salvo que ya acabe en uno. Nació por la hora de 12
+ * horas («10:10 p. m.» no lleva otro); desde que va en 24 horas lo que puede
+ * acabar en punto es el nombre de quien validó, como «Juan P.».
+ */
 const conPunto = (frase: string) => (frase.endsWith('.') ? frase : `${frase}.`)
 
 const CLASE_DE_ESTADO: Record<EstadoDeRevision, string> = {

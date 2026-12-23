@@ -25,6 +25,8 @@
  * `src/app/(frontend)/api/presencia/route.ts`.
  */
 
+import { esNumeroDeFila } from '@/lib/numeroDeFila'
+
 /** Cada cuánto late una pestaña con la ficha a la vista. */
 export const LATIDO_VISIBLE_MS = 15_000
 
@@ -236,7 +238,10 @@ export function leerLatido(cuerpo: unknown): Latido | null {
   const id = typeof c.id === 'string' || typeof c.id === 'number' ? String(c.id) : ''
   const pestana = typeof c.pestana === 'string' ? c.pestana : ''
   if (!/^[a-z0-9-]{1,40}$/.test(coleccion)) return null
-  if (!/^\d{1,12}$/.test(id)) return null
+  // Que quepa en la columna: con 12 cifras, `fichasDelLugar` preguntaba por un
+  // `id` que PostgreSQL no puede comparar con un `integer`, y la ruta daba un
+  // 500 en vez de «esa ficha no existe» (D-496).
+  if (!esNumeroDeFila(id)) return null
   if (!/^[A-Za-z0-9-]{8,64}$/.test(pestana)) return null
   return { coleccion, id, pestana, visible: c.visible !== false, salir: c.salir === true }
 }

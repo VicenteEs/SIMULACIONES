@@ -104,7 +104,7 @@ Barra lateral, grupo **«Trabajo»** (editores y administradores):
 | Pantalla | Para qué |
 |---|---|
 | «Resumen» | El estado de todo de un vistazo. Arriba, cuatro cifras con hacia dónde van: cuentas activas, fichas publicadas, fichas por revisar y aperturas de los últimos 7 días (las veces que se abrió una ficha). Debajo, las aperturas por día del último mes (residentes y equipo por separado), el contenido de cada módulo según su estado, **«Para hoy»** —lo que espera una acción suya, con un enlace a donde se atiende— y lo último que hizo el equipo. El editor ve solo lo suyo: contenido, cola y comentarios de sus módulos; en «Por revisar», la nota dice cuántas están sin asignar, que la barra lateral suma a las suyas. |
-| «Por revisar» | Las fichas en revisión de sus módulos: lo devuelto primero, después lo asignado a usted. Arriba, cuántas hay en cola, cuánto tardan de media en validarse, las validadas de la semana y las devueltas; debajo, las entradas y salidas de la cola por semana y la cola por módulo. Sección 5, «Fichas en revisión». |
+| «Por revisar» | Las fichas en revisión de sus módulos: lo devuelto primero, después lo asignado a usted. Arriba, cuántas hay en cola, cuánto tardan de media en validarse, las validadas de la semana y las devueltas; debajo, las entradas y salidas de la cola por semana y la cola por módulo. La lista va por páginas de 200. Sección 5, «Fichas en revisión». |
 | «Contenido» | Donde se escribe. Una tarjeta por módulo con sus fichas y qué parte está publicada, el **«Material de apoyo»**, las fichas creadas por mes y las editadas hace poco. Dentro de un módulo, las pestañas Todas, Publicadas, Validadas, Por revisar y Borradores filtran la lista de un clic. |
 | «Taller anatómico» | Armar preparaciones del atlas 3D para ponerlas en las fichas. |
 | «Comentarios» | Lo que los lectores escriben en las fichas: errores, sugerencias, correcciones. Sección 7. |
@@ -244,9 +244,16 @@ Cada uno se pliega (▾), se mueve (↑ ↓) y se quita (✕).
 | «Preparación anatómica» | Una pieza del atlas que el lector puede girar. Se arma antes en el taller. |
 | «Modelo 3D» | Un archivo `.glb` propio, con su encuadre inicial. |
 
+### Cómo la lee el residente
+
+El contenido va en una hoja blanca, con las pestañas siempre a la vista. Al final de cada sección están **«Anterior»** y
+**«Siguiente»**, con el nombre de la sección vecina, y al final de la última, **«Marcar como leída»**: es la misma marca que la casilla
+de arriba. En una técnica AO pasa lo mismo entre los pasos. En los listados, el filtro y la búsqueda se conservan al volver de una
+ficha con «atrás», y **«Mostrar 48 más»** sigue la lista.
+
 ### Guardar la ficha como PDF
 
-El botón **«Guardar PDF»** de cada ficha (biblioteca, técnica AO y lectura de imágenes) descarga el PDF directamente, sin diálogo de
+El botón **«Guardar PDF»** de cada ficha (biblioteca, técnica AO y lectura de imágenes; en el teléfono dice solo **«PDF»**) descarga el PDF directamente, sin diálogo de
 impresión: lo prepara el servidor, así que sale igual en cualquier navegador y en el teléfono. Mientras se prepara, el botón dice
 «preparando…»; tarda un par de segundos. El archivo lleva el nombre de la ficha (`traumahub-<título>.pdf`). El PDF sale
 en hoja A4 con el logotipo de TraumaHub, **quién lo emitió** (la cuenta con la que se entró), **quién firmó el contenido** (el médico y
@@ -1456,7 +1463,14 @@ sorpresas al publicar.
   por ahora». Sale una sola vez. Solo se ofrecen los recorridos de módulos que su
   cuenta ve y que no están en mantención. Las cuentas que ya habían entrado antes
   de que existiera no la ven.
-- **El inicio.** «Continúa leyendo» dice en qué pestaña de la patología o en qué
+- **El buscador.** Está en la barra de arriba (en el teléfono, la lupa) y se abre
+  también con Ctrl+K. Busca en todos los módulos a la vez, por el **título**, el
+  **código AO**, el **segmento** y el subtítulo (o lo que evalúa la maniobra); en el
+  texto de la ficha, no. Una ficha se
+  encuentra por lo que diga su título: escriba ahí la palabra que buscaría un
+  residente. A usted le salen también los borradores, marcados.
+- **El inicio.** Con una lectura a medias, el primer botón es «Seguir donde lo
+  dejó». «Continúe leyendo» dice en qué pestaña de la patología o en qué
   paso de la técnica AO se quedó, con el título que tenga **hoy**: si usted
   renombra un paso, la tarjeta dice el nombre nuevo. Si quita el paso o vacía la
   pestaña, la tarjeta deja de decirlo y abre la ficha arriba.
@@ -1470,7 +1484,9 @@ sorpresas al publicar.
   contenido pasa arriba de todo, sobre el título; el resto del contenido va en su
   orden. «Anterior» y «Siguiente» recorren el segmento en el orden en que usted
   las numeró.
-- **La técnica AO** va paso a paso. «Principio AO en juego» sale como «Principio
+- **La técnica AO** se elige por hueso, segmento y tipo, según el código de cada
+  ficha: un hueso sin ninguna sale solo nombrado, y una ficha sin código solo está
+  en «Todas las técnicas». Dentro, va paso a paso. «Principio AO en juego» sale como «Principio
   AO», y la nota del paso como **«Nota técnica»**: escríbala como consejo. Solo el
   paso a la vista carga su modelo 3D; un paso sin modelo enseña el recorte del
   hueso.
@@ -1752,7 +1768,7 @@ visible no la pide.
 | | Residente (lector) | Editor y administrador |
 |---|---|---|
 | Barra superior y menú del teléfono | Aparece con la insignia «Próximamente» y sin enlace | Aparece, con un icono de llave inglesa |
-| Portada | Tarjeta atenuada con «Próximamente», sin enlace y sin conteo ni «Continúa leyendo» | Con la tarjeta, marcada «En mantención» |
+| Portada | Tarjeta atenuada con «Próximamente», sin enlace y sin conteo ni «Continúe leyendo» | Con la tarjeta, marcada «En mantención» |
 | Una dirección escrita a mano o un enlace guardado | «Este módulo estará disponible próximamente» | Abre como siempre, con la marca junto al título |
 | Comentar o marcar como leída | No puede | Puede |
 | Avisos de «contenido nuevo» | No los recibe | Los recibe |

@@ -43,8 +43,11 @@ import { SeccionDeLectura } from './SeccionDeLectura'
 import '../seguimiento.css'
 import '../secciones.css'
 import './uso.css'
+import { tituloDePestana } from '@/lib/tituloDePestana'
 
 export const dynamic = 'force-dynamic'
+
+export const metadata = tituloDePestana('Uso', 'panel')
 
 /** Lo que cubren las cifras de lectura, y lo mismo antes, para la flecha. */
 const DIAS_DEL_PERIODO = 30
@@ -399,7 +402,7 @@ export default async function PaginaDeUso({
             <>
               {totalDocs} registro{totalDocs === 1 ? '' : 's'} de lectura · {personas.length}{' '}
               persona
-              {personas.length === 1 ? '' : 's'} han abierto alguna ficha
+              {personas.length === 1 ? ' ha' : 's han'} abierto alguna ficha
               {quien === 'todos' ? '' : ` (${QUIEN_EN_PALABRAS[quien]})`}
             </>
           ) : undefined

@@ -22,8 +22,14 @@ import { PasoAPaso, type PasoDelCaso } from '@/components/tecnica/PasoAPaso'
 import { FiguraDelSegmento, tieneFigura } from '@/components/FiguraDelSegmento'
 import { segmentoDeLaPlataforma } from '@/lib/clasificacionAO'
 import { delMismoSegmento } from '@/lib/delMismoSegmento'
+import { tituloDeLaFicha } from '@/lib/tituloDeLaFicha'
+import { puntoPegado } from '@/lib/tipografia'
 
 export const dynamic = 'force-dynamic'
+
+export async function generateMetadata({ params }: { params: Promise<{ id: string }> }) {
+  return tituloDeLaFicha('casos-ao', (await params).id)
+}
 
 /**
  * Un caso de técnica AO, paso a paso (P-007 E4, D-237): la cabecera con su
@@ -135,7 +141,7 @@ export default async function CasoAO({ params }: { params: Promise<{ id: string 
         <>
           {/* El número también aquí, aunque la barra de arriba ya lo diga: en
               papel salen todos los pasos seguidos y la barra no se imprime. */}
-          <h2 className="paso-a-paso-titulo">
+          <h2 className="paso-a-paso-titulo" tabIndex={-1}>
             <span className="paso-numero">
               Paso {i + 1} de {pasos.length}
             </span>
@@ -194,7 +200,7 @@ export default async function CasoAO({ params }: { params: Promise<{ id: string 
         <EyebrowDeModulo slug="casos-ao">
           {pasos.length > 0 ? `Técnica AO · ${pasos.length} ${pasos.length === 1 ? 'paso' : 'pasos'}` : 'Técnica AO'}
         </EyebrowDeModulo>
-        <h1>{caso.titulo as string}</h1>
+        <h1>{puntoPegado(caso.titulo as string)}</h1>
         <Rico valor={caso.procedimiento} className="entrada" />
         {caso.codigo ? (
           <div className="etiquetas">
@@ -224,6 +230,7 @@ export default async function CasoAO({ params }: { params: Promise<{ id: string 
         <PasoAPaso
           documentoId={id}
           pasos={pasosDelCaso}
+          leidaAlEntrar={lecturas.leida(id)}
           simulador={simulacion ? { href: simulacion.href, titulo: simulacion.titulo } : null}
         />
       )}

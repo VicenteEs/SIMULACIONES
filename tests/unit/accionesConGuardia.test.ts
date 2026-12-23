@@ -438,6 +438,8 @@ const GUARDIAS: Record<string, Clasificacion> = {
   // Cerrar los avisos de la barra (D-406): cada cuenta anota los suyos, y solo
   // los que de verdad le llegan.
   'avisos.ts:marcarAvisosLeidos': { guardia: 'sesion', argumentos: () => [['5'], '5'] },
+  // El índice del buscador general (D-503): lee, con la regla de lectura de la cuenta, y no recibe lo que se busca.
+  'buscador.ts:indiceDelBuscador': { guardia: 'sesion', argumentos: () => [] },
   // El latido de actividad (D-145): cualquier cuenta con sesión activa.
   'registro.ts:registrarLatidoDeActividad': { guardia: 'sesion', argumentos: () => ['/biblioteca'] },
   'actividad.ts:registrarVisita': { guardia: 'sesion', modulo: 'argumento', argumentos: (m) => [m, '12'] },

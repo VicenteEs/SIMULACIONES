@@ -30,7 +30,9 @@ import {
  * estado.
  */
 
-const FECHA = new Intl.DateTimeFormat('es-CL', { dateStyle: 'medium' })
+// El día de Chile, como el resto del panel: con la zona del navegador, una
+// propuesta de las 21:00 salía con el día siguiente en un equipo de Europa.
+const FECHA = new Intl.DateTimeFormat('es-CL', { dateStyle: 'medium', timeZone: 'America/Santiago' })
 const fechaDe = (iso: string) => (iso ? FECHA.format(new Date(iso)) : '')
 
 export function BuzonDeRequisitos({ esAdmin }: { esAdmin: boolean }) {

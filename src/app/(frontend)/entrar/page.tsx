@@ -9,7 +9,7 @@ import { FormularioEntrar } from './FormularioEntrar'
 export const dynamic = 'force-dynamic'
 
 export const metadata: Metadata = {
-  title: 'Entrar · Plataforma docente de traumatología',
+  title: 'Entrar · TraumaHub',
   robots: { index: false, follow: false },
 }
 

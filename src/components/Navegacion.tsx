@@ -11,6 +11,7 @@ import { modulosEnMantencion } from '@/lib/modulosEnMantencion'
 import { getPayload } from 'payload'
 import config from '@payload-config'
 import { avisosDeLaCuenta, type AvisoDeLaPlataforma } from '@/lib/avisosServidor'
+import { BuscadorGeneral } from './BuscadorGeneral'
 import { CampanaDeAvisos } from './CampanaDeAvisos'
 
 /**
@@ -135,6 +136,12 @@ export async function Navegacion({
             desplegable donde no (D-175). Antes la fila se desplazaba en horizontal y dos módulos quedaban fuera. */}
         <BarraDeModulos modulos={modulos} />
         <MenuDeModulos modulos={modulos} />
+
+        {/* También una sola vez, para las dos barras: en el teléfono queda en la lupa. La `key` tira el índice cuando cambia
+            lo que la cuenta puede ver —«ver como residente»—, o se quedaría con los borradores del administrador. */}
+        {efectivo?.activo ? (
+          <BuscadorGeneral key={`${simulando}:${modulos.map((m) => (m.proximamente ? '' : m.coleccion)).join()}`} />
+        ) : null}
 
         {/* Una sola vez, entre los módulos y lo de la derecha, y no dentro de
             cada una de las dos barras: el aviso nuevo se abre solo, y dos

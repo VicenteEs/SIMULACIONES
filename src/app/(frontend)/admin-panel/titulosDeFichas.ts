@@ -1,5 +1,6 @@
 import type { Payload } from 'payload'
 import { ESQUEMAS } from '@/admin/esquema'
+import { esNumeroDeFila } from '@/lib/numeroDeFila'
 
 /**
  * De qué ficha se habla, cuando lo único guardado es la colección y el número.
@@ -86,13 +87,23 @@ export async function leerTitulosDeFichas(
         return
       }
 
+      // Lo que no es un número de fila no se pregunta: no hay ficha con ese
+      // `id`, y meterlo en el `id in (…)` hacía que PostgreSQL rechazara la
+      // consulta entera (`22P02`), de modo que todas las fichas del módulo
+      // salían «no se pudo leer», también las que existen (D-496). Pasaba con
+      // una sola fila de `actividad` escrita a mano por la API: `documentoId` es
+      // texto libre.
+      const validos = Array.from(ids).filter(esNumeroDeFila)
+      for (const id of ids) if (!esNumeroDeFila(id)) estados.set(claveDeFicha(coleccion, id), { tipo: 'eliminada' })
+      if (validos.length === 0) return
+
       try {
         const { docs } = await payload.find({
           collection: coleccion as never,
-          where: { id: { in: Array.from(ids) } } as never,
+          where: { id: { in: validos } } as never,
           select: { [campo]: true } as never,
           depth: 0,
-          limit: ids.size,
+          limit: validos.length,
           overrideAccess: true,
         })
         const encontradas = new Map<string, Record<string, unknown>>()
@@ -102,7 +113,7 @@ export async function leerTitulosDeFichas(
           // sin el `String`, ninguna casaría y todas saldrían «eliminadas».
           encontradas.set(String(ficha.id), ficha)
         }
-        for (const id of ids) {
+        for (const id of validos) {
           const doc = encontradas.get(id)
           const titulo = doc?.[campo]
           estados.set(
@@ -116,7 +127,7 @@ export async function leerTitulosDeFichas(
         }
       } catch (error) {
         console.error(`[panel] no se pudieron leer los títulos de «${coleccion}»:`, error)
-        for (const id of ids) estados.set(claveDeFicha(coleccion, id), { tipo: 'ilegible' })
+        for (const id of validos) estados.set(claveDeFicha(coleccion, id), { tipo: 'ilegible' })
       }
     }),
   )

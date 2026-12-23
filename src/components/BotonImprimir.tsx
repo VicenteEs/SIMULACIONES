@@ -54,7 +54,7 @@ export function BotonImprimir({ pagina, documentoId }: { pagina: PaginaConPdf; d
       // clic, no durante, y con el archivo soltado al instante descarga nada.
       window.setTimeout(() => URL.revokeObjectURL(direccion), 60_000)
     } catch {
-      avisar('error', 'No se pudo preparar el PDF. Revisa la conexión y vuelve a intentarlo.')
+      avisar('error', 'No se pudo preparar el PDF. Revise la conexión y vuelva a intentarlo.')
     } finally {
       setPreparando(false)
     }
@@ -70,13 +70,19 @@ export function BotonImprimir({ pagina, documentoId }: { pagina: PaginaConPdf; d
       onClick={guardar}
       disabled={preparando}
       aria-busy={preparando}
+      aria-label={preparando ? 'Guardar PDF · preparando…' : 'Guardar PDF'}
     >
       {preparando ? (
         <LoaderCircle size={16} aria-hidden="true" className="boton-imprimir-girando" />
       ) : (
         <FileDown size={16} aria-hidden="true" />
       )}
-      {preparando ? 'Guardar PDF · preparando…' : 'Guardar PDF'}
+      {/* En el teléfono solo se ve «PDF»: con el verbo, las tres acciones de la ficha no caben en una fila y «Comentar»
+          caía sola a la segunda. El nombre entero lo lleva `aria-label`. */}
+      <span>
+        <span className="boton-imprimir-verbo">Guardar </span>
+        {preparando ? 'PDF · preparando…' : 'PDF'}
+      </span>
     </button>
   )
 }

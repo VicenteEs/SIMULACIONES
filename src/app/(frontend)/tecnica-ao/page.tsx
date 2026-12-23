@@ -7,12 +7,17 @@ import { cerradoPorMantencion, puedeVerModulo, type UsuarioSesion } from '@/acce
 import { modulosEnMantencion } from '@/lib/modulosEnMantencion'
 import { SinAcceso, ModuloNoDisponible, SinAccesoAlModulo, Vacio } from '@/components/Estados'
 import { CabeceraDeModulo, claseDeModulo } from '@/components/Cabeceras'
-import { TarjetaFicha } from '@/components/TarjetaFicha'
-import { NavegadorPorClasificacion } from '@/components/NavegadorPorClasificacion'
+import { NavegadorPorClasificacion, type FichaParaElNavegador } from '@/components/NavegadorPorClasificacion'
+import { TodasLasTecnicas } from '@/components/tecnica/TodasLasTecnicas'
+import { AvisoDeListadoCortado } from '@/components/AvisoDeListadoCortado'
+import { TOPE_DEL_LISTADO } from '@/lib/listadosDeModulo'
 import { lecturasDelResidente } from '@/lib/lecturas'
 import { Plus } from 'lucide-react'
+import { tituloDePestana } from '@/lib/tituloDePestana'
 
 export const dynamic = 'force-dynamic'
+
+export const metadata = tituloDePestana('Técnica AO')
 
 export default async function Listado() {
   const { activo, usuario, rolReal, usuarioEfectivo } = await obtenerSesion()
@@ -50,7 +55,7 @@ export default async function Listado() {
     collection: 'casos-ao',
     overrideAccess: false,
     user: usuarioEfectivo as never,
-    limit: 200,
+    limit: TOPE_DEL_LISTADO,
     // Solo lo que pinta la tarjeta, y sin poblar relaciones (D-128). Sin esto
     // viajaba cada documento entero, con sus relaciones a dos niveles, para
     // enseñar un código y un nombre.
@@ -68,6 +73,17 @@ export default async function Listado() {
     'casos-ao',
     resultado.docs.map((d) => d.id),
   )
+
+  // Una sola lista para el navegador y para «Todas las técnicas»: son los mismos datos, y pasada dos veces la misma
+  // referencia viaja una.
+  const fichas: FichaParaElNavegador[] = resultado.docs.map((d) => ({
+    id: d.id,
+    titulo: d.titulo as string,
+    codigo: (d.codigo as string) ?? null,
+    tratamiento: (d.tratamiento as string) ?? null,
+    borrador: d._status === 'draft',
+    leida: lecturas.leida(d.id),
+  }))
 
   return (
     <main className={claseDeModulo('casos-ao')}>
@@ -98,34 +114,12 @@ export default async function Listado() {
         />
       ) : (
         <>
+        <AvisoDeListadoCortado total={resultado.totalDocs} mostradas={resultado.docs.length} />
         {/* Buscar por clasificación AO, como en AO Surgery Reference (D-169, E6). Reemplaza al listado
             como entrada del módulo; el listado sigue debajo, porque casi ninguna de las fichas
             importadas trae un código que se pueda leer y no por eso dejan de ser una técnica. */}
-        <NavegadorPorClasificacion
-          fichas={resultado.docs.map((d) => ({
-            id: d.id,
-            titulo: d.titulo as string,
-            codigo: (d.codigo as string) ?? null,
-            tratamiento: (d.tratamiento as string) ?? null,
-            borrador: d._status === 'draft',
-            leida: lecturas.leida(d.id),
-          }))}
-        />
-        <h2 className="navegador-ao-titulo navegador-ao-todas">Todas las técnicas</h2>
-        <ul className="rejilla-fichas">
-          {resultado.docs.map((d) => (
-            <li key={d.id}>
-              <TarjetaFicha
-                href={`/tecnica-ao/${d.id}`}
-                titulo={d.titulo as string}
-                codigo={(d.codigo as string) ?? null}
-                borrador={d._status === 'draft'}
-                leida={lecturas.leida(d.id)}
-                accion="Ver técnica"
-              />
-            </li>
-          ))}
-        </ul>
+        <NavegadorPorClasificacion fichas={fichas} />
+        <TodasLasTecnicas fichas={fichas} />
         </>
       )}
     </main>

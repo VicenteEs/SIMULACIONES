@@ -8,8 +8,11 @@ import { diaEnChile, estadoDelPlazo, etapaDelBloqueo, type EtapaDelBloqueo, type
 import { clientePayloadDeTodas } from '../datos'
 import { PanelDeInstituciones, type InstitucionDelPanel } from './PanelDeInstituciones'
 import './instituciones.css'
+import { tituloDePestana } from '@/lib/tituloDePestana'
 
 export const dynamic = 'force-dynamic'
+
+export const metadata = tituloDePestana('Instituciones', 'panel')
 
 /** Más que esto no se lista de una vez. Llegar cerca es otro problema. */
 const TOPE = 1000

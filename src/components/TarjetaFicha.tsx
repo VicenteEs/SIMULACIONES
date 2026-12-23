@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 import Link from 'next/link'
 import { ArrowRight, CircleCheck } from 'lucide-react'
+import { puntoPegado } from '@/lib/tipografia'
 
 /**
  * La tarjeta de una ficha en los listados y en «Continúa leyendo».
@@ -56,7 +57,7 @@ export function TarjetaFicha({
           {borrador ? <span className="borrador">Borrador</span> : null}
         </div>
       ) : null}
-      <h3>{titulo}</h3>
+      <h3>{puntoPegado(titulo)}</h3>
       {resumen ? <p>{resumen}</p> : null}
       <div className="tarjeta-ficha-pie">
         <span className="tarjeta-ficha-accion">

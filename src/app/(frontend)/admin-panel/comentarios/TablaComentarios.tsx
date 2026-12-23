@@ -116,10 +116,16 @@ const iniciales = (nombre: string | null) =>
 export function TablaComentarios({
   comentarios,
   puedeEliminar,
+  pendientesEnTotal,
   children,
 }: {
   comentarios: ComentarioDelPanel[]
   puedeEliminar: boolean
+  /**
+   * Los pendientes de la tabla entera, no solo de esta lista: «Resolver todos»
+   * los resuelve todos, y la pregunta tiene que decir cuántos son (D-494).
+   */
+  pendientesEnTotal?: number
   /**
    * Lo que va entre la cabecera y la bandeja: los avisos y el tablero de
    * cifras, que pinta la página en el servidor. Llega ya hecho, como hijos, y
@@ -166,7 +172,7 @@ export function TablaComentarios({
     })
   }, [comentarios, estado, modulo, busqueda])
 
-  const pendientes = comentarios.filter((c) => c.estado === 'pendiente').length
+  const pendientes = pendientesEnTotal ?? comentarios.filter((c) => c.estado === 'pendiente').length
 
   const ejecutar = (
     tarea: () => Promise<{ exito: boolean; mensaje?: string }>,

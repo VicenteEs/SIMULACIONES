@@ -10,8 +10,11 @@ import { tableroDeCuentas } from './tablero'
 import { etiquetaDeEtapa } from '@/lib/solicitudDeCuenta'
 import { esProfesion } from '@/lib/firmas'
 import { codigoDeLaInstitucion, estadoDelCupo, rutaDeInvitacion } from '@/lib/invitacionesServidor'
+import { tituloDePestana } from '@/lib/tituloDePestana'
 
 export const dynamic = 'force-dynamic'
+
+export const metadata = tituloDePestana('Usuarios y permisos', 'panel')
 
 /** Cuántas cuentas ya revisadas se leen para la tabla. */
 const TOPE_DE_CUENTAS = 500

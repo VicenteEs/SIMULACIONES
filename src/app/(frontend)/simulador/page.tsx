@@ -8,13 +8,18 @@ import { modulosEnMantencion } from '@/lib/modulosEnMantencion'
 import { SinAcceso, ModuloNoDisponible, SinAccesoAlModulo, Vacio } from '@/components/Estados'
 import { CabeceraDeModulo, claseDeModulo } from '@/components/Cabeceras'
 import { TarjetaFicha } from '@/components/TarjetaFicha'
+import { AvisoDeListadoCortado } from '@/components/AvisoDeListadoCortado'
+import { TOPE_DEL_LISTADO } from '@/lib/listadosDeModulo'
 import { lecturasDelResidente } from '@/lib/lecturas'
 import { codigoDelCaso } from '@/lib/casoQuirurgico'
 import { segmentoDeLaPlataforma } from '@/lib/clasificacionAO'
 import { FiguraDelSegmento, tieneFigura } from '@/components/FiguraDelSegmento'
 import { Plus } from 'lucide-react'
+import { tituloDePestana } from '@/lib/tituloDePestana'
 
 export const dynamic = 'force-dynamic'
+
+export const metadata = tituloDePestana('Simulador quirúrgico')
 
 export default async function Listado() {
   const { activo, usuario, rolReal, usuarioEfectivo } = await obtenerSesion()
@@ -48,7 +53,7 @@ export default async function Listado() {
     collection: 'cirugias',
     overrideAccess: false,
     user: usuarioEfectivo as never,
-    limit: 200,
+    limit: TOPE_DEL_LISTADO,
     // Solo lo que pinta la tarjeta (D-128). Sin esto viajaba cada documento
     // entero, con sus relaciones a dos niveles, para enseñar un código y un
     // nombre.
@@ -105,6 +110,10 @@ export default async function Listado() {
           accion={puedeCrear ? 'Crear el primero' : undefined}
         />
       ) : (
+        <>
+        <AvisoDeListadoCortado total={resultado.totalDocs} mostradas={resultado.docs.length} />
+        {/* Las tarjetas son `h3`: sin un `h2` encima, quien recorre la página por títulos se salta un nivel. */}
+        <h2 className="sr-only">Casos</h2>
         <ul className="rejilla-fichas">
           {resultado.docs.map((d) => {
             const codigo = codigoDelCaso(d as never)
@@ -136,6 +145,7 @@ export default async function Listado() {
             )
           })}
         </ul>
+        </>
       )}
     </main>
   )

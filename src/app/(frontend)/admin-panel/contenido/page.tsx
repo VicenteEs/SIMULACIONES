@@ -39,8 +39,11 @@ import {
   resumenDeApoyo,
 } from './tablero'
 import './contenido.css'
+import { tituloDePestana } from '@/lib/tituloDePestana'
 
 export const dynamic = 'force-dynamic'
+
+export const metadata = tituloDePestana('Contenido', 'panel')
 
 /**
  * El icono de cada colección de apoyo. Un mapa y no un campo del esquema: el

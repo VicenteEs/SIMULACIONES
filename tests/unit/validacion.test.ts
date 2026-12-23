@@ -6,6 +6,7 @@ import {
   exigirContrasena,
   exigirCorreo,
   exigirIdentificador,
+  exigirNumeroDeFila,
   exigirRol,
   exigirSlugDeModulo,
   exigirTexto,
@@ -64,6 +65,24 @@ describe('identificadores', () => {
   it('rechaza lo que podría salirse de una ruta o de una consulta', () => {
     for (const valor of ['../../.env', '1 or 1=1', '', 0, -3, 1.5, null]) {
       expect(() => exigirIdentificador(valor), String(valor)).toThrow()
+    }
+  })
+})
+
+describe('números de fila', () => {
+  // Lo que se guarda en `documentoId` acaba en un `id in (…)` contra la tabla
+  // del módulo: lo que PostgreSQL no pueda comparar con un `integer` tumba la
+  // consulta entera (D-496).
+  it('acepta un entero positivo que quepa en la columna, y lo deja sin ceros delante', () => {
+    expect(exigirNumeroDeFila(7)).toBe('7')
+    expect(exigirNumeroDeFila('12')).toBe('12')
+    expect(exigirNumeroDeFila('007')).toBe('7')
+    expect(exigirNumeroDeFila('2147483647')).toBe('2147483647')
+  })
+
+  it('rechaza letras, ceros, negativos y lo que no cabe', () => {
+    for (const valor of ['abc', 'ficha-1', '12a', '', '0', 0, -3, 1.5, '2147483648', '99999999999', null, undefined]) {
+      expect(() => exigirNumeroDeFila(valor), String(valor)).toThrow()
     }
   })
 })

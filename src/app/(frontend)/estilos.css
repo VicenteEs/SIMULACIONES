@@ -121,6 +121,12 @@
   --t-xl: 28px;
   --t-2xl: clamp(30px, 4vw, 40px);
 
+  /* El ancho de un texto que se lee de corrido: 58 `ch` de Inter son unos 78
+     caracteres. Estaba escrito a mano en seis reglas, con 62, 66 y 68, y 68 `ch`
+     no son 68 caracteres sino 91: la línea era tan larga que al volver al
+     margen se perdía el renglón (D-499). */
+  --medida: 58ch;
+
   /* Radios: el de 4 px se veía anticuado en botones y campos. */
   --r-sm: 6px;
   --r: 8px;
@@ -214,6 +220,9 @@ body > main, body > .contenido-principal { flex: 1 0 auto; width: 100%; }
    leía los títulos de bloque como los importantes. */
 h1, h2, h3, h4 { margin: 0; letter-spacing: -0.022em; font-weight: 650; }
 h1 { font-size: var(--t-2xl); line-height: 1.12; }
+/* Repartidos entre los renglones: «Osteosíntesis de radio distal con placa /
+   volar» dejaba una palabra sola debajo de un título de 40 px. */
+h1, h2, h3 { text-wrap: balance; }
 h2 { font-size: var(--t-lg); line-height: 1.25; }
 h3 { font-size: var(--t-md); line-height: 1.3; }
 h4 { font-size: var(--t-base); line-height: 1.35; }
@@ -229,7 +238,7 @@ a { color: var(--marca); }
   letter-spacing: 0.1em; text-transform: uppercase; color: var(--mudo);
 }
 .lead { font-size: var(--t-lectura); color: var(--pizarra); line-height: 1.6; }
-.entrada { font-size: var(--t-lectura); color: var(--pizarra); margin: 0 0 var(--e-6); max-width: 62ch; }
+.entrada { font-size: var(--t-lectura); color: var(--pizarra); margin: 0 0 var(--e-6); max-width: var(--medida); }
 .titulo-seccion { margin: var(--e-2) 0 var(--e-5); }
 /* La nota al pie de una sección («no es una calificación», «la decisión es
    del cirujano»). Se llamaba `.aviso`, y la consola pintaba con ese mismo
@@ -249,6 +258,8 @@ main { max-width: 1120px; margin: 0 auto; padding: var(--e-10) var(--e-6) var(--
    `top` de las barras pegajosas de más abajo y en el `scroll-margin-top` de las pestañas, y agrandar el logotipo
    obligaba a acordarse de los cuatro. Ahora todo cuelga de esta variable. */
 :root { --alto-barra: 76px; }
+/* Y el de la tira de pestañas de la ficha, que desde D-499 se queda pegada debajo de la barra también en el escritorio. */
+:root { --alto-pestanas: 52px; }
 .barra { background: var(--tinta); color: var(--sobre-tinta-1); position: sticky; top: 0; z-index: var(--z-barra); border-bottom: 1px solid var(--marino-1); }
 .barra-interior { max-width: 1680px; margin: 0 auto; padding: 0 var(--e-6); height: var(--alto-barra); display: flex; align-items: center; gap: var(--e-6); }
 /* La marca va dentro de un rectángulo blanco de esquinas redondeadas (petición del dueño): el libro del logotipo es azul
@@ -378,6 +389,70 @@ main { max-width: 1120px; margin: 0 auto; padding: var(--e-10) var(--e-6) var(--
 .barra-interior .campana-de-avisos ~ .barra-derecha,
 .barra-interior .campana-de-avisos ~ .barra-movil { margin-left: 0; }
 .campana-boton { position: relative; padding: 0 var(--e-3); }
+
+/* ---------- buscador general (D-503) ----------
+   En la barra parece un campo y es un botón: abre la caja donde se escribe. Es el primero del grupo de la derecha, así
+   que el margen automático pasa a él. */
+.buscador-boton {
+  display: inline-flex; align-items: center; gap: var(--e-2);
+  flex: 0 1 230px; min-width: 0; min-height: 40px; margin-left: auto; padding: 0 var(--e-2) 0 var(--e-3);
+  color: var(--sobre-tinta-2); font: inherit; font-size: var(--t-sm); text-align: left;
+  background: var(--sobre-tinta-velo); border: 1px solid var(--sobre-tinta-borde); border-radius: var(--r-full);
+  cursor: pointer; white-space: nowrap;
+  transition: color var(--dur-rapida) ease, border-color var(--dur-rapida) ease, background-color var(--dur-rapida) ease;
+}
+.buscador-boton:hover { color: var(--superficie); border-color: var(--sobre-tinta-borde-fuerte); background: var(--sobre-tinta-velo-2); }
+.buscador-boton svg { flex: none; }
+.buscador-boton-texto { flex: 1; }
+.buscador-boton-atajo {
+  padding: 2px var(--e-2); font: inherit; font-size: var(--t-xs); color: var(--sobre-tinta-2);
+  border: 1px solid var(--sobre-tinta-borde); border-radius: var(--r-full);
+}
+/* Donde se ve la fila entera de módulos no sobra sitio para algo con forma de campo: con el botón ancho, a quien tiene
+   además «Panel» y «Ver como residente» se le cortaba el último módulo. */
+@media (min-width: 1680px) { .buscador-boton { flex: none; padding-right: var(--e-3); } }
+@media (max-width: 1200px) { .buscador-boton { flex: none; padding-right: var(--e-3); } }
+@media (min-width: 1680px), (max-width: 1200px) { .buscador-boton-atajo { display: none; } }
+@media (max-width: 1000px) {
+  .buscador-boton { width: 44px; padding: 0; justify-content: center; }
+  .buscador-boton-texto { display: none; }
+}
+.barra-interior .buscador-boton ~ .campana-de-avisos,
+.barra-interior .buscador-boton ~ .barra-derecha,
+.barra-interior .buscador-boton ~ .barra-movil { margin-left: 0; }
+
+/* Anclada arriba y no centrada: el alto cambia con cada letra, y centrada el campo se movía mientras se escribía. */
+.admin-modal-backdrop:has(.buscador) { align-items: flex-start; padding-top: min(12vh, 110px); }
+.buscador { display: grid; gap: var(--e-3); }
+.buscador-campo { position: relative; display: flex; align-items: center; }
+.buscador-campo svg { position: absolute; left: var(--e-4); color: var(--mudo); pointer-events: none; }
+/* 16 px como poco: por debajo, el teléfono amplía la página al tocar el campo. */
+.buscador-campo input {
+  width: 100%; min-height: 50px; padding: 0 var(--e-4) 0 calc(var(--e-4) + 30px);
+  font: inherit; font-size: max(16px, var(--t-md)); color: var(--tinta);
+  background: var(--superficie); border: 1px solid var(--linea-fuerte); border-radius: var(--r-lg);
+}
+.buscador-campo input:focus { outline: 2px solid var(--marca); outline-offset: 1px; border-color: var(--marca); }
+.buscador-cuenta { margin: 0; font-size: var(--t-sm); color: var(--pizarra); }
+.buscador-resultados { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; max-height: max(220px, calc(88vh - 300px)); overflow-y: auto; overscroll-behavior: contain; }
+.buscador-resultados a {
+  display: flex; align-items: center; gap: var(--e-3);
+  min-height: 56px; padding: var(--e-2) var(--e-3);
+  color: var(--tinta); text-decoration: none; border-radius: var(--r-lg);
+}
+.buscador-resultados a:hover, .buscador-resultados a:focus-visible { background: var(--papel); }
+.buscador-resultado-texto { flex: 1; min-width: 0; display: grid; gap: 1px; }
+.buscador-resultado-titulo { font-weight: 600; line-height: 1.35; overflow-wrap: anywhere; }
+.buscador-resultado-detalle { font-size: var(--t-sm); color: var(--pizarra); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.buscador-resultados .codigo, .buscador-resultados .borrador { flex: none; }
+@media (max-width: 640px) {
+  .admin-modal-backdrop:has(.buscador) { padding: var(--e-3); }
+  .admin-modal-backdrop:has(.buscador) .admin-modal { padding: var(--e-5) var(--e-4); }
+  .buscador-resultados { max-height: none; }
+  .buscador-resultados a { padding-inline: var(--e-1); }
+  /* En un renglón solo cabía el nombre del módulo. */
+  .buscador-resultado-detalle { white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+}
 .campana-insignia {
   position: absolute; top: -4px; right: -4px;
   min-width: 18px; height: 18px; padding: 0 5px;
@@ -460,6 +535,14 @@ main { max-width: 1120px; margin: 0 auto; padding: var(--e-10) var(--e-6) var(--
 .miga a:hover { text-decoration: underline; }
 .miga-separador { color: var(--linea-fuerte); flex: none; }
 .miga-actual { color: var(--pizarra); }
+/* En el teléfono, un renglón: el título de la ficha partía la miga en dos o tres líneas para repetir lo que dice el
+   `h1` de justo debajo. Lo que no cabe se corta con puntos, y cada paso se deja pulsar con el dedo. */
+@media (max-width: 640px) {
+  .miga { flex-wrap: nowrap; margin-block: calc(var(--e-2) * -1) var(--e-2); }
+  .miga a, .miga-actual { min-width: 0; line-height: 40px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  /* Se encoge primero donde se está, que ya lo dice el título; el camino de vuelta, solo si aun así no cabe. */
+  .miga-actual { flex-shrink: 1000; min-width: 3em; }
+}
 
 /* La cabecera común de los cinco listados: miga, el módulo en su color, el
    título y la entradilla. Cada listado tenía la suya, y tres no tenían miga. */
@@ -477,7 +560,7 @@ main { max-width: 1120px; margin: 0 auto; padding: var(--e-10) var(--e-6) var(--
 
 /* ---------- cabecera de ficha ---------- */
 .cabecera-ficha { border-bottom: 1px solid var(--linea); padding-bottom: var(--e-5); margin-bottom: var(--e-8); }
-.cabecera-ficha h1 { margin: var(--e-2) 0 var(--e-2); max-width: 30ch; }
+.cabecera-ficha h1 { margin: var(--e-2) 0 var(--e-2); max-width: 36ch; }
 .cabecera-ficha .entrada { margin: 0 0 var(--e-3); }
 .etiquetas { display: flex; gap: var(--e-2); flex-wrap: wrap; align-items: center; margin-top: var(--e-3); }
 /* El código de la ficha: el mismo en el listado y en la ficha. Antes eran dos
@@ -557,7 +640,7 @@ main { max-width: 1120px; margin: 0 auto; padding: var(--e-10) var(--e-6) var(--
 .tarjeta-ficha p {
   margin: 0;
   color: var(--pizarra);
-  font-size: var(--t-sm);
+  font-size: var(--t-base);
   line-height: 1.5;
   display: -webkit-box;
   -webkit-line-clamp: 3;
@@ -596,25 +679,75 @@ main { max-width: 1120px; margin: 0 auto; padding: var(--e-10) var(--e-6) var(--
 /* Cada sección lleva un <h2> de verdad, de 22 px, y encima el rótulo pequeño
    del módulo como antetítulo. Antes el <h2> era ese rótulo de 11,5 px, y el
    <h3> de los bloques, a 17 px, se leía como el título importante. */
-.ficha-seccion { margin-bottom: var(--e-12); scroll-margin-top: calc(var(--alto-barra) + 20px); }
+.ficha-seccion { margin-bottom: var(--e-12); scroll-margin-top: calc(var(--alto-barra) + var(--alto-pestanas) + 20px); }
 .ficha-seccion > h2 {
   font-size: var(--t-lg); margin-bottom: var(--e-5); padding-bottom: var(--e-3);
   border-bottom: 1px solid var(--linea);
 }
+/* El foco llega a estos títulos por código, al pasar de sección: el anillo
+   sobra con el ratón y se queda con el teclado. */
+.ficha-seccion > h2:focus:not(:focus-visible), .paso-a-paso-titulo:focus:not(:focus-visible) { outline: none; }
 .pestana-eyebrow { display: block; margin-bottom: var(--e-1); color: var(--acento, var(--marca)); }
 .bloque { margin-bottom: var(--e-8); }
 .bloque h3 { font-size: var(--t-md); margin-bottom: var(--e-3); }
-/* El cuerpo de lectura a 17 px y a unos 68 caracteres por línea: la ficha se
-   lee de corrido, a veces en una tableta a un metro de distancia. */
-.ficha-contenido { min-width: 0; font-size: var(--t-lectura); line-height: 1.65; }
-.ficha-contenido .bloque p, .ficha-contenido .lista-clinica { max-width: 68ch; }
-.bloque p { max-width: 68ch; }
-.lista-clinica { padding-left: var(--e-5); max-width: 68ch; }
-.lista-clinica li { margin-bottom: var(--e-2); }
+
+/* La hoja de lectura (D-499). El texto clínico iba suelto sobre el gris de la
+   página, con el mismo fondo que los márgenes; en una hoja blanca con su propio
+   aire se ve dónde empieza y dónde acaba lo que hay que leer, y el contraste
+   sube. A 17 px con 1,7 de interlínea, y la medida de `--medida`. */
+.ficha-contenido {
+  min-width: 0; font-size: var(--t-lectura); line-height: 1.7;
+  background: var(--superficie); border: 1px solid var(--linea-suave); border-radius: var(--r-xl);
+  box-shadow: var(--sombra-1); padding: var(--e-10) var(--e-12);
+}
+.ficha-contenido > .ficha-seccion { margin-bottom: 0; }
+.ficha-contenido > .ficha-seccion > h2 { font-size: var(--t-xl); margin-bottom: var(--e-6); padding-bottom: var(--e-4); }
+
+/* El ritmo del texto escrito por un autor, igual en la ficha, en un paso y en
+   una maniobra: el párrafo se separa más que el renglón, y el título queda
+   pegado a lo que titula y lejos de lo anterior. Un subtítulo de nivel 4 medía
+   15 px sobre un texto de 17: se leía como una nota y no como un título. */
+.ficha-contenido p, .bloque p { max-width: var(--medida); margin-bottom: 1.1em; text-wrap: pretty; }
+.ficha-contenido .bloque h3 { font-size: 20px; margin: 0 0 var(--e-3); }
+.ficha-contenido .bloque :is(p, ul, ol, blockquote) + :is(h2, h3, h4) { margin-top: 1.7em; }
+.ficha-contenido .bloque h2 { font-size: var(--t-lg); margin-bottom: var(--e-3); }
+.ficha-contenido .bloque h4 { font-size: var(--t-lectura); margin-bottom: var(--e-2); }
+.bloque :is(ul, ol) { max-width: var(--medida); padding-left: 1.4em; margin: 0 0 1.1em; }
+.bloque li { margin-bottom: 0.5em; padding-left: 0.2em; }
+.bloque li::marker { color: var(--acento, var(--marca)); }
+.bloque blockquote {
+  max-width: var(--medida); margin: 0 0 1.1em; padding: var(--e-3) var(--e-5);
+  border-left: 3px solid var(--acento, var(--marca)); background: var(--acento-tenue, var(--marca-tenue));
+  border-radius: 0 var(--r) var(--r) 0;
+}
+.bloque :is(p, ul, ol, blockquote):last-child, .bloque li:last-child { margin-bottom: 0; }
+.lista-clinica { padding-left: 1.4em; max-width: var(--medida); }
+.lista-clinica li { margin-bottom: 0.5em; }
 .lista-clinica li::marker { color: var(--acento, var(--marca)); }
 
+/* Lo que hay al terminar una sección (`FinDeSeccion`, D-499). */
+.fin-de-seccion {
+  display: flex; justify-content: space-between; gap: var(--e-3);
+  margin-top: var(--e-10); padding-top: var(--e-5); border-top: 1px solid var(--linea-suave);
+}
+.paso-a-paso-texto > .fin-de-seccion { margin-top: var(--e-2); }
+.fin-de-seccion-vecino {
+  display: inline-flex; align-items: center; gap: var(--e-3); min-height: 56px; min-width: 0;
+  padding: var(--e-2) var(--e-4); border: 1px solid var(--linea); border-radius: var(--r-lg);
+  background: var(--superficie); color: var(--acento, var(--marca));
+  font: inherit; font-size: var(--t-base); font-weight: 600; line-height: 1.35; text-align: left; cursor: pointer;
+  transition: border-color var(--dur-rapida) ease, background-color var(--dur-rapida) ease;
+}
+.fin-de-seccion-vecino:hover { border-color: var(--acento, var(--marca)); background: var(--acento-tenue, var(--marca-tenue)); }
+.fin-de-seccion-vecino:focus-visible { outline: 2px solid var(--acento, var(--marca)); outline-offset: 2px; }
+.fin-de-seccion-vecino > span { min-width: 0; }
+.fin-de-seccion-vecino svg { flex: none; }
+.fin-de-seccion-siguiente { margin-left: auto; text-align: right; }
+.fin-de-seccion-rotulo { display: block; font-size: var(--t-sm); font-weight: 500; color: var(--mudo); }
+.fin-de-seccion-vecino[data-leida] { color: var(--verde); border-color: var(--verde); background: var(--verde-tenue); }
+
 .tabla-desplazable { overflow-x: auto; border: 1px solid var(--linea); border-radius: var(--r-lg); background: var(--superficie); }
-.clasificacion { border-collapse: collapse; width: 100%; font-size: var(--t-sm); line-height: 1.5; }
+.clasificacion { border-collapse: collapse; width: 100%; font-size: var(--t-base); line-height: 1.55; }
 .clasificacion th, .clasificacion td { text-align: left; vertical-align: top; padding: var(--e-3) var(--e-4); border-bottom: 1px solid var(--linea-suave); }
 .clasificacion tr:last-child th, .clasificacion tr:last-child td { border-bottom: none; }
 .clasificacion th { white-space: nowrap; font-family: var(--mono); font-size: var(--t-sm); color: var(--marca-honda); background: var(--superficie-2); }
@@ -624,7 +757,7 @@ main { max-width: 1120px; margin: 0 auto; padding: var(--e-10) var(--e-6) var(--
    tablas de la plataforma se toca aquí, en este bloque y en el de arriba, no
    en cada ficha. Con cuatro columnas de texto largo no cabe en un teléfono sin
    aplastar la última, así que tiene un ancho mínimo y el marco la desplaza. */
-.tabla-vera { border-collapse: collapse; width: 100%; min-width: 640px; font-size: var(--t-sm); line-height: 1.5; }
+.tabla-vera { border-collapse: collapse; width: 100%; min-width: 640px; font-size: var(--t-base); line-height: 1.55; }
 .tabla-vera th, .tabla-vera td { text-align: left; vertical-align: top; padding: var(--e-3) var(--e-4); border-bottom: 1px solid var(--linea-suave); }
 .tabla-vera thead th { font-weight: 600; color: var(--marca-honda); background: var(--superficie-2); border-bottom: 1px solid var(--linea); vertical-align: bottom; }
 .tabla-vera tbody tr:nth-child(even) td { background: var(--superficie-2); }
@@ -660,6 +793,11 @@ main { max-width: 1120px; margin: 0 auto; padding: var(--e-10) var(--e-6) var(--
 }
 .advertencia-etiqueta svg { flex: none; }
 .advertencia.error-frecuente, .advertencia.error { --tono: var(--alerta); --tono-fondo: var(--alerta-tenue); --tono-texto: var(--alerta); }
+/* Dentro de la hoja, a todo su ancho como las tablas y las figuras, y a un
+   tamaño más cerca del texto que interrumpe: a 68 `ch` de 15 px se quedaba
+   70 px más corto que el párrafo de encima. */
+.ficha-contenido .advertencia { max-width: none; font-size: 16px; line-height: 1.6; padding: var(--e-4) var(--e-5); margin-bottom: var(--e-8); }
+.ficha-contenido .advertencia > div > p, .ficha-contenido .advertencia > p { max-width: none; }
 /* El ámbar de --ambar da 3,7:1 sobre su tenue: vale para el filete, no para
    el rótulo de 11 px, que va en --ambar-texto. */
 .advertencia.perla, .advertencia.demostracion { --tono: var(--ambar); --tono-fondo: var(--ambar-tenue); --tono-texto: var(--ambar-texto); }
@@ -668,7 +806,7 @@ main { max-width: 1120px; margin: 0 auto; padding: var(--e-10) var(--e-6) var(--
 .advertencia-compacta { padding: var(--e-2) var(--e-3); margin-bottom: 0; font-size: var(--t-sm); max-width: none; }
 .advertencia-compacta > svg { vertical-align: -3px; margin-right: var(--e-2); color: var(--tono-texto); }
 
-.figura { margin: 0 0 var(--e-6); }
+.figura { margin: 0 0 var(--e-8); }
 .figura img, .figura video { max-width: 100%; height: auto; border-radius: var(--r-lg); display: block; border: 1px solid var(--linea); }
 .figura.media { max-width: 52%; }
 .figura.pequena { max-width: 34%; float: right; margin: 0 0 var(--e-4) var(--e-5); }
@@ -732,7 +870,7 @@ figcaption { font-size: var(--t-sm); color: var(--pizarra); margin-top: var(--e-
 .fases { list-style: none; padding: 0; margin: var(--e-2) 0 0; border-left: 2px solid var(--linea); }
 .fases li { padding: 0 0 var(--e-6) var(--e-6); position: relative; }
 .fases li:last-child { padding-bottom: 0; }
-.fases li::before { content: ''; position: absolute; left: -7px; top: 6px; width: 12px; height: 12px; border-radius: 50%; background: var(--acento, var(--marca)); border: 2px solid var(--papel); }
+.fases li::before { content: ''; position: absolute; left: -7px; top: 6px; width: 12px; height: 12px; border-radius: 50%; background: var(--acento, var(--marca)); border: 2px solid var(--superficie); }
 .fase-cuando { font-family: var(--mono); font-size: var(--t-xs); text-transform: uppercase; letter-spacing: 0.1em; color: var(--acento, var(--marca)); font-weight: 600; }
 /* `h3` y no `h4`: el título de la fase subió de nivel en
    `biblioteca/[id]/page.tsx`, porque con «Rehabilitación» compuesta solo de
@@ -743,8 +881,8 @@ figcaption { font-size: var(--t-sm); color: var(--pizarra); margin-top: var(--e-
    a los cuatro en `margin: 0`, así que sin esta línea el título se pega al
    `.fase-cuando` de encima y al <p> de debajo. Si allí se vuelve a `<h4>`,
    este selector vuelve con él o la fase pierde tamaño y separación de golpe. */
-.fases h3 { font-size: var(--t-base); margin: var(--e-1) 0 var(--e-2); }
-.fases p { font-size: var(--t-base); margin: 0 0 var(--e-2); max-width: 66ch; }
+.fases h3 { font-size: var(--t-lectura); margin: var(--e-1) 0 var(--e-2); }
+.fases p { font-size: 16px; margin: 0 0 var(--e-2); max-width: var(--medida); }
 .fase-criterio { color: var(--pizarra); font-size: var(--t-sm); }
 
 /* ---------- examen físico ---------- */
@@ -809,7 +947,7 @@ figcaption { font-size: var(--t-sm); color: var(--pizarra); margin-top: var(--e-
 .examen-detalle { min-width: 0; }
 .maniobra {
   background: var(--superficie); border: 1px solid var(--linea-suave); border-radius: var(--r-xl);
-  box-shadow: var(--sombra-1); padding: var(--e-6);
+  box-shadow: var(--sombra-1); padding: var(--e-8);
   scroll-margin-top: calc(var(--alto-barra) + var(--e-4));
 }
 .maniobra[hidden] { display: none; }
@@ -830,15 +968,19 @@ figcaption { font-size: var(--t-sm); color: var(--pizarra); margin-top: var(--e-
 .maniobra-titulo h3:focus:not(:focus-visible) { outline: none; }
 .maniobra-acciones { display: flex; flex-wrap: wrap; align-items: center; gap: var(--e-2); }
 .maniobra-claves {
-  display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
-  gap: var(--e-3); margin-bottom: var(--e-6);
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+  gap: var(--e-3); margin-bottom: var(--e-8);
 }
-.maniobra-clave { background: var(--superficie-2); border-radius: var(--r-lg); padding: var(--e-4); font-size: var(--t-sm); }
+.maniobra-clave { background: var(--superficie-2); border-radius: var(--r-lg); padding: var(--e-4); font-size: var(--t-base); line-height: 1.55; }
+/* Dos arriba y la nota debajo a todo el ancho: es la más larga de las tres, y
+   en un tercio de la tarjeta salía en renglones de cuatro palabras. */
+.maniobra-clave:nth-child(3) { grid-column: 1 / -1; }
 .maniobra-clave h4 { display: flex; align-items: center; gap: var(--e-2); font-size: var(--t-base); margin: 0 0 var(--e-2); }
 .maniobra-clave h4 svg { flex: none; color: var(--acento, var(--marca)); }
 .maniobra-clave p { margin: 0 0 var(--e-2); }
 .maniobra-clave p:last-child, .maniobra-clave div > p:last-child { margin-bottom: 0; }
-.maniobra-tecnica { margin-bottom: var(--e-5); }
+.maniobra-tecnica { margin-bottom: var(--e-6); font-size: var(--t-lectura); line-height: 1.7; }
+.maniobra-tecnica p, .maniobra-tecnica ol, .maniobra-tecnica ul { max-width: var(--medida); }
 .maniobra-tecnica h4 { font-size: var(--t-md); margin: 0 0 var(--e-3); }
 /* Los pasos de la técnica con su número en un círculo, como en Penpot: la
    técnica se escribe como lista numerada en el editor, y así se lee como una
@@ -931,7 +1073,7 @@ figcaption { font-size: var(--t-sm); color: var(--pizarra); margin-top: var(--e-
 .paso-a-paso-paso[data-estado='hecho'] .paso-a-paso-marca { border-color: var(--verde); background: var(--verde); color: var(--superficie); }
 .paso-a-paso-paso[data-estado='actual'] .paso-a-paso-marca { border-color: var(--acento, var(--marca)); background: var(--acento, var(--marca)); color: var(--superficie); }
 
-.paso-a-paso-panel { min-width: 0; }
+.paso-a-paso-panel { min-width: 0; scroll-margin-top: calc(var(--alto-barra) + var(--e-4)); }
 .paso-a-paso-panel[data-con-visual] {
   display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: var(--e-5); align-items: start;
 }
@@ -950,7 +1092,7 @@ figcaption { font-size: var(--t-sm); color: var(--pizarra); margin-top: var(--e-
 .paso-a-paso-texto { display: flex; flex-direction: column; gap: var(--e-4); min-width: 0; }
 .paso-a-paso-titulo { display: flex; flex-direction: column; gap: var(--e-1); font-size: var(--t-lg); margin: 0; }
 .paso-numero { font-family: var(--mono); font-size: var(--t-xs); text-transform: uppercase; letter-spacing: 0.1em; color: var(--acento, var(--marca)); font-weight: 600; }
-.paso-tarjeta, .paso-principio, .paso-nota { border-radius: var(--r-xl); padding: var(--e-5); }
+.paso-tarjeta, .paso-principio, .paso-nota { border-radius: var(--r-xl); padding: var(--e-6); }
 .paso-tarjeta { background: var(--superficie); border: 1px solid var(--linea-suave); box-shadow: var(--sombra-1); }
 .paso-tarjeta h3, .paso-nota h3 { display: flex; align-items: center; gap: var(--e-2); font-size: var(--t-md); margin: 0 0 var(--e-2); }
 /* El principio AO en el violeta lleno del módulo 03, como en Penpot: es la
@@ -962,9 +1104,15 @@ figcaption { font-size: var(--t-sm); color: var(--pizarra); margin-top: var(--e-
 }
 .paso-principio p { margin: 0; font-weight: 600; }
 .paso-nota { background: var(--ambar-tenue); color: var(--ambar-texto); }
-.paso-tarjeta > div > p:last-child, .paso-nota > div > p:last-child { margin-bottom: 0; }
-.paso-tarjeta > div > p, .paso-nota > div > p { margin: 0 0 var(--e-2); }
-.paso-tarjeta h4, .paso-nota h4 { font-size: var(--t-base); margin: var(--e-3) 0 var(--e-1); }
+/* Por descendiente y no con `> div > p`: `Rico` envuelve lo que ya envuelve
+   Payload, así que hay dos cajas y no una. Con los hijos directos estas reglas
+   no tocaban nada y cada tarjeta acababa con un renglón vacío de más. */
+.paso-tarjeta, .paso-nota { font-size: var(--t-lectura); line-height: 1.7; }
+.paso-tarjeta :is(p, ul, ol), .paso-nota :is(p, ul, ol) { max-width: var(--medida); margin: 0 0 1em; }
+.paso-tarjeta :is(p, ul, ol):last-child, .paso-nota :is(p, ul, ol):last-child { margin-bottom: 0; }
+.paso-tarjeta :is(ul, ol), .paso-nota :is(ul, ol) { padding-left: 1.4em; }
+.paso-tarjeta li, .paso-nota li { margin-bottom: 0.4em; }
+.paso-tarjeta h4, .paso-nota h4 { font-size: var(--t-lectura); margin: var(--e-3) 0 var(--e-1); }
 
 /* En el medio, la imagen se va debajo del texto antes que la lista: el texto
    es lo que se lee, la imagen acompaña. En una columna la lista de pasos es
@@ -985,6 +1133,9 @@ figcaption { font-size: var(--t-sm); color: var(--pizarra); margin-top: var(--e-
   .paso-a-paso-titulo-actual { display: none; }
   .paso-a-paso-acciones { width: 100%; }
   .paso-a-paso-acciones > * { flex: 1; justify-content: center; }
+  /* «Siguiente» ya está al final del texto y en la tira de pasos: arriba, antes de leer nada, solo ocupaba media fila. */
+  .paso-a-paso-siguiente { display: none; }
+  .paso-a-paso-acciones:not(:has(a)) { display: none; }
 }
 /* En papel, la técnica entera: todos los pasos seguidos, sin la barra ni la
    lista, que son para moverse en pantalla. */
@@ -992,7 +1143,10 @@ figcaption { font-size: var(--t-sm); color: var(--pizarra); margin-top: var(--e-
   .paso-a-paso-barra, .paso-a-paso-lista, .paso-a-paso-visual { display: none !important; }
   .paso-a-paso-cuerpo, .paso-a-paso-panel[data-con-visual] { display: block; }
   .paso-a-paso-panel[hidden] { display: block !important; }
-  .paso-a-paso-panel { break-inside: avoid-page; margin-bottom: 14pt; }
+  /* No se parte la tarjeta, sí el paso: indivisible entero, el primero saltaba a la segunda hoja y dejaba la del membrete
+     medio vacía. */
+  .paso-a-paso-panel { margin-bottom: 14pt; }
+  .paso-tarjeta, .paso-principio, .paso-nota { break-inside: avoid-page; padding: 0.3cm 0.4cm; }
   .paso-principio { background: none; color: inherit; border: 1px solid currentColor; }
 }
 
@@ -1005,6 +1159,12 @@ figcaption { font-size: var(--t-sm); color: var(--pizarra); margin-top: var(--e-
 }
 .lectura-material { min-width: 0; }
 .lectura-material > .ficha-seccion:first-child { margin-top: 0; }
+/* Aquí las secciones van seguidas y no en pestañas, así que se separan entre
+   ellas; en la biblioteca solo hay una a la vista. */
+.lectura-material > * + .ficha-seccion, .lectura-material > .ficha-seccion + .bloque { margin-top: var(--e-12); }
+.lectura-material > :last-child, .lectura-material .opcion:last-child { margin-bottom: 0; }
+.lectura-material .opcion { box-shadow: none; }
+.lectura-material .pros-contras ul { font-size: 16px; }
 .ejercicio { display: flex; flex-direction: column; gap: var(--e-4); position: sticky; top: calc(var(--alto-barra) + var(--e-4)); }
 .ejercicio-tarjeta {
   background: var(--superficie); border: 1px solid var(--linea-suave); border-radius: var(--r-xl);
@@ -1226,7 +1386,12 @@ figcaption { font-size: var(--t-sm); color: var(--pizarra); margin-top: var(--e-
   font: inherit; font-size: var(--t-sm);
   background: var(--superficie); color: var(--tinta); cursor: pointer;
 }
-.recuento { font-size: var(--t-sm); color: var(--mudo); margin: 0 0 var(--e-6); }
+.recuento { font-size: var(--t-sm); color: var(--mudo); margin: 0 0 var(--e-5); }
+/* El final de una tanda de tarjetas (`RejillaPorTandas`, D-498). */
+.rejilla-mas { display: flex; flex-direction: column; align-items: center; gap: var(--e-3); margin: 0 0 var(--e-10); }
+.rejilla-mas .recuento { margin: 0; }
+.listado-cabecera { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--e-3) var(--e-5); margin: var(--e-8) 0 var(--e-3); }
+.listado-cabecera .campo-busqueda { flex: 0 1 360px; }
 
 /* «Todas · Pendientes · Leídas» de la biblioteca (D-237): un conmutador de
    tres, con su número. Botones con `aria-pressed`, porque es la misma rejilla
@@ -1260,12 +1425,15 @@ figcaption { font-size: var(--t-sm); color: var(--pizarra); margin-top: var(--e-
    en el color del módulo. Sustituyen al índice lateral (`IndiceFicha`), y con
    él a su pista de 190 px. */
 .ficha-pestanas {
-  display: flex; gap: var(--e-6); margin: 0 0 var(--e-8);
+  display: flex; gap: var(--e-6); margin: 0 0 var(--e-6);
   border-bottom: 1px solid var(--linea); overflow-x: auto; scrollbar-width: none;
+  /* Pegada bajo la barra en todas las pantallas: a mitad de una sección larga
+     es cuando hace falta cambiar a otra (D-499). */
+  position: sticky; top: var(--alto-barra); z-index: 5; background: var(--papel);
 }
 .ficha-pestanas::-webkit-scrollbar { display: none; }
 .ficha-pestanas button {
-  flex: none; position: relative; min-height: 44px; padding: 0 2px var(--e-3);
+  flex: none; position: relative; min-height: var(--alto-pestanas); padding: 0 2px;
   border: 0; background: none; color: var(--pizarra);
   font: inherit; font-size: var(--t-base); font-weight: 500; white-space: nowrap; cursor: pointer;
   transition: color var(--dur-rapida) ease;
@@ -1283,9 +1451,9 @@ figcaption { font-size: var(--t-sm); color: var(--pizarra); margin-top: var(--e-
    ficha tenía una sola sección y la colocación automática metía todo el texto
    clínico en la columna estrecha. Hoy la ficha la pinta siempre, pero la
    rejilla no lo da por hecho. */
-.ficha-cuerpo { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--e-8); align-items: start; }
-.ficha-cuerpo:has(> .ficha-lateral) { grid-template-columns: minmax(0, 1fr) 320px; }
-.ficha-lateral { display: grid; gap: var(--e-4); position: sticky; top: calc(var(--alto-barra) + 20px); }
+.ficha-cuerpo { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--e-6); align-items: start; }
+.ficha-cuerpo:has(> .ficha-lateral) { grid-template-columns: minmax(0, 1fr) 300px; }
+.ficha-lateral { display: grid; gap: var(--e-4); position: sticky; top: calc(var(--alto-barra) + var(--alto-pestanas) + 20px); }
 .ficha-lateral-tarjeta {
   padding: var(--e-5); border: 1px solid var(--linea-suave); border-radius: var(--r-lg);
   background: var(--superficie); box-shadow: var(--sombra-1);
@@ -1312,13 +1480,9 @@ figcaption { font-size: var(--t-sm); color: var(--pizarra); margin-top: var(--e-
   .ficha-cuerpo,
   .ficha-cuerpo:has(> .ficha-lateral) { grid-template-columns: minmax(0, 1fr); gap: var(--e-6); }
   .ficha-lateral { position: static; }
-  /* En el teléfono la tira de pestañas queda fija bajo la barra, desplazable
-     en horizontal, como quedaba el índice: es justo al leer cuando hace falta
-     cambiar de sección. */
+  /* A sangre: la tira llega a los dos bordes, que es lo que dice que se desliza. */
   .ficha-pestanas {
-    position: sticky; top: var(--alto-barra); z-index: 5; gap: var(--e-5);
-    margin: 0 calc(-1 * var(--e-4)) var(--e-6); padding: 0 var(--e-4);
-    background: var(--papel);
+    gap: var(--e-5); margin: 0 calc(-1 * var(--e-6)) var(--e-5); padding: 0 var(--e-6);
   }
 }
 
@@ -1508,7 +1672,9 @@ input[type='checkbox'], input[type='radio'], input[type='range'] { accent-color:
   .cabecera-ficha { padding-bottom: 0.3cm; margin-bottom: 0.6cm; border-bottom: 0.75pt solid var(--linea-fuerte); }
   .cabecera-ficha h1 { max-width: none; font-size: 20pt; line-height: 1.15; color: var(--marca-honda); }
   .ficha-seccion { margin-bottom: 0.7cm; }
-  .ficha-seccion > h2 {
+  /* Los dos: en pantalla la hoja de lectura agranda el título de la sección con un selector de más peso, y en papel salía
+     más grande que el de la ficha. */
+  .ficha-seccion > h2, .ficha-contenido > .ficha-seccion > h2 {
     font-size: 13.5pt; margin-bottom: 0.3cm; padding-bottom: 3pt;
     color: var(--marca-honda); border-bottom: 1pt solid var(--marca);
   }
@@ -1519,11 +1685,19 @@ input[type='checkbox'], input[type='radio'], input[type='range'] { accent-color:
      Con guiones (`hyphens: auto` funciona porque el `<html>` lleva `lang="es"`):
      sin ellos, una columna justificada de 17 cm abre huecos enormes entre
      palabras cuando cae una palabra larga de la jerga clínica. */
-  .ficha-contenido { font-size: 10.5pt; line-height: 1.55; }
+  .ficha-contenido { font-size: 10.5pt; line-height: 1.55; background: none; border: 0; box-shadow: none; padding: 0; }
+  .ficha-contenido p, .bloque p { margin-bottom: 0.25cm; }
+  .ficha-contenido .bloque h3 { font-size: 11.5pt; }
+  .ficha-contenido .bloque h4 { font-size: 10.5pt; }
+  .paso-tarjeta, .paso-nota, .maniobra-tecnica { font-size: 10.5pt; line-height: 1.55; }
+  .ficha-contenido .advertencia, .fases p, .lectura-material .pros-contras ul { font-size: 10pt; line-height: 1.5; }
+  .ficha-contenido .advertencia { padding: 0.25cm 0.35cm; margin-bottom: 0.45cm; }
+  .lectura-material > * + .ficha-seccion, .lectura-material > .ficha-seccion + .bloque { margin-top: 0.6cm; }
   .ficha-contenido p, .ficha-contenido li, .cabecera-ficha .entrada, .fases p, .advertencia p, .paso-a-paso-texto p, .opcion p {
     max-width: none; text-align: justify; hyphens: auto; orphans: 3; widows: 3;
   }
-  .ficha-contenido .bloque p, .ficha-contenido .lista-clinica, .bloque p, .lista-clinica, .advertencia { max-width: none; }
+  .ficha-contenido .bloque p, .ficha-contenido .lista-clinica, .bloque :is(p, ul, ol, blockquote), .lista-clinica, .advertencia,
+  .fases p, .paso-tarjeta :is(p, ul, ol), .paso-nota :is(p, ul, ol) { max-width: none; }
   .cabecera-ficha .entrada { font-size: 11pt; }
 
   /* ---- tablas: centradas, con la cabecera que se repite en cada hoja ---- */
@@ -1806,14 +1980,16 @@ input[type='checkbox'], input[type='radio'], input[type='range'] { accent-color:
   display: flex;
   flex-direction: column;
   padding: var(--e-4);
-  box-shadow: var(--sombra-3);
   overflow-y: auto;
   outline: none;
   transform: translateX(100%);
   transition: transform var(--dur) var(--curva);
 }
 
-.menu-panel-abierto { transform: translateX(0); }
+/* La sombra solo abierto: cerrado queda justo fuera del borde, y los 48 px de
+   su sombra se veían como una banda gris a la derecha de todas las páginas en el
+   teléfono (D-499). */
+.menu-panel-abierto { transform: translateX(0); box-shadow: var(--sombra-3); }
 
 @keyframes menu-aparecer {
   from { opacity: 0; }
@@ -2464,8 +2640,9 @@ dd > div blockquote p:last-child,
 }
 
 .pie-de-pagina p { margin: 0; }
-.pie-de-pagina a { color: var(--marca); text-decoration: none; }
-.pie-de-pagina a:hover { text-decoration: underline; }
+/* Subrayados: van dentro de una frase, y solo por el color no los distingue quien no lo ve bien (D-504). */
+.pie-de-pagina a { color: var(--marca); text-decoration: underline; text-underline-offset: 2px; }
+.pie-de-pagina a:hover { text-decoration-thickness: 2px; }
 /* La dirección de correo no tiene espacios donde partirse, y en un teléfono de
    320 px no cabe entera en la línea con el nombre: sin esto empujaba la página
    hacia un lado. */
@@ -2617,9 +2794,28 @@ body:has(> .portada-publica) > .portada-publica {
   .kpi:first-child { grid-column: 1 / -1; }
   .kpi-valor { font-size: var(--t-lg); }
   .rejilla-modulos, .rejilla-fichas { grid-template-columns: 1fr; }
+  /* La hoja de lectura, a sangre: con marco y relleno dentro del margen de la
+     página, a la línea le quedaban 34 caracteres. */
+  .ficha-contenido {
+    margin: 0 calc(-1 * var(--e-4)); padding: var(--e-6) var(--e-5) var(--e-8);
+    border-left: 0; border-right: 0; border-radius: 0; box-shadow: none;
+  }
+  .ficha-contenido > .ficha-seccion > h2 { font-size: var(--t-lg); margin-bottom: var(--e-5); padding-bottom: var(--e-3); }
+  .ficha-pestanas { margin: 0 calc(-1 * var(--e-4)); padding: 0 var(--e-4); }
+  /* Las tres acciones en una fila: «Comentar» caía sola a la segunda. */
+  .barra-acciones { gap: var(--e-1); }
+  .barra-acciones .boton-fantasma { padding: 0 var(--e-2); gap: 6px; }
+  .barra-acciones .boton-imprimir-verbo { display: none; }
+  .fin-de-seccion-vecino { flex: 1 1 0; }
+  /* Dentro de la hoja a sangre, la tarjeta sería un marco dentro de otro: a los pros y contras les quedaban 27 caracteres. */
+  .lectura-material .opcion { padding: 0; border: 0; border-radius: 0; margin-bottom: var(--e-8); }
+  .fin-de-seccion-siguiente { justify-content: flex-end; }
+  .tarjeta-ficha-figura { height: 116px; }
   .maniobra { padding: var(--e-5) var(--e-4); }
   .maniobra-titulo h3 { font-size: var(--t-lg); }
   .examen-herramientas .campo-busqueda { flex-basis: 100%; }
+  /* Su `margin: 0` de escritorio tiene más peso que la tira a sangre de abajo, y las píldoras quedaban 16 px metidas. */
+  .examen-herramientas .fichas-de-filtro { flex-basis: calc(100% + 2 * var(--e-4)); margin: 0 calc(-1 * var(--e-4)); }
   .paso-tarjeta, .paso-principio, .paso-nota { padding: var(--e-4); }
   .acceso { padding: var(--e-8) var(--e-3) var(--e-8); }
   .acceso-caja { padding: var(--e-6) var(--e-5); }
@@ -2700,7 +2896,6 @@ body:has(> .portada-publica) > .portada-publica {
 .navegador-ao { display: grid; gap: var(--e-3); margin-bottom: var(--e-6); padding: var(--e-4); border: 1px solid var(--linea-suave); border-radius: var(--r-lg); background: var(--superficie); }
 .navegador-ao-cabecera { display: flex; align-items: center; justify-content: space-between; gap: var(--e-3); flex-wrap: wrap; }
 .navegador-ao-titulo { margin: 0; font-size: var(--t-lg); }
-.navegador-ao-todas { margin: var(--e-6) 0 var(--e-3); }
 .navegador-ao-nota { margin: 0; color: var(--pizarra); font-size: var(--t-sm); }
 .navegador-ao-paso { margin: var(--e-2) 0 0; font-size: var(--t-base); }
 .navegador-ao-migas { display: flex; align-items: center; flex-wrap: wrap; gap: var(--e-1); margin: 0; padding: 0; list-style: none; font-size: var(--t-sm); }

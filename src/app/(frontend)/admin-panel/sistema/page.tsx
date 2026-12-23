@@ -30,8 +30,11 @@ import { PlegarTodo } from '@/components/admin/PlegarTodo'
 import { TarjetaDeGrafico } from '@/components/admin/tablero/TarjetaDeGrafico'
 import { SeccionPlegable } from '@/components/ui/SeccionPlegable'
 import { claseDeInsignia } from '@/lib/tonosDeEstado'
+import { tituloDePestana } from '@/lib/tituloDePestana'
 
 export const dynamic = 'force-dynamic'
+
+export const metadata = tituloDePestana('Estado del servidor', 'panel')
 
 /**
  * Estado del servidor: «Sistema» y «Monitoreo» en una sola pestaña desde D-492.
@@ -468,7 +471,9 @@ export default async function PaginaDelEstadoDelServidor({
             <h2 className="sistema-estado-titulo">
               {problemas === 0
                 ? 'Todo en orden'
-                : `${problemas} comprobación${problemas === 1 ? '' : 'es'} requiere${problemas === 1 ? '' : 'n'} atención`}
+                : problemas === 1
+                  ? '1 comprobación requiere atención'
+                  : `${problemas} comprobaciones requieren atención`}
             </h2>
             <p className="sistema-estado-detalle">
               {comprobaciones.length - problemas} de {comprobaciones.length} comprobaciones bien · comprobado a

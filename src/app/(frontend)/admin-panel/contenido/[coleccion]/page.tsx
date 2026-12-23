@@ -7,8 +7,13 @@ import { clientePayload } from '../../datos'
 import { MODULOS } from '../../modulos'
 import { conteoDelModulo, cuentasDeLasVistas, lecturasPorFicha } from '../tablero'
 import '../contenido.css'
+import { tituloDeLaColeccion } from '@/lib/tituloDeLaFicha'
 
 export const dynamic = 'force-dynamic'
+
+export async function generateMetadata({ params }: { params: Promise<{ coleccion: string }> }) {
+  return tituloDeLaColeccion((await params).coleccion)
+}
 
 /**
  * Listado de una colección.

@@ -10,8 +10,11 @@ import {
 import { PanelDeRespaldos } from './PanelDeRespaldos'
 import { TableroDeRespaldos } from './TableroDeRespaldos'
 import './respaldos.css'
+import { tituloDePestana } from '@/lib/tituloDePestana'
 
 export const dynamic = 'force-dynamic'
+
+export const metadata = tituloDePestana('Respaldos', 'panel')
 
 /**
  * Respaldos de la base de datos.

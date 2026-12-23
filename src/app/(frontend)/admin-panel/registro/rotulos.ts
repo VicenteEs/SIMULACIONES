@@ -19,12 +19,42 @@ export const FIN_EN_LA_TABLA: Record<FinDeLaEntrada, string> = {
   cerrada: 'Se cerró antes',
 }
 
-/** Lo que se anota además de los cinco módulos. */
+/**
+ * Lo que se anota además de los cinco módulos: todas las colecciones que se escriben desde el panel, con el nombre que
+ * tienen en él. Con solo cuatro, el Resumen y la auditoría decían «modelos-3d» o «textos-pagina», que son nombres de la
+ * base (D-501). `rotulosDelRegistro.test.ts` falla si se agrega una colección y no se le pone nombre aquí.
+ */
 const NOMBRE_DEL_SITIO: Record<string, string> = {
   usuarios: 'Cuentas',
   medios: 'Medios',
   ingesta: 'Ingesta de libros',
-  segmentos: 'Segmentos',
+  segmentos: 'Segmentos anatómicos',
+  'tipos-de-ficha': 'Tipos de ficha',
+  'huesos-ao': 'Huesos y segmentos',
+  'clasificaciones-ao': 'Clasificaciones AO',
+  'tecnicas-quirurgicas': 'Técnicas quirúrgicas',
+  'fases-quirurgicas': 'Fases quirúrgicas',
+  instrumental: 'Instrumental',
+  'modelos-3d': 'Modelos 3D',
+  'instancias-atlas': 'Taller anatómico',
+  'estructuras-anatomicas': 'Estructuras',
+  'resoluciones-de-referencia': 'Taller anatómico',
+  comentarios: 'Comentarios',
+  revisiones: 'Revisión del contenido',
+  'sesiones-de-revision': 'Revisión del contenido',
+  requisitos: 'Requisitos',
+  equipo: 'Equipo',
+  instituciones: 'Instituciones',
+  cotizaciones: 'Cotizaciones',
+  difusiones: 'Difusión',
+  'lecturas-de-avisos': 'Difusión',
+  'medios-pagina': 'Medios de la página',
+  'textos-pagina': 'Medios de la página',
+  ajustes: 'Ajustes',
+  actividad: 'Uso',
+  'tiempo-activo': 'Uso',
+  entradas: 'Auditoría de cuentas',
+  'registro-de-acciones': 'Auditoría de cuentas',
 }
 
 /** Dónde ocurrió un acto del registro, en palabras: el sitio, el módulo o, si no se reconoce, su nombre interno. */

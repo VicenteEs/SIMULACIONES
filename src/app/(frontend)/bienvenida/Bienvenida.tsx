@@ -75,30 +75,30 @@ export function Bienvenida({ nombre, recorridos }: { nombre: string; recorridos:
       {paso === 1 ? (
         <>
           <h1 id="bv-titulo" ref={titular} tabIndex={-1}>
-            {nombre ? `Hola, ${nombre}` : 'Te damos la bienvenida'}
+            {nombre ? `Hola, ${nombre}` : 'Le damos la bienvenida'}
           </h1>
           <p className="bv-bajada">
-            Tu cuenta ya está activa. Antes de empezar, tres cosas que conviene saber de la plataforma.
+            Su cuenta ya está activa. Antes de empezar, tres cosas que conviene saber de la plataforma.
           </p>
           <ul className="bv-consejos">
             <li>
               <CircleCheck size={20} aria-hidden="true" />
               <div>
-                <strong>Marca como leída cada ficha al terminarla</strong>
-                <span>Tu inicio cuenta lo que llevas y lo que te queda por leer.</span>
+                <strong>Marque como leída cada ficha al terminarla</strong>
+                <span>Su inicio cuenta lo que lleva y lo que le queda por leer.</span>
               </div>
             </li>
             <li>
               <RotateCcw size={20} aria-hidden="true" />
               <div>
-                <strong>Retoma donde quedaste</strong>
-                <span>«Continúa leyendo» te devuelve a la pestaña o al paso en que ibas.</span>
+                <strong>Retome donde quedó</strong>
+                <span>«Continúe leyendo» lleva de vuelta a la pestaña o al paso en que iba.</span>
               </div>
             </li>
             <li>
               <MessageSquare size={20} aria-hidden="true" />
               <div>
-                <strong>Comenta lo que no te cuadre</strong>
+                <strong>Comente lo que no le cuadre</strong>
                 <span>Cada ficha tiene su botón «Comentar», y le llega al equipo docente.</span>
               </div>
             </li>
@@ -107,11 +107,11 @@ export function Bienvenida({ nombre, recorridos }: { nombre: string; recorridos:
       ) : (
         <>
           <h1 id="bv-titulo" ref={titular} tabIndex={-1}>
-            ¿Por dónde quieres empezar?
+            ¿Por dónde quiere empezar?
           </h1>
           <p className="bv-bajada">
-            Elegimos tu primer recorrido según lo que tengas esta semana. Los demás módulos siguen en el menú, para cuando
-            los necesites.
+            Elija su primer recorrido según lo que tenga esta semana. Los demás módulos siguen en el menú, para cuando los
+            necesite.
           </p>
           {/* Radios de verdad y no botones con `aria-pressed`: es elegir uno de
               varios, y así las flechas y el lector de pantalla hacen lo que

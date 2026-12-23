@@ -25,8 +25,14 @@ import { IDENTIDAD_DE_MODULO } from '@/components/ui/modulos'
 import { Vacio } from '@/components/ui/Vacio'
 import { ArrowRight, FileText, PenLine } from 'lucide-react'
 import { RastreadorActividad } from '@/components/RastreadorActividad'
+import { tituloDeLaFicha } from '@/lib/tituloDeLaFicha'
+import { puntoPegado } from '@/lib/tipografia'
 
 export const dynamic = 'force-dynamic'
+
+export async function generateMetadata({ params }: { params: Promise<{ id: string }> }) {
+  return tituloDeLaFicha('patologias', (await params).id)
+}
 
 interface Siguiente {
   coleccion: 'casos-ao' | 'cirugias'
@@ -204,7 +210,7 @@ export default async function Ficha({ params }: { params: Promise<{ id: string }
         <EyebrowDeModulo slug="patologias">
           {segmento?.nombre ? `Biblioteca · ${segmento.nombre}` : 'Biblioteca de patologías'}
         </EyebrowDeModulo>
-        <h1>{ficha.nombre as string}</h1>
+        <h1>{puntoPegado(ficha.nombre as string)}</h1>
         {ficha.subtitulo ? <p className="entrada">{ficha.subtitulo as string}</p> : null}
         {ficha.codigo || tipo?.nombre ? (
           <div className="etiquetas">
@@ -241,7 +247,13 @@ export default async function Ficha({ params }: { params: Promise<{ id: string }
           {lateral}
         </div>
       ) : (
-        <PestanasDeFicha coleccion="patologias" documentoId={id} paneles={paneles} lateral={lateral} />
+        <PestanasDeFicha
+          coleccion="patologias"
+          documentoId={id}
+          paneles={paneles}
+          lateral={lateral}
+          leidaAlEntrar={completadoInicial}
+        />
       )}
 
       <FormularioComentario coleccion="patologias" documentoId={id} />

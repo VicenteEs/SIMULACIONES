@@ -9,8 +9,11 @@ import { clientePayload } from '../../datos'
 import { cotizacionDelPanel, fechaDeCotizacion } from '../datos'
 import { GestionDeCotizacion } from './GestionDeCotizacion'
 import '../cotizaciones.css'
+import { tituloDePestana } from '@/lib/tituloDePestana'
 
 export const dynamic = 'force-dynamic'
+
+export const metadata = tituloDePestana('Cotización', 'panel')
 
 /**
  * Una solicitud de cotización: lo que pidió quien escribe, a la izquierda, y

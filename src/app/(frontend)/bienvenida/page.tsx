@@ -10,7 +10,7 @@ import './bienvenida.css'
 export const dynamic = 'force-dynamic'
 
 export const metadata: Metadata = {
-  title: 'Bienvenida · Plataforma docente de traumatología',
+  title: 'Bienvenida · TraumaHub',
   robots: { index: false, follow: false },
 }
 

@@ -159,7 +159,7 @@ export function CarruselDelProblema({ tarjetas }: { tarjetas: readonly TarjetaDe
         }}
       >
         {tarjetas.map((t, i) => (
-          <article
+          <div
             key={i}
             ref={(el) => {
               nodos.current[i] = el
@@ -198,7 +198,7 @@ export function CarruselDelProblema({ tarjetas }: { tarjetas: readonly TarjetaDe
                 ))}
               </ul>
             ) : null}
-          </article>
+          </div>
         ))}
       </div>
 

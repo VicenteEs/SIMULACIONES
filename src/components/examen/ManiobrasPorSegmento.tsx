@@ -196,7 +196,7 @@ export function ManiobrasPorSegmento({
             type="search"
             value={texto}
             onChange={(e) => setTexto(e.target.value)}
-            placeholder="Busca una maniobra"
+            placeholder="Buscar una maniobra"
             aria-label="Buscar maniobras por nombre o por lo que evalúan"
           />
         </div>

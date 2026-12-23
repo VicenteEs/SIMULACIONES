@@ -209,11 +209,13 @@ export async function POST(
       return responder({ exito: false, mensaje: 'No llegó ningún archivo.' }, 400)
     }
 
-    temporal = await mkdtemp(join(tmpdir(), 'traumahub-subida-'))
-    const destino = join(temporal, nombre)
+    // `turbopackIgnore`, como en `respaldosServidor.ts` (D-497): sin él la
+    // compilación metía el proyecto entero en la imagen por estas dos líneas.
+    temporal = await mkdtemp(/*turbopackIgnore: true*/ join(tmpdir(), 'traumahub-subida-'))
+    const destino = join(/*turbopackIgnore: true*/ temporal, nombre)
 
     let bytes = 0
-    const manejador = await open(destino, 'w')
+    const manejador = await open(/*turbopackIgnore: true*/ destino, 'w')
     try {
       const lector = flujo.getReader()
       for (;;) {

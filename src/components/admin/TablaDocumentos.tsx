@@ -58,12 +58,16 @@ const FILTROS_DE_REVISION: { valor: FiltroDeRevision; etiqueta: string }[] = [
  * aquí funcionaría bien hasta el día en que dejara de funcionar.
  */
 
+// Con la zona de Chile, como `TablaUsuarios.tsx`: sin ella cada navegador
+// ponía la suya, y una ficha editada a las 22:30 de Chile salía con el día
+// siguiente en un equipo con la hora de Europa.
 const fecha = (valor: unknown) =>
   typeof valor === 'string' && valor
     ? new Date(valor).toLocaleDateString('es-CL', {
         day: '2-digit',
         month: 'short',
         year: 'numeric',
+        timeZone: 'America/Santiago',
       })
     : '—'
 

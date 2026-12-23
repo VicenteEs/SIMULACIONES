@@ -90,6 +90,10 @@ export function AsaDeAncho({
       aria-label={etiqueta}
       aria-valuemin={minimo}
       aria-valuemax={maximo}
+      // El valor de verdad se pone al llegar con el teclado, que es cuando el lector de pantalla lo dice: medirlo en cada
+      // pintado leería la maqueta sin que nadie lo pida. Sin ningún valor, el asa se anunciaba a medias.
+      aria-valuenow={minimo}
+      onFocus={(e) => e.currentTarget.setAttribute('aria-valuenow', String(Math.round(anchoActual())))}
       tabIndex={0}
       title="Arrastre para cambiar el ancho (doble clic: el de origen)"
       onPointerDown={(e) => {

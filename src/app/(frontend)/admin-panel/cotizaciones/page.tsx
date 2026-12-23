@@ -4,8 +4,11 @@ import { clientePayload } from '../datos'
 import { cotizacionDelPanel } from './datos'
 import { ListaDeCotizaciones } from './ListaDeCotizaciones'
 import './cotizaciones.css'
+import { tituloDePestana } from '@/lib/tituloDePestana'
 
 export const dynamic = 'force-dynamic'
+
+export const metadata = tituloDePestana('Cotizaciones', 'panel')
 
 /** Cuántas trae la lista de una vez. Una portada que recién empieza no llega ni cerca. */
 const TOPE = 500

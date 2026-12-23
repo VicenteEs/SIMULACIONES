@@ -14,8 +14,11 @@ import {
   type DifusionDelHistorial,
   type LugarDeDifusion,
 } from './PanelDeDifusion'
+import { tituloDePestana } from '@/lib/tituloDePestana'
 
 export const dynamic = 'force-dynamic'
+
+export const metadata = tituloDePestana('Difusión', 'panel')
 
 /** Cuántas difusiones enseña el historial. */
 const TOPE_DEL_HISTORIAL = 20

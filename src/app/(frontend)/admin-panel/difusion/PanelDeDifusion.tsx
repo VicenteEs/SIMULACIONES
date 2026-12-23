@@ -575,7 +575,7 @@ export function PanelDeDifusion({
           <strong>No hay servidor de correo configurado.</strong>
           Puede redactarla y publicarla como aviso dentro de la plataforma, pero no enviar nada por
           correo, ni la prueba. La configuración del correo saliente y su estado están en{' '}
-          <Link href="/admin-panel/sistema">Sistema</Link>.
+          <Link href="/admin-panel/sistema">Estado del servidor</Link>.
         </div>
       ) : null}
 

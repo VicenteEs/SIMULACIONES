@@ -58,7 +58,7 @@ const escalaPositiva = (v: unknown, porOmision: number): number => {
 }
 
 /** Nombre legible de una relación, venga poblada o no. */
-const nombreDeRelacion = (v: unknown, campo = 'nombre'): string | null => {
+export const nombreDeRelacion = (v: unknown, campo = 'nombre'): string | null => {
   if (!v || typeof v !== 'object') return null
   return texto((v as Documento)[campo])
 }

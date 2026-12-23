@@ -2,6 +2,7 @@
 
 import React, { useEffect, useState } from 'react'
 import { registrarVisita, marcarComoLeida } from '@/app/(frontend)/acciones/actividad'
+import { alPedirCambioDeLectura, contarCambioDeLectura } from '@/lib/avisoDeLectura'
 
 export function RastreadorActividad({
   coleccion,
@@ -77,13 +78,23 @@ export function RastreadorActividad({
     // peor que no marcarla, y es la razón de que `marcarComoLeida` lance en vez
     // de tragarse el fallo.
     setCompletado(nuevoEstado)
+    contarCambioDeLectura({ coleccion, documentoId }, nuevoEstado)
     try {
       await marcarComoLeida(coleccion, documentoId, nuevoEstado)
     } catch {
       setCompletado(!nuevoEstado)
+      contarCambioDeLectura({ coleccion, documentoId }, !nuevoEstado)
     }
     setCargando(false)
   }
+
+  // El botón del final de la lectura (`FinDeSeccion`) no escribe: lo pide aquí. Sin lista de dependencias porque
+  // `alternarLeida` lee el estado de este pintado; con una, el segundo clic volvería a hacer lo que hizo el primero.
+  useEffect(() =>
+    alPedirCambioDeLectura({ coleccion, documentoId }, () => {
+      if (!cargando) void alternarLeida()
+    }),
+  )
 
   return (
     <div className="rastreador-actividad">

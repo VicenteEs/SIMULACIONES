@@ -13,6 +13,7 @@ import {
   DESTINO_TALLER,
   exigirDestinoDeComentario,
   exigirIdentificador,
+  exigirNumeroDeFila,
   exigirSlugDeModulo,
   exigirTexto,
   LARGO_MAXIMO_COMENTARIO,
@@ -111,7 +112,9 @@ export async function crearComentario(
 
   const datos = {
     coleccion: modulo,
-    documentoId: exigirIdentificador(documentoId, 'La ficha'),
+    // Número de fila, como en `anotar` (D-496): el panel busca el título de la
+    // ficha con este valor.
+    documentoId: exigirNumeroDeFila(documentoId, 'La ficha'),
     texto: exigirTexto(texto, 'El comentario', LARGO_MAXIMO_COMENTARIO),
     estado: 'pendiente' as const,
   }

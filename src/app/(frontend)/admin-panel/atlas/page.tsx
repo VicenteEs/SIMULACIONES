@@ -1,8 +1,11 @@
 import { exigirPanelCentral } from '@/app/(frontend)/admin-panel/acceso'
 import { EspacioDelTaller } from '@/components/admin/atlas/EspacioDelTaller'
 import { temaDeLaPlataforma } from '@/lib/temaDeLaPlataforma'
+import { tituloDePestana } from '@/lib/tituloDePestana'
 
 export const dynamic = 'force-dynamic'
+
+export const metadata = tituloDePestana('Taller anatómico', 'panel')
 
 /**
  * Taller anatómico.

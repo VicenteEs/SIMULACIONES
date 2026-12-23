@@ -8,10 +8,15 @@ import { modulosEnMantencion } from '@/lib/modulosEnMantencion'
 import { SinAcceso, ModuloNoDisponible, SinAccesoAlModulo, Vacio } from '@/components/Estados'
 import { BibliotecaFiltrable } from '@/components/BibliotecaFiltrable'
 import { CabeceraDeModulo, claseDeModulo } from '@/components/Cabeceras'
+import { AvisoDeListadoCortado } from '@/components/AvisoDeListadoCortado'
+import { TOPE_DEL_LISTADO } from '@/lib/listadosDeModulo'
 import { lecturasDelResidente } from '@/lib/lecturas'
 import { Plus } from 'lucide-react'
+import { tituloDePestana } from '@/lib/tituloDePestana'
 
 export const dynamic = 'force-dynamic'
+
+export const metadata = tituloDePestana('Biblioteca de patologías')
 
 /**
  * Biblioteca de patologías.
@@ -74,10 +79,11 @@ export default async function Biblioteca() {
       collection: 'patologias',
       overrideAccess: false,
       user,
-      limit: 500,
+      // Todas, y no las primeras quinientas por orden alfabético (D-498): el buscador trabaja sobre lo que llega.
+      limit: TOPE_DEL_LISTADO,
       // Solo lo que usa el listado, y el segmento como identificador suelto
       // (D-128). Cada patología trae seis pilas de bloques de texto rico —las
-      // seis pestañas— y con `depth: 1` y sin `select` viajaban las quinientas
+      // seis pestañas— y con `depth: 1` y sin `select` viajaban todas
       // enteras para pintar un nombre, un subtítulo y un código. `idDe`, abajo,
       // ya sabe leer la relación sin poblar.
       depth: 0,
@@ -171,7 +177,10 @@ export default async function Biblioteca() {
           accion={puedeCrearFichas ? 'Crear la primera ficha' : undefined}
         />
       ) : (
-        <BibliotecaFiltrable fichas={lista} segmentos={listaSegmentos} tipos={listaTipos} />
+        <>
+          <AvisoDeListadoCortado total={fichas.totalDocs} mostradas={fichas.docs.length} />
+          <BibliotecaFiltrable fichas={lista} segmentos={listaSegmentos} tipos={listaTipos} />
+        </>
       )}
     </main>
   )

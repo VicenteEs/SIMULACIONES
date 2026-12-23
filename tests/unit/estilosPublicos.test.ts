@@ -503,8 +503,8 @@ describe('el título de la fase de rehabilitación lo viste la hoja', () => {
 
     const regla = reglas.find((r) => r.selector === `.fases h${nivel}`)
     expect(regla, `la ficha pinta <h${nivel}> y la hoja no lo viste`).toBeDefined()
-    // Con tokens: `--t-base` (15 px) y `--e-1`/`--e-2` (4 y 8 px).
-    expect(regla!.declaraciones['font-size']).toBe('var(--t-base)')
+    // Con tokens: `--t-lectura` (17 px, el del cuerpo de la ficha desde D-499) y `--e-1`/`--e-2` (4 y 8 px).
+    expect(regla!.declaraciones['font-size']).toBe('var(--t-lectura)')
     expect(regla!.declaraciones.margin).toBe('var(--e-1) 0 var(--e-2)')
   })
 

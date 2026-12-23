@@ -1,5 +1,5 @@
 import Link from 'next/link'
-import { CheckCircle2, CornerUpLeft, Hourglass, Inbox, UserRound, Users } from 'lucide-react'
+import { CheckCircle2, ChevronLeft, ChevronRight, CornerUpLeft, Hourglass, Inbox, UserRound, Users } from 'lucide-react'
 import { CabeceraDePagina } from '@/components/admin/CabeceraDePagina'
 import { BarrasHorizontales, Lineas, NoSePudoLeer, SinDatos } from '@/components/admin/Graficos'
 import { Cifra } from '@/components/admin/tablero/Cifra'
@@ -10,14 +10,18 @@ import { exigirPanel } from '@/app/(frontend)/admin-panel/acceso'
 import { puedeEditar } from '@/lib/guardias'
 import { cifra } from '@/lib/graficos'
 import { diasEntre } from '@/lib/series'
-import { duracionEnPalabras, estadoEnPalabras, origenEnPalabras, type EstadoDeRevision } from '@/lib/revision'
+import { duracionEnPalabras, estadoEnPalabras, origenEnPalabras } from '@/lib/revision'
 import { clientePayload } from '../datos'
 import { MODULOS, NOMBRE_DE_MODULO } from '../modulos'
 import { DIAS_DEL_TIEMPO_MEDIO, SEMANAS_DEL_GRAFICO, leerTableroDeLaCola } from './tablero'
+import { leerColaDeRevision, type ColaLeida } from './cola'
 import { PROFESIONES, firmasDe, type FirmasDeLaFicha } from '@/lib/firmas'
 import './revision.css'
+import { tituloDePestana } from '@/lib/tituloDePestana'
 
 export const dynamic = 'force-dynamic'
+
+export const metadata = tituloDePestana('Por revisar', 'panel')
 
 /**
  * La cola de revisión de quien entra (D-142), con el tablero de Penpot encima
@@ -50,12 +54,25 @@ const TITULO_DE_LA_VISTA: Record<(typeof VISTAS)[number]['valor'], string> = {
   publicadas: 'Publicadas tras revisión',
 }
 
-const PRIORIDAD: Record<EstadoDeRevision, number> = {
-  devuelta: 0,
-  pendiente: 1,
-  'en-revision': 1,
-  lista: 2,
-  publicada: 3,
+/** Lo que la tabla enseña de cada ficha: la fila de `revisiones` trae mucho más. */
+const CAMPOS_DE_LA_FILA: Record<string, true> = {
+  coleccion: true,
+  documentoId: true,
+  titulo: true,
+  estado: true,
+  asignadaA: true,
+  origen: true,
+  libro: true,
+  capitulo: true,
+  paginas: true,
+  lote: true,
+  motivoDeDevolucion: true,
+  ultimaEdicion: true,
+  createdAt: true,
+  firmaMedicoPor: true,
+  firmaMedicoEn: true,
+  firmaKinesiologoPor: true,
+  firmaKinesiologoEn: true,
 }
 
 const fecha = (valor: unknown) =>
@@ -86,6 +103,7 @@ export default async function PaginaPorRevisar({
   // falla, la otra sigue en pie, y cada una dice lo suyo.
   const tableroPedido = leerTableroDeLaCola(payload, modulos)
   let filas: Record<string, unknown>[] = []
+  let cola: ColaLeida<Record<string, unknown>> | null = null
   let ilegible = false
   const tiempoMio = new Map<string, number>()
   // Cuántas hay en cada vista, para el contador de cada pestaña: sin él había
@@ -93,66 +111,50 @@ export default async function PaginaPorRevisar({
   // `null` si no se pudo contar: la pestaña se pinta sin número.
   let cuentas: (number | null)[] = VISTAS.map(() => null)
   try {
-    const { docs } = await payload.find({
-      collection: 'revisiones',
-      where: {
-        and: [
-          { coleccion: { in: modulos } },
-          { estado: { in: [...vista.estados] } },
-          ...(soloMias ? [{ asignadaA: { equals: usuarioId } }] : []),
-        ],
-      } as never,
-      limit: 1000,
-      depth: 1,
-      sort: 'createdAt',
-      overrideAccess: true,
-      pagination: false,
-      select: {
-        coleccion: true,
-        documentoId: true,
-        titulo: true,
-        estado: true,
-        asignadaA: true,
-        origen: true,
-        libro: true,
-        capitulo: true,
-        paginas: true,
-        lote: true,
-        motivoDeDevolucion: true,
-        ultimaEdicion: true,
-        createdAt: true,
-        firmaMedicoPor: true,
-        firmaMedicoEn: true,
-        firmaKinesiologoPor: true,
-        firmaKinesiologoEn: true,
-      },
-    })
-    filas = docs as unknown as Record<string, unknown>[]
-    cuentas = await Promise.all(
-      VISTAS.map((v) =>
-        v.valor === vista.valor
-          ? Promise.resolve(filas.length)
-          : payload
-              .count({
-                collection: 'revisiones',
-                where: {
-                  and: [
-                    { coleccion: { in: modulos } },
-                    { estado: { in: [...v.estados] } },
-                    ...(soloMias ? [{ asignadaA: { equals: usuarioId } }] : []),
-                  ],
-                } as never,
-                overrideAccess: true,
-              })
-              .then((c) => c.totalDocs)
-              .catch(() => null),
+    const otras = VISTAS.filter((v) => v.valor !== vista.valor)
+    const [leida, cuentasDeLasOtras] = await Promise.all([
+      leerColaDeRevision(payload, {
+        modulos,
+        estados: vista.estados,
+        usuarioId,
+        soloSuyas: soloMias,
+        pagina: parametros.pagina,
+        select: CAMPOS_DE_LA_FILA,
+      }),
+      Promise.all(
+        otras.map((v) =>
+          payload
+            .count({
+              collection: 'revisiones',
+              where: {
+                and: [
+                  { coleccion: { in: modulos } },
+                  { estado: { in: [...v.estados] } },
+                  ...(soloMias ? [{ asignadaA: { equals: usuarioId } }] : []),
+                ],
+              } as never,
+              overrideAccess: true,
+            })
+            .then((c) => c.totalDocs)
+            .catch(() => null),
+        ),
       ),
-    )
+    ])
+    cola = leida
+    filas = leida.filas
+    cuentas = VISTAS.map((v) => (v.valor === vista.valor ? leida.total : cuentasDeLasOtras[otras.indexOf(v)]))
     if (filas.length > 0) {
+      // Solo las de las fichas de esta página. Antes se leían todas las de la
+      // cuenta con un tope de 20 000, y quien pasara de ahí perdía en silencio
+      // el tiempo de las fichas más recientes.
       const { docs: sesiones } = await payload.find({
         collection: 'sesiones-de-revision',
-        where: { usuario: { equals: usuarioId } },
-        limit: 20_000,
+        where: {
+          and: [
+            { usuario: { equals: usuarioId } },
+            { documentoId: { in: [...new Set(filas.map((f) => String(f.documentoId)))] } },
+          ],
+        },
         depth: 0,
         overrideAccess: true,
         pagination: false,
@@ -169,24 +171,21 @@ export default async function PaginaPorRevisar({
   }
   const tablero = await tableroPedido
 
-  const idDeLaAsignada = (fila: Record<string, unknown>) => {
-    const a = fila.asignadaA as Record<string, unknown> | null
-    return a && typeof a === 'object' ? String(a.id) : null
-  }
-  const ordenadas = [...filas].sort(
-    (a, b) =>
-      PRIORIDAD[a.estado as EstadoDeRevision] - PRIORIDAD[b.estado as EstadoDeRevision] ||
-      Number(idDeLaAsignada(b) === usuarioId) - Number(idDeLaAsignada(a) === usuarioId) ||
-      String(a.createdAt ?? '').localeCompare(String(b.createdAt ?? '')),
-  )
-  const mias = filas.filter((f) => idDeLaAsignada(f) === usuarioId).length
+  // Las filas ya llegan en el orden de la bandeja (`cola.ts`): lo devuelto,
+  // lo asignado a quien mira y lo más antiguo, por ese orden.
+  const ordenadas = filas
+  const mias = cola?.suyas ?? 0
 
+  // Cambiar de vista o de «quién» vuelve a la primera página: la página 7 de
+  // una vista no tiene nada que ver con la página 7 de otra.
   const enlace = (cambios: Record<string, string | null>) => {
     const p = new URLSearchParams()
     const ver = 'ver' in cambios ? cambios.ver : vista.valor
     const quien = 'quien' in cambios ? cambios.quien : soloMias ? 'mias' : null
+    const pagina = 'pagina' in cambios ? cambios.pagina : null
     if (ver && ver !== 'por-revisar') p.set('ver', ver)
     if (quien) p.set('quien', quien)
+    if (pagina && pagina !== '1') p.set('pagina', pagina)
     const texto = p.toString()
     return `/admin-panel/revision${texto ? `?${texto}` : ''}`
   }
@@ -389,8 +388,11 @@ export default async function PaginaPorRevisar({
           titulo={TITULO_DE_LA_VISTA[vista.valor]}
           bajada={
             <>
-              {plural(filas.length, 'ficha', 'fichas')} en esta vista
-              {soloMias ? ', solo las asignadas a usted' : mias > 0 ? ` · ${mias} asignada${mias === 1 ? '' : 's'} a usted` : ''}
+              {plural(cola?.total ?? filas.length, 'ficha', 'fichas')} en esta vista
+              {soloMias ? ', solo las asignadas a usted' : mias > 0 ? ` · ${cifra(mias)} asignada${mias === 1 ? '' : 's'} a usted` : ''}
+              {cola && cola.paginas > 1
+                ? ` · de la ${cifra(cola.primera)} a la ${cifra(cola.primera + filas.length - 1)}`
+                : ''}
             </>
           }
         >
@@ -471,6 +473,29 @@ export default async function PaginaPorRevisar({
               </tbody>
             </table>
           </div>
+          {cola && cola.paginas > 1 ? (
+            <nav className="revision-paginas" aria-label="Páginas de la cola">
+              {cola.pagina > 1 ? (
+                <Link href={enlace({ pagina: String(cola.pagina - 1) })} className="admin-btn admin-btn-ghost admin-btn-sm">
+                  <ChevronLeft aria-hidden size={15} />
+                  Anteriores
+                </Link>
+              ) : (
+                <span />
+              )}
+              <span className="revision-tenue">
+                Página {cifra(cola.pagina)} de {cifra(cola.paginas)}
+              </span>
+              {cola.pagina < cola.paginas ? (
+                <Link href={enlace({ pagina: String(cola.pagina + 1) })} className="admin-btn admin-btn-ghost admin-btn-sm">
+                  Siguientes
+                  <ChevronRight aria-hidden size={15} />
+                </Link>
+              ) : (
+                <span />
+              )}
+            </nav>
+          ) : null}
         </TarjetaDeGrafico>
       )}
     </div>

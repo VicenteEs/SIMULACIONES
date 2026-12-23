@@ -138,6 +138,9 @@ describe('lo que llega por la red', () => {
     ['colección con mayúsculas', { ...bueno, coleccion: 'Pato/logias' }],
     ['id no numérico', { ...bueno, id: '../x' }],
     ['id enorme', { ...bueno, id: '1'.repeat(40) }],
+    // Doce cifras pasaban, y PostgreSQL no las compara con un `integer` (D-496).
+    ['id que no cabe en la columna', { ...bueno, id: '999999999999' }],
+    ['id cero', { ...bueno, id: '0' }],
     ['pestaña corta', { ...bueno, pestana: 'a' }],
     ['pestaña con símbolos', { ...bueno, pestana: 'abc def!!!!!' }],
   ])('rechaza: %s', (_c, cuerpo) => {

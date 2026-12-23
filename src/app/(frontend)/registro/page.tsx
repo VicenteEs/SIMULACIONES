@@ -16,7 +16,7 @@ import { FormularioRegistro } from './FormularioRegistro'
 export const dynamic = 'force-dynamic'
 
 export const metadata: Metadata = {
-  title: 'Solicitar una cuenta · Plataforma docente de traumatología',
+  title: 'Solicitar una cuenta · TraumaHub',
   robots: { index: false, follow: false },
 }
 

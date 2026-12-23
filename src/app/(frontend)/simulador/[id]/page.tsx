@@ -24,8 +24,14 @@ import { recorridoGuardado } from '@/lib/progresoDelSimulador'
 import { avanceDeLaFila } from '@/lib/avanceDelCaso'
 import { Rico } from '@/components/Rico'
 import { GuiaDeLaConsola } from '@/components/simulador/GuiaDeLaConsola'
+import { tituloDeLaFicha } from '@/lib/tituloDeLaFicha'
+import { puntoPegado } from '@/lib/tipografia'
 
 export const dynamic = 'force-dynamic'
+
+export async function generateMetadata({ params }: { params: Promise<{ id: string }> }) {
+  return tituloDeLaFicha('cirugias', (await params).id)
+}
 
 export default async function CirugiaSimulada({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params
@@ -128,7 +134,7 @@ export default async function CirugiaSimulada({ params }: { params: Promise<{ id
       >
         {/* El título y el resumen van dentro para que la casilla de «leída»
             se siente a su lado, en la cabecera del caso. */}
-        <h1>{caso.nombre}</h1>
+        <h1>{puntoPegado(caso.nombre)}</h1>
         <Rico valor={cirugia.resumen} className="entrada" />
       </CasoConSuLectura>
 

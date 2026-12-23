@@ -122,7 +122,14 @@ export async function listarRespaldos(): Promise<Respaldo[]> {
   const dir = directorioDeRespaldos()
   let entradas: string[]
   try {
-    entradas = await readdir(dir)
+    // `turbopackIgnore` en cada acceso al disco con una ruta que sale de
+    // `process.cwd()` o del entorno (D-497). Sin él, la compilación no sabe qué
+    // archivos puede tocar esta línea y mete el proyecto entero en
+    // `.next/standalone`: la imagen de Contabo llevaba `src/`, `scripts/`, el
+    // `Dockerfile` y los compose, 54 MB que no sirven a nadie. Avisaba de ello en
+    // cada compilación («Dynamic filesystem access causes tracing of the whole
+    // project»), y un aviso que sale siempre deja de leerse.
+    entradas = await readdir(/*turbopackIgnore: true*/ dir)
   } catch (error) {
     // Que no exista el directorio no es un error: significa que aún no se ha
     // respaldado nunca, y la página debe decirlo en lugar de romperse.
@@ -132,7 +139,7 @@ export async function listarRespaldos(): Promise<Respaldo[]> {
 
   const respaldos = await Promise.all(
     entradas.filter(esNombreDeRespaldo).map(async (nombre) => {
-      const info = await stat(path.join(dir, nombre)).catch(() => null)
+      const info = await stat(path.join(/*turbopackIgnore: true*/ dir, nombre)).catch(() => null)
       if (!info) return null
       return {
         nombre,
@@ -150,7 +157,7 @@ export async function listarRespaldos(): Promise<Respaldo[]> {
 /** Ruta absoluta de un respaldo, comprobando antes que el nombre sea nuestro. */
 export function rutaDeRespaldo(nombre: string): string {
   if (!esNombreDeRespaldo(nombre)) throw new Error('Nombre de respaldo no válido.')
-  return path.join(directorioDeRespaldos(), nombre)
+  return path.join(/*turbopackIgnore: true*/ directorioDeRespaldos(), nombre)
 }
 
 /**
@@ -275,7 +282,7 @@ export async function crearRespaldo(): Promise<Respaldo> {
   const destino = path.join(dir, nombre)
 
   const { sinClave, clave } = separarClave(uri)
-  const volcado = spawn(rutaDePgDump(), ['--clean', '--if-exists', '--dbname', sinClave], {
+  const volcado = spawn(/*turbopackIgnore: true*/ rutaDePgDump(), ['--clean', '--if-exists', '--dbname', sinClave], {
     stdio: ['ignore', 'pipe', 'pipe'],
     env: clave === undefined ? process.env : { ...process.env, PGPASSWORD: clave },
   })
@@ -296,7 +303,7 @@ export async function crearRespaldo(): Promise<Respaldo> {
       // momento toca el disco el volcado en claro. Solo con la llave pública;
       // la privada no está en el servidor, y por eso este proceso puede cifrar
       // pero no podría abrir lo que acaba de escribir.
-      const cifrador = spawn(rutaDeAge(), ['-r', process.env.RESPALDOS_DESTINATARIO!.trim()], {
+      const cifrador = spawn(/*turbopackIgnore: true*/ rutaDeAge(), ['-r', process.env.RESPALDOS_DESTINATARIO!.trim()], {
         stdio: ['pipe', 'pipe', 'pipe'],
       })
       await Promise.all([

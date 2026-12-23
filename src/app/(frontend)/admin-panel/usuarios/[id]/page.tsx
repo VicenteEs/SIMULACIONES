@@ -50,8 +50,11 @@ import { claveDeFicha, leerTitulosDeFichas, rotuloDeFicha } from '../../titulosD
 import '../../seguimiento.css'
 import '../../uso/uso.css'
 import './cuenta.css'
+import { tituloDePestana } from '@/lib/tituloDePestana'
 
 export const dynamic = 'force-dynamic'
+
+export const metadata = tituloDePestana('Cuenta', 'panel')
 
 /**
  * La página de una cuenta: quién es, qué permisos tiene y qué hizo en el último

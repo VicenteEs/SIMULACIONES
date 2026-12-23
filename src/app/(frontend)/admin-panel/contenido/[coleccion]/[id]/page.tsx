@@ -10,8 +10,14 @@ import { modelosEnUso, usosDelModelo } from '@/lib/usosDeUnModeloServidor'
 import { revisionParaElEditor } from '@/lib/revisionServidor'
 import { clientePayload } from '../../../datos'
 import { MODULOS, rutaPublica } from '../../../modulos'
+import { tituloDeLaColeccion } from '@/lib/tituloDeLaFicha'
 
 export const dynamic = 'force-dynamic'
+
+export async function generateMetadata({ params }: { params: Promise<{ coleccion: string; id: string }> }) {
+  const { coleccion, id } = await params
+  return tituloDeLaColeccion(coleccion, id)
+}
 
 /**
  * «Dónde se usa» de un modelo 3D (D-372), con los modelos de su misma carpeta

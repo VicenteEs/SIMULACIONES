@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest'
 import {
   ejercicioDeClasificacion,
   leerCodigoAO,
+  mismoSegmentoAO,
   segmentoAO,
   segmentoDeLaPlataforma,
 } from '@/lib/clasificacionAO'
@@ -51,6 +52,48 @@ describe('leer un código', () => {
     expect(leerCodigoAO(null)).toBeNull()
     expect(leerCodigoAO(42)).toBeNull()
   })
+
+  // Las cinco primeras son fichas publicables de Contabo, tal como las escribió quien las redactó (D-500).
+  it('con la letra del radio, del cúbito y del peroné, como en el compendio de 2018', () => {
+    expect(leerCodigoAO('2R3')).toEqual({ hueso: 2, segmento: 3, tipo: null, grupo: null, letra: 'R' })
+    expect(leerCodigoAO('2R1')).toEqual({ hueso: 2, segmento: 1, tipo: null, grupo: null, letra: 'R' })
+    expect(leerCodigoAO('2U1')).toEqual({ hueso: 2, segmento: 1, tipo: null, grupo: null, letra: 'U' })
+    expect(leerCodigoAO('2R1 / 2U1')?.letra).toBe('R')
+    expect(leerCodigoAO('2R2 / 2U2')?.segmento).toBe(2)
+    expect(leerCodigoAO('AO/OTA 2r3-C1.2')).toEqual({ hueso: 2, segmento: 3, tipo: 'C', grupo: 1, letra: 'R' })
+    expect(leerCodigoAO('4F2-A2')).toEqual({ hueso: 4, segmento: 2, tipo: 'A', grupo: 2, letra: 'F' })
+  })
+
+  it('con la letra detrás, como se escribía antes', () => {
+    expect(leerCodigoAO('22R-A3')).toEqual({ hueso: 2, segmento: 2, tipo: 'A', grupo: 3, letra: 'R' })
+    expect(leerCodigoAO('22U')).toEqual({ hueso: 2, segmento: 2, tipo: null, grupo: null, letra: 'U' })
+  })
+
+  it('el principio de una palabra no es el tipo ni el hueso', () => {
+    expect(leerCodigoAO('42 abierta')).toEqual({ hueso: 4, segmento: 2, tipo: null, grupo: null })
+    expect(leerCodigoAO('43 con trazo articular')).toEqual({ hueso: 4, segmento: 3, tipo: null, grupo: null })
+    expect(leerCodigoAO('Noyes 2A, 2B, 3A')).toBeNull()
+    expect(leerCodigoAO('FFP IIc')).toBeNull()
+  })
+})
+
+describe('dos códigos del mismo trozo de hueso', () => {
+  it('el número de antes de 2018 vale para el radio y para el cúbito', () => {
+    expect(mismoSegmentoAO('2R3', '23-A2')).toBe(true)
+    expect(mismoSegmentoAO('23-C1', '2U3')).toBe(true)
+    expect(mismoSegmentoAO('2R3', '2R3-C1')).toBe(true)
+  })
+
+  it('el radio no es el cúbito, ni el peroné la tibia', () => {
+    expect(mismoSegmentoAO('2R1', '2U1')).toBe(false)
+    expect(mismoSegmentoAO('4F2', '42-A2')).toBe(false)
+    expect(mismoSegmentoAO('4F2-A1', '4F2')).toBe(true)
+  })
+
+  it('otro segmento, o un texto sin código, no coincide con nada', () => {
+    expect(mismoSegmentoAO('42', '43')).toBe(false)
+    expect(mismoSegmentoAO('sin código', 'sin código')).toBe(false)
+  })
 })
 
 describe('el segmento', () => {
@@ -67,6 +110,9 @@ describe('el segmento', () => {
     expect(segmentoDeLaPlataforma('44-B1')).toBe('Tobillo y pie')
     expect(segmentoDeLaPlataforma('61-A1')).toBe('Pelvis y acetábulo')
     expect(segmentoDeLaPlataforma('15-A1')).toBeNull()
+    expect(segmentoDeLaPlataforma('2R3')).toBe('Muñeca y mano')
+    expect(segmentoDeLaPlataforma('2U1')).toBe('Codo')
+    expect(segmentoDeLaPlataforma('4F2-A2')).toBe('Pierna')
   })
 })
 
@@ -88,6 +134,13 @@ describe('el ejercicio de clasificación', () => {
     expect(ejercicioDeClasificacion('11-B1')?.tipos[1].nombre).toBe('Extraarticular bifocal')
     expect(ejercicioDeClasificacion('31-B2')?.tipos[1].nombre).toBe('Cuello femoral')
     expect(ejercicioDeClasificacion('44-C1')?.tipos[2].nombre).toBe('Suprasindesmal')
+  })
+
+  it('el radio y el cúbito de 2018 llevan la tabla del antebrazo; el peroné, ninguna', () => {
+    expect(ejercicioDeClasificacion('2R3-C1')?.correcto).toBe('C')
+    expect(ejercicioDeClasificacion('2R3-C1')?.segmento).toBe('2R3')
+    expect(ejercicioDeClasificacion('2R3-C1')?.tipos[2].nombre).toBe('Articular completa')
+    expect(ejercicioDeClasificacion('4F2-A2')).toBeNull()
   })
 
   it('sin tipo, o de un segmento sin tabla, no hay ejercicio: la página se lee como antes', () => {

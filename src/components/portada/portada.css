@@ -587,7 +587,7 @@ html:has(> body > .portada) { scroll-behavior: smooth; scroll-padding-top: 76px;
 .p-carrusel-puntos { display: flex; align-items: center; }
 /* El botón es más grande que la marca que se ve: 28 px de alto para el dedo
    (WCAG 2.5.8 pide 24), con la marca de 8 px en medio. */
-.p-carrusel-punto { display: grid; place-items: center; height: 32px; padding: 0 4px; border: 0; background: none; cursor: pointer; }
+.p-carrusel-punto { display: grid; place-items: center; height: 32px; padding: 0 8px; border: 0; background: none; cursor: pointer; }
 .p-carrusel-marca {
   position: relative;
   display: block;

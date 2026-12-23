@@ -55,7 +55,9 @@ export function TablaAccesible({
           <tr>
             {columnas.map((c, i) => (
               <th key={`${c}-${i}`} scope="col">
-                {c}
+                {/* La esquina de la tabla del mapa de calor llega vacía: un lector de pantalla anunciaba una columna sin
+                    nombre. */}
+                {c || titulo}
               </th>
             ))}
           </tr>

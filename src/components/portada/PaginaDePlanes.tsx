@@ -142,7 +142,7 @@ function Comparativa({ pagina }: { pagina: PaginaLeida }) {
         {t('titular')}
       </h2>
       {/* El contenedor desplaza la tabla en el teléfono sin desplazar la página. */}
-      <div className="pl-tabla-marco" tabIndex={0} role="region" aria-labelledby="pl-comparativa-titular">
+      <div className="pl-tabla-marco" tabIndex={0} role="region" aria-label="Tabla comparativa de los planes">
         <table className="pl-tabla">
           <thead>
             <tr>

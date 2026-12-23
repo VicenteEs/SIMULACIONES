@@ -16,6 +16,7 @@ import {
   type EstadoDeRequisito,
 } from './requisitos'
 import { SLUGS_DE_MODULOS } from '@/collections'
+import { esNumeroDeFila } from '@/lib/numeroDeFila'
 import type { Rol } from '@/access/reglas'
 
 export type SlugDeModulo = (typeof SLUGS_DE_MODULOS)[number]
@@ -55,6 +56,19 @@ export function exigirRol(valor: unknown): Rol {
 export function exigirIdentificador(valor: unknown, que = 'El identificador'): string {
   if (typeof valor === 'number' && Number.isInteger(valor) && valor > 0) return String(valor)
   if (typeof valor === 'string' && /^[A-Za-z0-9_-]{1,64}$/.test(valor)) return valor
+  return rechazar(`${que} no es válido.`)
+}
+
+/**
+ * Identificador de una ficha de módulo, que en PostgreSQL es siempre su número
+ * de fila. Más estricto que `exigirIdentificador`, que acepta letras porque
+ * sirve también a cosas que no son filas.
+ */
+export function exigirNumeroDeFila(valor: unknown, que = 'El identificador'): string {
+  const texto = typeof valor === 'number' && Number.isInteger(valor) ? String(valor) : valor
+  // `String(Number(…))` por los ceros a la izquierda: «007» se guardaría tal
+  // cual y no casaría con el `String(id)` con que se busca la ficha después.
+  if (typeof texto === 'string' && esNumeroDeFila(texto)) return String(Number(texto))
   return rechazar(`${que} no es válido.`)
 }
 

@@ -15,12 +15,16 @@ import { RastreadorActividad } from '@/components/RastreadorActividad'
 import { VisitaDeManiobraEnlazada } from '@/components/VisitaDeManiobraEnlazada'
 import { ManiobrasPorSegmento, PanelDeManiobra } from '@/components/examen/ManiobrasPorSegmento'
 import { CabeceraDeModulo, claseDeModulo } from '@/components/Cabeceras'
+import { AvisoDeListadoCortado } from '@/components/AvisoDeListadoCortado'
 import { separarVideo, textoBuscable, type SegmentoDeLaLista } from '@/lib/listaDeManiobras'
 import Link from 'next/link'
 import { Fragment } from 'react'
 import { CircleCheck, Info, Pencil, Plus, Target } from 'lucide-react'
+import { tituloDePestana } from '@/lib/tituloDePestana'
 
 export const dynamic = 'force-dynamic'
+
+export const metadata = tituloDePestana('Examen físico')
 
 /**
  * Cuántas maniobras se piden de una vez.
@@ -38,7 +42,7 @@ export const dynamic = 'force-dynamic'
  * las que se quedan fuera en blanco y sin que falle nada
  * (`lecturaDelExamenFisico.test.ts` lo vigila).
  */
-const TOPE_DE_MANIOBRAS = 300
+const TOPE_DE_MANIOBRAS = 1_000
 
 /**
  * Módulo 02 · Repositorio de examen físico, agrupado por segmento.
@@ -164,6 +168,7 @@ export default async function ExamenFisico() {
         />
       ) : (
         <>
+          <AvisoDeListadoCortado total={maniobras.totalDocs} mostradas={maniobras.docs.length} />
           {/* No pinta nada: anota la visita de la maniobra que nombraba el
               enlace, si lo hacía. Va una sola vez para todo el listado, que es
               justo la diferencia con las casillas de abajo. */}

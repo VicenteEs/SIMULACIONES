@@ -234,7 +234,7 @@ body:has(.admin-layout) .barra { display: none; }
   color: var(--sobre-tinta-3);
   overflow-wrap: anywhere;
 }
-.admin-sidebar-credito a { color: var(--cian); text-decoration: none; }
+.admin-sidebar-credito a { color: var(--cian); text-decoration: underline; text-underline-offset: 2px; }
 /* La marca de quien desarrolló la plataforma: «Desarrollado por» y su logotipo (blanco, sobre la barra marina). */
 .admin-sidebar-credito-marca {
   display: flex;
@@ -243,7 +243,7 @@ body:has(.admin-layout) .barra { display: none; }
   margin-bottom: var(--e-2);
 }
 
-.admin-sidebar-credito a:hover { text-decoration: underline; }
+.admin-sidebar-credito a:hover { text-decoration-thickness: 2px; }
 
 /* La guardia de «Salir» no puede romper el `flex` del pie. */
 .guardia-de-salida { display: contents; }
@@ -1209,16 +1209,18 @@ th[aria-sort='descending'] { color: var(--marca); }
     min-height: 40px;
     margin-left: auto;
     padding: 0 var(--e-3);
-    border: 1px solid var(--sobre-tinta-filete);
+    /* Los colores del papel y no los de la barra marina: la cabecera es blanca desde que la marca lleva su placa, y el
+       botón, que vive dentro, se quedó en blanco sobre blanco. En el teléfono es la única puerta al menú (D-501). */
+    border: 1px solid var(--linea);
     border-radius: var(--r);
     background: none;
-    color: var(--sobre-tinta-1);
+    color: var(--tinta);
     font: inherit;
     font-size: var(--t-sm);
     font-weight: 600;
     cursor: pointer;
   }
-  .admin-cajon-boton:hover { background: var(--sobre-tinta-velo); }
+  .admin-cajon-boton:hover { background: var(--superficie-2); }
 
   .admin-cajon {
     position: fixed;

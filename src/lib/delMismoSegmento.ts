@@ -1,6 +1,6 @@
 import type { Payload } from 'payload'
 import { puedeVerModulo, type UsuarioSesion } from '@/access/reglas'
-import { leerCodigoAO, segmentoAO } from '@/lib/clasificacionAO'
+import { leerCodigoAO, mismoSegmentoAO } from '@/lib/clasificacionAO'
 import { codigoDelCaso } from '@/lib/casoQuirurgico'
 
 /**
@@ -39,7 +39,7 @@ function antesElMismoCodigo(codigo: unknown) {
   const igual = (otro: unknown) => {
     const leido = leerCodigoAO(otro)
     return !!propio && !!leido && leido.hueso === propio.hueso && leido.segmento === propio.segmento &&
-      leido.tipo === propio.tipo && leido.grupo === propio.grupo && !!propio.tipo
+      leido.letra === propio.letra && leido.tipo === propio.tipo && leido.grupo === propio.grupo && !!propio.tipo
   }
   return <T>(a: { codigo: unknown; item: T }, b: { codigo: unknown; item: T }) =>
     Number(igual(b.codigo)) - Number(igual(a.codigo))
@@ -61,8 +61,12 @@ export async function delMismoSegmento(
     excluir?: { coleccion: DelMismoSegmento['coleccion']; id: string }
   } = {},
 ): Promise<{ tecnicas: DelMismoSegmento[]; casos: DelMismoSegmento[] }> {
-  const segmento = segmentoAO(codigo)
-  if (!segmento) return { tecnicas: [], casos: [] }
+  const leido = leerCodigoAO(codigo)
+  if (!leido) return { tecnicas: [], casos: [] }
+  // Todas las maneras de escribir ese segmento: la base compara letras, no códigos, y con «23» no aparece un «2R3».
+  // Lo que sobra lo quita después `mismoSegmentoAO`.
+  const { hueso, segmento } = leido
+  const escrito = [`${hueso}${segmento}`, ...(hueso === 2 ? [`2R${segmento}`, `2U${segmento}`] : []), ...(hueso === 4 ? [`4F${segmento}`] : [])]
   const usuario = usuarioEfectivo as UsuarioSesion | null
   const user = usuarioEfectivo as never
   const pide = (coleccion: DelMismoSegmento['coleccion']) =>
@@ -76,7 +80,7 @@ export async function delMismoSegmento(
       ? payload
           .find({
             collection: 'casos-ao',
-            where: { codigo: { contains: segmento } },
+            where: { or: escrito.map((forma) => ({ codigo: { contains: forma } })) },
             overrideAccess: false,
             user,
             depth: 0,
@@ -107,7 +111,7 @@ export async function delMismoSegmento(
 
   return {
     tecnicas: tecnicas
-      .filter((t) => segmentoAO(t.codigo) === segmento && !fuera('casos-ao', t.id))
+      .filter((t) => mismoSegmentoAO(t.codigo, codigo) && !fuera('casos-ao', t.id))
       .map((t) => ({ codigo: t.codigo, item: t }))
       .sort(orden)
       .slice(0, tope)
@@ -119,7 +123,7 @@ export async function delMismoSegmento(
       })),
     casos: casos
       .map((c) => ({ codigo: codigoDelCaso(c as never), item: c }))
-      .filter(({ codigo: propio, item: c }) => segmentoAO(propio) === segmento && !fuera('cirugias', c.id))
+      .filter(({ codigo: propio, item: c }) => mismoSegmentoAO(propio, codigo) && !fuera('cirugias', c.id))
       .sort(orden)
       .slice(0, tope)
       .map(({ item: c }) => ({

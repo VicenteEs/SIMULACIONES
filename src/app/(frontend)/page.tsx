@@ -13,6 +13,7 @@ import { leerElEquipoPublico, leerLaPaginaPublica } from '@/components/portada/d
 import { INICIO_EN_MANTENIMIENTO } from '@/lib/inicioEnMantenimiento'
 import { ruta } from '@/lib/rutas'
 import { metadatosDeLaPagina } from '@/lib/buscadores'
+import { tituloDePestana } from '@/lib/tituloDePestana'
 import { elServidorEstaAbierto } from '@/lib/buscadoresServidor'
 import { recorridoGuardado, type RecorridoGuardado } from '@/lib/progresoDelSimulador'
 // `modulos.ts` no importa Payload a propósito (lo explica su cabecera), así que
@@ -34,6 +35,9 @@ export const dynamic = 'force-dynamic'
  * buscador conserva el título y la descripción de siempre.
  */
 export async function generateMetadata(): Promise<Metadata> {
+  // Con sesión es el inicio de quien estudia y no la portada: el título de los buscadores no le dice nada (D-502). Un
+  // buscador no entra, así que sigue viendo el suyo.
+  if ((await obtenerSesion()).activo) return tituloDePestana('Inicio')
   return metadatosDeLaPagina('/', await elServidorEstaAbierto())
 }
 
@@ -493,8 +497,17 @@ export default async function Inicio() {
                 enlaces escritos a mano que no pasaban por ningún filtro, y con
                 un módulo en mantención llevaban al residente a la pantalla de
                 «no disponible» desde la propia portada. */}
+            {/* Con una lectura a medias, lo primero es volver a ella, en el sitio exacto (D-504). El texto de arriba decía
+                «Retome la lectura donde la dejó» y el botón llevaba a la biblioteca: la tarjeta que sí lo hace queda en
+                el teléfono dos pantallas más abajo. */}
+            {continuarLeyendo[0] ? (
+              <Link className="boton" href={`${continuarLeyendo[0].destino}${continuarLeyendo[0].donde?.ancla ?? ''}`}>
+                <BookOpen size={18} aria-hidden="true" />
+                Seguir donde lo dejó
+              </Link>
+            ) : null}
             {verBiblioteca ? (
-              <Link className="boton" href="/biblioteca">
+              <Link className={continuarLeyendo[0] ? 'boton boton-secundario' : 'boton'} href="/biblioteca">
                 <Library size={18} aria-hidden="true" />
                 Ir a la biblioteca
               </Link>
@@ -504,7 +517,7 @@ export default async function Inicio() {
                 <PenLine size={18} aria-hidden="true" />
                 Escribir contenido
               </Link>
-            ) : verTecnicaAO ? (
+            ) : verTecnicaAO && !continuarLeyendo[0] ? (
               <Link className="boton boton-secundario" href="/tecnica-ao">
                 Ver técnica AO
               </Link>
@@ -516,7 +529,7 @@ export default async function Inicio() {
       {continuarLeyendo.length > 0 ? (
         <section className="seccion-portada continuar-leyendo">
           <span className="eyebrow">Donde lo dejó</span>
-          <h2 className="titulo-seccion">Continúa leyendo</h2>
+          <h2 className="titulo-seccion">Continúe leyendo</h2>
           <div className="rejilla-fichas">
             {continuarLeyendo.map((item) => {
               const Icono = IDENTIDAD_DE_MODULO[item.coleccion]?.icono ?? BookOpen
