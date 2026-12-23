@@ -16889,7 +16889,7 @@ El abultamiento (`abultamientoEnLaEscena.ts`) es la última capa de lo que mueve
 
 - (−) De un código doble (`2R1 / 2U1`) se sigue leyendo solo el primero.
 
-*Comprobado (D-494 a D-500).* Tipos limpios, lint sin errores, integración 415 de 415 y la cobertura en 87,2 % de sentencias. De unidad fallan 10, las del entorno de Windows de siempre: 7 del simulador por los fines de línea y 3 de respaldos. En el navegador, con una base desechable y las cuentas de lector y de administrador: los cinco módulos y las pantallas del panel sin errores en la consola, el paso entre secciones, la marca de lectura desde los dos sitios y tras recargar, el filtro al volver, la bandeja con 450 fichas, el escritorio y el teléfono, y el PDF de tres fichas. Sin migración y sin tocar el aviso de privacidad. **Sin desplegar todavía.**
+*Comprobado (D-494 a D-500).* Tipos limpios, lint sin errores, integración 415 de 415 y la cobertura en 87,2 % de sentencias. De unidad fallan 10, las del entorno de Windows de siempre: 7 del simulador por los fines de línea y 3 de respaldos. En el navegador, con una base desechable y las cuentas de lector y de administrador: los cinco módulos y las pantallas del panel sin errores en la consola, el paso entre secciones, la marca de lectura desde los dos sitios y tras recargar, el filtro al volver, la bandeja con 450 fichas, el escritorio y el teléfono, y el PDF de tres fichas. Sin migración y sin tocar el aviso de privacidad. *Desplegado* junto con D-501 a D-504: la nota está al final de esa vuelta.
 
 ### D-501 · 2026-12-22 · vigente · pedido del dueño · revisión de toda la página · corrige D-492
 **En el teléfono, el botón «Menú» del panel vuelve a verse, y el panel llama a cada cosa por su nombre de ahora.**
@@ -16937,7 +16937,9 @@ El abultamiento (`abultamientoEnLaEscena.ts`) es la última capa de lo que mueve
 
 *Queda propuesto, sin hacer:* una página «Mi cuenta». Hoy un residente no puede cambiar su clave ni ver sus datos desde dentro.
 
-*Comprobado (D-501 a D-504).* Tipos limpios, lint sin errores e integración 415 de 415. De unidad fallan las 10 de siempre del entorno de Windows; otras 4 vencen bajo carga y pasan solas. En el navegador, con una base desechable y las cuentas de lector y de administrador: unas 25 pantallas en escritorio y teléfono, sin desbordes ni errores, y el buscador con teclado, con el dedo y desde el examen físico, en siete anchos de barra. Sin migración y sin tocar el aviso de privacidad. **Sin desplegar todavía.**
+*Comprobado (D-501 a D-504).* Tipos limpios, lint sin errores e integración 415 de 415. De unidad fallan las 10 de siempre del entorno de Windows; otras 4 vencen bajo carga y pasan solas. En el navegador, con una base desechable y las cuentas de lector y de administrador: unas 25 pantallas en escritorio y teléfono, sin desbordes ni errores, y el buscador con teclado, con el dedo y desde el examen físico, en siete anchos de barra. Sin migración y sin tocar el aviso de privacidad.
+
+*Desplegado en ved y en Contabo el 2026-12-23, D-494 a D-504 juntas, en `54360e9`* (pedido del dueño «Commit y desplegar»). Antes, la suite entera con la cobertura en una base desechable: 87,2 % de sentencias; fallan las 10 del entorno de Windows de siempre, y 18 que vencieron bajo carga pasaron repetidas solas. ved, de 07:58 a 08:00 (Chile), con su respaldo `base-20261223-075841`; Contabo, de 08:01 a 08:08, con el suyo cifrado (`base-20261223-080152`) sobre el verificado de las 03:00. Sin migración. Por dentro, en los dos: el buscador está en lo que se sirve, `/app/src` baja de 54 a 4,8 MB, la compilación ya no avisa de «Dynamic filesystem access» y el registro queda sin errores. Por fuera: salud 200, el inicio y `/planes` siguen en mantenimiento, cada página con su título, las direcciones viejas del panel redirigen y `sala.glb` sin cookie da 403.
 
 ### O-014 · 2026-09-06 · alta · resuelta
 **Anotar el último acceso dejaba el inicio de sesión colgado varios minutos.**
